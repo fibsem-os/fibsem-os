@@ -3,8 +3,8 @@
 The lead may start a subagent in the background (``run_in_background``) and
 carry on; its answer comes back on its own, as a turn of the lead's. Only a
 subagent that never acts on the microscope may: every fibsem tool its file
-lists is a Watch tool, it lists no lab server's tool, and it starts no
-subagent of its own. At most
+lists is a Watch tool, every lab server's tool it lists works at Watch
+(``extra_mcp``), and it starts no subagent of its own. At most
 `MAX_RUNNING` run in the background at once, and a subagent's own calls run
 in its turn. The microscope stays one agent's at a time: a background run's
 call to anything but a Watch tool is refused (`lease_hook`), whatever its file
@@ -23,9 +23,9 @@ import logging
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Mapping, Optional
 
-from fibsem.ai.agent import subagents, watch
+from fibsem.ai.agent import extra_mcp, subagents, watch
 from fibsem.api.catalog import CATALOG
 
 log = logging.getLogger("fibsem.agent.harness")
@@ -101,22 +101,29 @@ LEASE = (
 DELIVERED = "The operator wrote to you while you work (message id={id}): {text}"
 
 
-def off_microscope(tool: str) -> bool:
-    """Whether *tool* never acts on the microscope: a fibsem Watch tool, or one
+def off_microscope(
+    tool: str, labs: Optional[Mapping[str, extra_mcp.Server]] = None
+) -> bool:
+    """Whether *tool* never acts on the microscope: a fibsem Watch tool, one
     of the CLI's own (code mode's shell has no network, so the fibsem tools
-    are its only way there, `code_mode`). A lab server's tool may act."""
+    are its only way there, `code_mode`), or a tool of one of the session's
+    lab servers (*labs*, by name) that works at Watch, as a notebook's reads
+    do. Any other lab server's tool may act."""
     parts = tool.split("__")
     if parts[0] != "mcp":
         return True
-    if len(parts) == 3 and parts[1] in FIBSEM_SERVERS:
+    if len(parts) != 3:
+        return False
+    if parts[1] in FIBSEM_SERVERS:
         return parts[2] in WATCH_TOOLS
-    return False
+    lab = (labs or {}).get(parts[1])
+    return lab is not None and lab.allows(parts[2]) and lab.at_watch(parts[2])
 
 
-def may_run(text: str) -> bool:
+def may_run(text: str, labs: Optional[Mapping[str, extra_mcp.Server]] = None) -> bool:
     """Whether the subagent file *text* lists no tool that acts on the
-    microscope: no tools line (every tool), a subagent of its own or one
-    acting tool says no."""
+    microscope, with the session's lab servers *labs*: no tools line (every
+    tool), a subagent of its own or one acting tool says no."""
     data, _ = subagents.front_matter(text)
     if not data or not data.get("tools"):
         return False
@@ -125,7 +132,7 @@ def may_run(text: str) -> bool:
     except subagents.SubagentError:
         return False
     starts = [tool for tool in tools if tool.split("(")[0] in AGENT_TOOLS]
-    return not starts and all(off_microscope(tool) for tool in tools)
+    return not starts and all(off_microscope(tool, labs) for tool in tools)
 
 
 @dataclass
@@ -148,10 +155,17 @@ class Run:
 class Runs:
     """The session's subagent runs while they last, for the hooks and the
     harness. *folder*: the session's working folder, whose
-    ``.claude/agents/`` holds the subagents it started with."""
+    ``.claude/agents/`` holds the subagents it started with. *labs*: the
+    session's lab servers by name, whose Watch tools a background run may
+    call."""
 
-    def __init__(self, folder: Optional[Path] = None) -> None:
+    def __init__(
+        self,
+        folder: Optional[Path] = None,
+        labs: Optional[Mapping[str, extra_mcp.Server]] = None,
+    ) -> None:
         self.folder = folder
+        self.labs: Mapping[str, extra_mcp.Server] = labs or {}
         self._runs: Dict[str, Run] = {}
         self._may: Dict[str, bool] = {}
         self._checks: Dict[str, List[str]] = {}
@@ -178,7 +192,7 @@ class Runs:
     def may_run_in_background(self, name: str) -> bool:
         if name not in self._may:
             text = self._text(name)
-            self._may[name] = bool(text) and may_run(text)
+            self._may[name] = bool(text) and may_run(text, self.labs)
         return self._may[name]
 
     def checks(self, name: str) -> List[str]:
@@ -347,7 +361,7 @@ def lease_hook(runs: Runs):
         if not task_id:
             return {}  # the lead's own call
         tool = str(hook_input.get("tool_name") or "")
-        if off_microscope(tool):
+        if off_microscope(tool, runs.labs):
             return {}
         run = runs.of_task(task_id)
         name = str(hook_input.get("agent_type") or "")

@@ -301,3 +301,12 @@ def test_a_take_that_joins_is_not_refused_while_the_holder_ends():
     joined.__exit__(None, None, None)
     assert released.wait(5)
     assert control.current is None
+
+
+def test_the_last_take_says_when_it_ended():
+    control = Control()
+    with control.take(AGENT, "POST /start_milling"):
+        assert control.last_ended is None
+    ended = control.last_ended
+    assert ended is not None and ended <= time.time()
+    assert control.last.action == "POST /start_milling"

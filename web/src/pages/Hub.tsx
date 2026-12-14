@@ -6,7 +6,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { Check, ListFilter, Minus, Plus, Square, Trash2, X } from "lucide-react";
+import { Check, ListFilter, Lock, Minus, Plus, Square, Trash2, X } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardTitle, Facts } from "@/components/ui/card";
@@ -28,7 +28,8 @@ import {
 } from "@/pages/gateway/AgentCard";
 import { History } from "@/pages/gateway/History";
 import { SetupAt } from "@/pages/agent/Connectors";
-import { AppCard, type GatewayState } from "@/pages/Gateway";
+import { AppCard, type DeviceServerState, type GatewayState } from "@/pages/Gateway";
+import { keyOf } from "@/pages/gateway/RemotePair";
 import { AgentSettingsPart, type Given, GivenFields } from "@/pages/hub/Given";
 import { HubSessions } from "@/pages/hub/Sessions";
 import { agentPagePath, askedOfHub, type Go, hubPath, type Tab } from "@/pages/hub/paths";
@@ -40,6 +41,7 @@ import {
   type HubState,
   HubSidebar,
   type Instrument,
+  instrumentLine,
   NO_INSTRUMENT,
   type Piece,
   UNWELL,
@@ -462,15 +464,18 @@ function InstrumentAbout({
     for (const server of state.device_servers ?? [])
       rows.push([
         `Device Server: ${server.name}`,
-        <>
-          {title(server.status)}
-          {server.devices.length > 0 && (
-            <span className="text-muted-foreground">
-              {" "}
-              · {server.devices.map((d) => (d.ok ? d.name : `${d.name} (not well)`)).join(", ")}
-            </span>
-          )}
-        </>,
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span>
+            {title(server.status)}
+            {server.devices.length > 0 && (
+              <span className="text-muted-foreground">
+                {" "}
+                · {server.devices.map((d) => (d.ok ? d.name : `${d.name} (not well)`)).join(", ")}
+              </span>
+            )}
+          </span>
+          <DeviceServerSwitch instrument={instrument.name} server={server} />
+        </span>,
       ]);
   }
   return (
@@ -485,6 +490,36 @@ function InstrumentAbout({
         <Reading />
       )}
     </Card>
+  );
+}
+
+/** Start or stop one of the instrument's paired Device Servers through its
+ * gateway, as its own page does. Its gateway refuses a Hub that may not start
+ * and stop apps, and says so here. */
+function DeviceServerSwitch({ instrument, server }: { instrument: string; server: DeviceServerState }) {
+  const client = useQueryClient();
+  const up = server.status === "running";
+  const act = useMutation({
+    mutationFn: () =>
+      api(
+        `/hub/instruments/${encodeURIComponent(instrument)}/gateway/device-servers/${encodeURIComponent(keyOf(server))}/${up ? "stop" : "start"}`,
+        { method: "POST", body: "{}" },
+      ),
+    onSuccess: () => client.invalidateQueries(),
+  });
+  if (server.kind !== "remote" || !server.tunnel || !server.starts) return null;
+  return (
+    <>
+      <Button
+        variant={up ? "danger" : "default"}
+        className="px-2 py-0.5 text-xs"
+        disabled={act.isPending}
+        onClick={() => act.mutate()}
+      >
+        {up ? "Stop" : "Start"}
+      </Button>
+      {act.error && <span className="text-xs text-destructive">{(act.error as Error).message}</span>}
+    </>
   );
 }
 
@@ -617,7 +652,13 @@ function InstrumentView({
         <p className="m-0 text-[13px] text-destructive">{(stop.error as Error).message}</p>
       )}
       {instrument.reachable === false ? (
-        <NotReachable key={instrument.name} instrument={instrument} simulated={simulated} />
+        // A simulator the Hub runs but that doesn't answer is stuck, not
+        // stopped: it is tested like any other, never started a second time.
+        <NotReachable
+          key={instrument.name}
+          instrument={instrument}
+          simulated={simulated && !simulator?.running}
+        />
       ) : !instrument.paired ? (
         <PairCard key={instrument.name} instrument={instrument} simulated={simulated} />
       ) : instrument.reachable === null ? (
@@ -754,6 +795,20 @@ function NewInstrument({
 }
 
 /** The key the agents on this hub computer use. Write-only, as a gateway's keys. */
+/** Beside a card's title: what it holds is changed only at this computer or
+ * from a browser paired there as admin. */
+function AdminOnly() {
+  return (
+    <span
+      className="flex items-center gap-1 rounded border border-border px-1.5 py-0.5 text-[11px] font-normal text-muted-foreground"
+      title="Changed only at this computer, on the Hub's own page, or from a browser paired there with agent-hub pair --admin."
+    >
+      <Lock size={11} />
+      Admin only
+    </span>
+  );
+}
+
 function HubKeys() {
   const secrets = useQuery({
     queryKey: ["hub/secrets"],
@@ -761,7 +816,10 @@ function HubKeys() {
   });
   return (
     <Card className="flex flex-col gap-1">
-      <CardTitle className="mb-1.5">Keys</CardTitle>
+      <CardTitle className="mb-1.5 flex items-center gap-2">
+        Keys
+        <AdminOnly />
+      </CardTitle>
       {secrets.error && (
         <p className="m-0 text-[13px] text-destructive">{(secrets.error as Error).message}</p>
       )}
@@ -903,15 +961,15 @@ function HubChanges() {
         {events.map((e, i) => (
           <div
             key={`${e.at}-${i}`}
-            className="grid grid-cols-1 gap-0.5 border-t border-border py-2 text-[13px] sm:grid-cols-[170px_84px_minmax(0,1fr)_auto] sm:gap-3"
+            className="flex flex-col gap-0.5 border-t border-border py-2 text-[13px]"
           >
-            <span className="text-muted-foreground tabular-nums">{fmt.when(e.at)}</span>
-            <span className="text-muted-foreground">{EVENT_KINDS[e.kind] ?? e.kind}</span>
             <span className={cn("min-w-0 break-words", !e.ok && WARN)}>
               {e.instrument && <span className="font-semibold">{e.instrument}: </span>}
               {e.what}
             </span>
-            <span className="text-muted-foreground">{e.who}</span>
+            <span className="text-xs text-muted-foreground">
+              <span className="tabular-nums">{fmt.when(e.at)}</span> · {EVENT_KINDS[e.kind] ?? e.kind} · {e.who}
+            </span>
           </div>
         ))}
         {history.data?.more && (
@@ -1063,12 +1121,15 @@ function AgentsLimit() {
   const wanted = /^\d+$/.test(value.trim()) ? Number(value.trim()) : null;
   return (
     <Card className="flex flex-col gap-2">
-      <CardTitle>Agents</CardTitle>
+      <CardTitle className="flex items-center gap-2">
+        Agents
+        <AdminOnly />
+      </CardTitle>
       <div className="flex flex-wrap items-center gap-2.5 text-[13px]">
         <span className="flex items-center gap-1.5">
           Agents with no instrument at once
           <Hint>
-            How many agents with no instrument this hub computer runs at the same time. An instrument's agent is not counted. Changed only at this computer, on the Hub's own page.
+            How many agents with no instrument this hub computer runs at the same time. An instrument's agent is not counted.
           </Hint>
         </span>
         <span className="flex-1" />
@@ -1090,6 +1151,56 @@ function AgentsLimit() {
       {save.error && <p className="m-0 text-[13px] text-destructive">{(save.error as Error).message}</p>}
       <AgentSettingsPart />
     </Card>
+  );
+}
+
+/** The Hub's home: one card per instrument, its dot, its app and its agent
+ * in a line each. A card opens that instrument. */
+function HubOverview({
+  instruments,
+  agents,
+  open,
+}: {
+  instruments: Instrument[];
+  agents: HubPcAgent[];
+  open: (name: string) => void;
+}) {
+  return (
+    <>
+      <h1 className="m-0 text-[17px] font-semibold">Instruments</h1>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {instruments.map((i) => {
+          const onHubPc = agents.find((a) => a.instrument === i.name && a.state !== "ended");
+          const app = i.gateway?.mode === "running" ? (i.gateway.app ?? "App running") : "App not running";
+          const microscope = i.health?.microscope;
+          return (
+            <button
+              key={i.name}
+              type="button"
+              onClick={() => open(i.name)}
+              className="flex cursor-pointer flex-col gap-1.5 rounded-lg border border-border bg-card p-4 text-left text-inherit hover:border-foreground/40"
+            >
+              <span className="flex items-center gap-2 text-[15px] font-semibold">
+                <Dot colour={colour(i)} />
+                {i.name}
+                {onHubPc && (
+                  <span className="text-xs font-normal text-muted-foreground">· agent on this hub computer</span>
+                )}
+              </span>
+              <span className="text-[13px]">{instrumentLine(i, onHubPc)}</span>
+              {!i.reachable && i.why && <span className="text-xs text-muted-foreground">{i.why}</span>}
+              {i.reachable && i.paired && (
+                <span className="text-xs text-muted-foreground">
+                  {app}
+                  {i.gateway?.experiment && ` · ${i.gateway.experiment}`}
+                  {microscope && ` · microscope ${UNWELL[microscope.status] ?? microscope.status}`}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+    </>
   );
 }
 
@@ -1124,7 +1235,8 @@ export function HubPage() {
     setTab("instruments");
   });
   const instruments = hub.data?.instruments ?? [];
-  const instrument = instruments.find((i) => i.name === picked) ?? instruments[0] ?? null;
+  // None picked: the overview of them all.
+  const instrument = instruments.find((i) => i.name === picked) ?? null;
   useEffect(() => {
     // The address says what is shown, so a reload or a link comes back to it.
     const here = hubPath({ tab, instrument: tab === "instruments" ? (picked ?? undefined) : undefined });
@@ -1134,6 +1246,7 @@ export function HubPage() {
   const go = (to: Go) => {
     if ("add" in to) return to.add === "agent" ? setAddingAgent(true) : setAdding(true);
     if (to.instrument) setPicked(to.instrument);
+    if (to.overview) setPicked(null);
     setTab(to.tab);
   };
   return (
@@ -1144,7 +1257,12 @@ export function HubPage() {
         simulator={{ pending: simulator.isPending, hint: SIMULATOR_HINT, start: () => simulator.mutate("start") }}
       />
       <main className="min-w-0 flex-1 overflow-auto">
-        <div className="flex max-w-[860px] flex-col gap-3 px-4 py-5 sm:px-6">
+        <div
+          className={cn(
+            "flex flex-col gap-3 px-4 py-5 sm:px-6",
+            tab === "settings" ? "max-w-[1200px]" : "max-w-[860px]",
+          )}
+        >
           {(hub.error ?? simulator.error) && (
             <p className="m-0 text-[13px] text-destructive">
               {((hub.error ?? simulator.error) as Error).message}
@@ -1156,6 +1274,12 @@ export function HubPage() {
                 instrument={instrument}
                 simulator={hub.data?.simulator ?? null}
                 onRemoved={() => setPicked(null)}
+              />
+            ) : instruments.length > 0 ? (
+              <HubOverview
+                instruments={instruments}
+                agents={agents.data?.agents ?? []}
+                open={(name) => go({ tab: "instruments", instrument: name })}
               />
             ) : (
               hub.data && (
@@ -1209,10 +1333,14 @@ export function HubPage() {
           {tab === "settings" && (
             <>
               <h1 className="m-0 text-[17px] font-semibold">Settings</h1>
-              <HubKeys />
-              <AgentsLimit />
-              <HubSettings version={health.data?.version} onQuit={() => setStopped(Date.now())} />
-              <HubChanges />
+              <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-[minmax(0,1fr)_320px]">
+                <div className="flex min-w-0 flex-col gap-3">
+                  <HubKeys />
+                  <AgentsLimit />
+                  <HubSettings version={health.data?.version} onQuit={() => setStopped(Date.now())} />
+                </div>
+                <HubChanges />
+              </div>
             </>
           )}
         </div>

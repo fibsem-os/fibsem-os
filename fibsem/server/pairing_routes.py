@@ -4,10 +4,11 @@ operator opens pairing, sees the paired computers and unpairs one
 (``/pairing``). See `fibsem.server.pairing` and `fibsem.server.connections`."""
 
 from ipaddress import ip_address
-from typing import List, Optional, Tuple
+from typing import Callable, List, Optional, Tuple
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, Request
+from starlette.requests import HTTPConnection
 
 from fibsem.server.auth import (
     AuthConfig,
@@ -27,8 +28,11 @@ from fibsem.server.pairing import SWITCH_MODES, Pairing, PairingRefused
 
 __all__ = ["build_pairing_router"]
 
-# What a paired computer may be granted beyond its role.
+# What a paired computer may be granted beyond its role, unless the server
+# names its own.
 GRANTS = (SWITCH_MODES,)
+# Refuses (raises) a caller who may not give these grants.
+MayGrant = Callable[[HTTPConnection, Tuple[str, ...]], None]
 
 
 def _same_origin(request: Request) -> None:
@@ -59,13 +63,39 @@ def _pairing(auth: AuthConfig) -> Pairing:
     return auth.pairing
 
 
-def _grants(grants: List[str]) -> Tuple[str, ...]:
-    if not all(g in GRANTS for g in grants):
-        raise refusal_error(422, "bad_grants", f"Grants are from {list(GRANTS)}.")
-    return tuple(dict.fromkeys(grants))
+def _grants(
+    request: HTTPConnection,
+    asked: List[str],
+    grants: Tuple[str, ...],
+    may_grant: Optional[MayGrant],
+) -> Tuple[str, ...]:
+    if not all(g in grants for g in asked):
+        raise refusal_error(422, "bad_grants", f"Grants are from {list(grants)}.")
+    given = tuple(dict.fromkeys(asked))
+    if given and may_grant is not None:
+        may_grant(request, given)
+    return given
 
 
-def build_pairing_router(auth: AuthConfig) -> APIRouter:
+def _listing(auth: AuthConfig, pairing: Pairing) -> dict:
+    connections = auth.connections
+    return {
+        **pairing.state(),
+        "computers": [
+            {**c.to_dict(), "seen_at": pairing.tokens.seen(c.id)}
+            for c in pairing.tokens.computers()
+        ],
+        "always_allow_local": bool(connections and connections.always_allow),
+    }
+
+
+def build_pairing_router(
+    auth: AuthConfig,
+    grants: Tuple[str, ...] = GRANTS,
+    may_grant: Optional[MayGrant] = None,
+) -> APIRouter:
+    """*grants* are the ones this server gives; *may_grant* refuses a caller
+    who may not give them."""
     router = APIRouter()
 
     @router.get("/pair")
@@ -138,25 +168,14 @@ def build_pairing_router(auth: AuthConfig) -> APIRouter:
 
     operator = APIRouter(prefix="/pairing", dependencies=[Depends(require_operator())])
 
-    def _listing(pairing: Pairing) -> dict:
-        connections = auth.connections
-        return {
-            **pairing.state(),
-            "computers": [
-                {**c.to_dict(), "seen_at": pairing.tokens.seen(c.id)}
-                for c in pairing.tokens.computers()
-            ],
-            "always_allow_local": bool(connections and connections.always_allow),
-        }
-
     @operator.get("")
     def get_pairing():
         """Pairing as the dialog shows it: open, its code and time left, and
         the paired computers."""
-        return _listing(_pairing(auth))
+        return _listing(auth, _pairing(auth))
 
     @operator.post("")
-    def open_pairing(body: Optional[OpenPairingBody] = None):
+    def open_pairing(request: Request, body: Optional[OpenPairingBody] = None):
         """Open pairing with a new code: for the operator's app, or with
         ``{"role": "agent"}`` for an agent (``"hub"`` on a gateway, with
         ``"grants"``)."""
@@ -167,14 +186,14 @@ def build_pairing_router(auth: AuthConfig) -> APIRouter:
             raise refusal_error(
                 422, "bad_role", f"Pairing is for one of {list(pairing.roles)}."
             )
-        pairing.open(role, _grants(body.grants))
-        return _listing(pairing)
+        pairing.open(role, _grants(request, body.grants, grants, may_grant))
+        return _listing(auth, pairing)
 
     @operator.delete("")
     def close_pairing():
         pairing = _pairing(auth)
         pairing.close()
-        return _listing(pairing)
+        return _listing(auth, pairing)
 
     @operator.put("/always_allow_local")
     def always_allow_local(body: SwitchBody):
@@ -183,15 +202,20 @@ def build_pairing_router(auth: AuthConfig) -> APIRouter:
         if auth.connections is None:
             raise refusal_error(404, "connect_off", "This server doesn't take asks.")
         auth.connections.set_always_allow(body.on)
-        return _listing(_pairing(auth))
+        return _listing(auth, _pairing(auth))
 
     @operator.patch("/computers/{computer_id}")
-    def set_grants(computer_id: str, body: GrantsBody):
+    def set_grants(computer_id: str, request: Request, body: GrantsBody):
         """Replace one paired computer's grants: ``{"grants": [...]}``."""
         pairing = _pairing(auth)
-        if pairing.tokens.set_grants(computer_id, _grants(body.grants)) is None:
+        if (
+            pairing.tokens.set_grants(
+                computer_id, _grants(request, body.grants, grants, may_grant)
+            )
+            is None
+        ):
             raise refusal_error(404, "not_found", "No paired computer has that id.")
-        return _listing(pairing)
+        return _listing(auth, pairing)
 
     @operator.delete("/computers/{computer_id}")
     def unpair(computer_id: str):
@@ -199,7 +223,7 @@ def build_pairing_router(auth: AuthConfig) -> APIRouter:
         pairing = _pairing(auth)
         if not pairing.tokens.remove(computer_id):
             raise refusal_error(404, "not_found", "No paired computer has that id.")
-        return _listing(pairing)
+        return _listing(auth, pairing)
 
     router.include_router(operator)
     return router

@@ -156,7 +156,7 @@ def check_case(case: Case) -> CaseCheck:
     if "playbook" in data:
         check.problems.append(
             "playbook: a case doesn't choose the playbook, the run does "
-            "(--playbook, --playbooks); remove it"
+            "(--playbook, --playbooks or an ablation's); remove it"
         )
     if case.status == "parked":
         return check

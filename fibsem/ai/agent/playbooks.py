@@ -14,7 +14,7 @@
       max_budget_usd: 500
       max_turns: 40
       mode: files                    # none, files or code
-      knowledge: on                  # off: no knowledge_* tools, for an eval variant
+      knowledge: on                  # off: no knowledge_* tools, for an eval ablation
       wake_max_min: 240              # the longest wake-up the agent can set
       deadline_warn_min: 30          # a deadline wakes it this long before
       quiet_min: 20                  # a quiet running workflow wakes it after
@@ -134,6 +134,7 @@ SESSION = (
     "wake_max_min",
     "deadline_warn_min",
     "quiet_min",
+    "call_limit_min",
     "context_marks",
     "compact_window",
     "resume_max_context",
@@ -154,6 +155,7 @@ NUMBERS = {
     "wake_max_min": float,
     "deadline_warn_min": float,
     "quiet_min": float,
+    "call_limit_min": float,
     "compact_window": int,
     "resume_max_context": int,
     "context_suggest": int,
@@ -184,7 +186,7 @@ class SessionSettings:
     max_turns: Optional[int] = None
     mode: Optional[str] = None
     knowledge: Optional[str] = None
-    """``off`` takes the knowledge_* tools away: an eval variant's, to measure
+    """``off`` takes the knowledge_* tools away: an eval ablation's, to measure
     what the lab's knowledge is worth. None is on."""
     folder: Optional[str] = None
     wake_max_min: Optional[float] = None
@@ -193,6 +195,10 @@ class SessionSettings:
     """A deadline wakes the agent this many minutes before it, and at it."""
     quiet_min: Optional[float] = None
     """A running workflow quiet this many minutes wakes the agent, once."""
+    call_limit_min: Optional[float] = None
+    """The longest one fibsem tool call may hold the agent's turn, in minutes:
+    a call still unanswered then comes back as an error. None is
+    `harness.settings.CALL_LIMIT_MIN`."""
     context_marks: Optional[List[int]] = None
     """Context sizes, in tokens, at which the agent is told once how full its
     context is (`handoff.Marks`)."""
@@ -388,19 +394,21 @@ def _label(when: str, defined: Optional[Dict[str, reminders.HookOption]] = None)
     return option.label if option else when
 
 
-def dirs(checkout: Optional[Path]) -> List[Path]:
-    """Where playbooks are looked for, the first found winning: the lab's,
-    the shipped ones, then the plugins'."""
+def dirs(checkout: Optional[Path], lab: Optional[Path] = None) -> List[Path]:
+    """Where playbooks are looked for, the first found winning: the lab's
+    (*lab* in its place when given), the shipped ones, then the plugins'."""
     return [
-        sources.lab_folder("playbooks"),
+        lab if lab is not None else sources.lab_folder("playbooks"),
         *sources.claude_dirs(checkout, str(PLAYBOOK_DIR.relative_to(sources.CLAUDE))),
     ]
 
 
-def find(name: str, checkout: Optional[Path]) -> Optional[Path]:
+def find(
+    name: str, checkout: Optional[Path], lab: Optional[Path] = None
+) -> Optional[Path]:
     if not _NAME.fullmatch(name or ""):
         return None
-    for folder in dirs(checkout):
+    for folder in dirs(checkout, lab):
         path = folder / f"{name}.yaml"
         if path.is_file():
             return path
@@ -433,13 +441,16 @@ def own_hooks(checkout: Optional[Path]) -> Dict[str, Dict[str, Any]]:
     return found
 
 
-def load(name: str, checkout: Optional[Path], efforts=()) -> Playbook:
+def load(
+    name: str, checkout: Optional[Path], efforts=(), lab: Optional[Path] = None
+) -> Playbook:
     """Playbook *name* with what it extends added in, on the shipped base
     playbook's session settings and instrument kind, and its skills and
     servers for a playbook of the base's instrument kind; a
     `PlaybookError` says what is wrong with it. *efforts*, when given, are
-    the efforts allowed."""
-    playbook = _load(name, checkout, [], tuple(efforts))
+    the efforts allowed. *lab*, when given, is read in place of the lab's
+    playbooks folder."""
+    playbook = _load(name, checkout, [], tuple(efforts), lab)
     base = shipped_base(checkout)
     if base is not None:
         playbook.instrument = playbook.instrument or base.instrument
@@ -514,18 +525,24 @@ def shipped_names(checkout: Optional[Path]) -> Dict[str, List[str]]:
     return found
 
 
-def _load(name: str, checkout: Optional[Path], seen: List[str], efforts=()) -> Playbook:
+def _load(
+    name: str,
+    checkout: Optional[Path],
+    seen: List[str],
+    efforts=(),
+    lab: Optional[Path] = None,
+) -> Playbook:
     if name in seen:
         raise PlaybookError(
             f"playbook {name} extends itself: {' -> '.join(seen + [name])}"
         )
-    path = find(name, checkout)
+    path = find(name, checkout, lab)
     if path is None:
-        where = " or ".join(str(d) for d in dirs(checkout))
+        where = " or ".join(str(d) for d in dirs(checkout, lab))
         if seen:
             raise PlaybookError(f"{seen[-1]} extends {name}, which isn't in {where}")
         raise PlaybookError(f"No playbook {name!r} in {where}")
-    return _read(name, path, checkout, seen, efforts)
+    return _read(name, path, checkout, seen, efforts, lab)
 
 
 def _read(
@@ -534,6 +551,7 @@ def _read(
     checkout: Optional[Path],
     seen: Optional[List[str]],
     efforts=(),
+    lab: Optional[Path] = None,
 ) -> Playbook:
     """The playbook in *path*; with *seen* (the chain so far), what it
     extends added in, else on its own."""
@@ -553,7 +571,7 @@ def _read(
         if not isinstance(extends, str):
             raise PlaybookError(f"{path}: extends is one playbook's name")
         if seen is not None:
-            parent = _load(extends, checkout, seen + [name], efforts)
+            parent = _load(extends, checkout, seen + [name], efforts, lab)
     instrument = data.get("instrument")
     if instrument is not None and (
         not isinstance(instrument, str) or not _NAME.fullmatch(instrument)

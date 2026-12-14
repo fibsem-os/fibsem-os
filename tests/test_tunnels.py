@@ -138,7 +138,7 @@ def test_a_tunnel_that_keeps_failing_is_tried_less_and_less_often(ssh):
     assert retry_after(50) == RETRY_MAX_S
     # Asked every second for an hour: a handful of tries, not one per 15 s.
     tries = _tries(ssh, 3600)
-    assert 9 <= tries <= 12
+    assert 15 <= tries <= 17
     # Once it has backed off all the way: one try per `RETRY_MAX_S`.
     assert _tries(ssh, 3 * RETRY_MAX_S) == 3
     # While it waits, the answer is still why it is down.

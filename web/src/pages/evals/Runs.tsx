@@ -24,7 +24,7 @@ import { Tabs } from "@/components/ui/tabs";
 interface Setup {
   model: string;
   effort: string | null;
-  variant: string;
+  ablation: string | null;
   playbook: string | null;
   commit: string | null;
 }
@@ -143,7 +143,7 @@ function useRuns() {
 }
 
 const setupText = (s: Setup) =>
-  [s.model, s.effort, s.variant !== "base" ? s.variant : null, s.playbook]
+  [s.model, s.effort, s.ablation, s.playbook]
     .filter(Boolean)
     .join(" ");
 

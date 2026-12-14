@@ -157,12 +157,14 @@ from one list.
    marked overview as its picture (score `grid-squares`), and one scored
    item per site (`grid-selection`; autolamella, *Scored results*).
 2. **Setup** is always supervised. At each position question, check focus,
-   contrast and coincidence (autolamella, *Before a position or a POI*). If Setup's
-   autofocus moved the working distance badly (its `AUTOFOCUS` line says
+   contrast and coincidence (autolamella, *Before a position or a POI*),
+   with the FIB's working distance series before you place anything. If Setup's
+   SEM autofocus moved the working distance badly (its `AUTOFOCUS` line says
    `doubtful`), put the session's back on that beam alone
-   (`device_set_parameter`, device `electron` or `ion`, parameter
+   (`device_set_parameter`, device `electron`, parameter
    `working_distance`) and read it back; never `microscope_set_state` for
-   it, which sets the stage too. Do it at the position question, after
+   it, which sets the stage too. For the FIB, the session's WD is no better
+   a guess: use the series. Do both at the position question, after
    Setup's last autofocus: its autofocus after the tilt overwrites an
    earlier reset. If the beams aren't coincident, fix it there: refocus, then
    the coincidence loop. If that doesn't work, let Setup finish on this site

@@ -19,7 +19,7 @@ const SOURCE: Record<string, string> = {
   plugin: "From a plugin",
 };
 
-const up = (server: McpServer) => server.status === "connected";
+export const up = (server: McpServer) => server.status === "connected";
 
 function Dot({ colour }: { colour: string }) {
   return <span className="inline-block size-[7px] shrink-0 rounded-full" style={{ background: colour }} />;

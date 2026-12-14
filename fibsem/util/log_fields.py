@@ -155,18 +155,39 @@ def roll_over(path: Path, max_bytes: int = MAX_BYTES) -> None:
         pass
 
 
+class ClosedFileHandler(logging.FileHandler):
+    """A log file that stays shut once closed.
+
+    ``logging.FileHandler`` opens its file again at the next record after
+    ``close``. Replacing the root logger's handlers closes the old ones while other
+    threads may be part way through sending a record to them, and such a record
+    then opens a file that nothing closes again: it stays open until the handler
+    is garbage collected. Here a record that arrives after ``close`` is dropped.
+    The check runs under the handler's lock, which ``close`` takes too."""
+
+    def emit(self, record: logging.LogRecord) -> None:
+        if self._closed:
+            return
+        super().emit(record)
+
+
 def json_handler(
-    text_path: Union[str, Path], level: int = logging.NOTSET
+    text_path: Union[str, Path],
+    level: int = logging.NOTSET,
+    reopens: bool = False,
 ) -> Optional[logging.Handler]:
     """A handler writing the JSON log beside *text_path*, or None when JSON logs
-    are off or the file can't be opened."""
+    are off or the file can't be opened. Once closed it stays closed
+    (`ClosedFileHandler`), unless *reopens*: then, put back on a logger, it opens
+    its file again at the next record."""
     if not enabled():
         return None
     path = json_path(text_path)
+    kind = logging.FileHandler if reopens else ClosedFileHandler
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         roll_over(path)
-        handler = logging.FileHandler(path, encoding="utf-8", delay=True)
+        handler = kind(path, encoding="utf-8", delay=True)
     except OSError:
         logging.getLogger(__name__).warning(
             "Could not open the JSON log %s", path, exc_info=True

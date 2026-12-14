@@ -12,7 +12,7 @@ import httpx
 from fibsem.api.discovery import SERVER_TOKEN_ENV
 from fibsem.api.operator_token import read_operator_token
 from fibsem.client.tools import send
-from fibsem.client.transport import Transport
+from fibsem.client.transport import TIMEOUT, Transport
 
 RUN_WAIT_S = 30.0
 RUN_TIMEOUT_S = 1800.0
@@ -63,6 +63,9 @@ class LiveClient:
             f"{self.url}/app/agent/level",
             json={"level": level},
             headers={"Authorization": f"Bearer {self.token}"},
+            # The tool calls' timeout, not httpx's 5 s: a busy server under load
+            # can take longer than that to answer.
+            timeout=TIMEOUT,
         )
         if not answer.is_success:
             raise LiveError(f"Could not set the agent's level: {answer.text[:300]}")

@@ -490,7 +490,9 @@ class GatewayWindow(QWidget):
 # Long enough for Qt's first import on a slow computer.
 QT_TRY_S = 30.0
 _QT_TRY = (
-    "import sys\nfrom qtpy.QtWidgets import QApplication\nQApplication(sys.argv[:1])\n"
+    "import sys\nfrom qtpy.QtWidgets import QApplication\n"
+    "app = QApplication(sys.argv[:1])\n"
+    "sys.exit(0 if app.primaryScreen() is not None else 3)\n"
 )
 
 
@@ -498,9 +500,13 @@ def has_display() -> bool:
     """Whether a window can open. On Linux Qt aborts the whole process when it
     can't reach a display or misses a library (libxcb-cursor0, say), so a
     short-lived Python opens Qt first; a gateway that can't runs on without a
-    window. A set ``QT_QPA_PLATFORM`` is taken as it is."""
-    if sys.platform in ("win32", "darwin"):
+    window. A set ``QT_QPA_PLATFORM`` is taken as it is. A Mac reached over
+    SSH may have no screen to draw on, and Qt aborts there too, so it is tried
+    the same way."""
+    if sys.platform == "win32":
         return True
+    if sys.platform == "darwin":
+        return not os.environ.get("SSH_CONNECTION") or qt_starts()
     if os.environ.get("QT_QPA_PLATFORM"):
         return True
     if not any(os.environ.get(name) for name in ("DISPLAY", "WAYLAND_DISPLAY")):

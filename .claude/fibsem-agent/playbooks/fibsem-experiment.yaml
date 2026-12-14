@@ -11,7 +11,9 @@ reminders:
     saved now, aligned to it, the current and depth against the plan you
     agreed with the operator, and that this run changes only what the plan
     says it does.
-  after_auto: Check the auto step's result on its image before the next step.
+  after_auto: >-
+    Read the auto step's numbers; look at its image where they say doubtful
+    or out of range, and before you mill on it.
 rules:
   - Agree the question, what you will vary and what counts as done before the first step.
   - Change one thing at a time between runs, and write down what changed.

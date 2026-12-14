@@ -348,10 +348,20 @@ def _remote_device_server_acts(
     remote_servers: DeviceServers,
     operator_only: Callable[[Caller, str], None],
 ) -> None:
-    """Pair, cancel, start and stop a Device Server on another computer."""
+    """Pair, cancel, start and stop a Device Server on another computer. A
+    paired Hub may start and stop one with the grant that starts and stops
+    the app; only the operator pairs."""
 
     def remote_act(found: Caller, key: str, act: str, code: str = ""):
-        operator_only(found, "pairs, starts and stops")
+        if act not in ("start", "stop"):
+            operator_only(found, "pairs Device Servers")
+        elif not found.may_switch:
+            raise _refused(
+                403,
+                "no_grant",
+                "This hub may read the gateway but not start or stop its Device "
+                "Servers: the operator grants that on the gateway's page.",
+            )
         try:
             if act == "pair":
                 remote_servers.pair(key)
@@ -383,12 +393,14 @@ def _remote_device_server_acts(
 
     @app.post("/gateway/device-servers/{key}/start", response_model=GatewayState)
     def start_remote_device_server(key: str, found: Caller = Depends(caller)):
-        """Start it through its computer's gateway, once paired. The operator only."""
+        """Start it through its computer's gateway, once paired: the operator,
+        or a Hub that may start and stop apps."""
         return remote_act(found, key, "start")
 
     @app.post("/gateway/device-servers/{key}/stop", response_model=GatewayState)
     def stop_remote_device_server(key: str, found: Caller = Depends(caller)):
-        """Stop it through its computer's gateway, once paired. The operator only."""
+        """Stop it through its computer's gateway, once paired: the operator,
+        or a Hub that may start and stop apps."""
         return remote_act(found, key, "stop")
 
 

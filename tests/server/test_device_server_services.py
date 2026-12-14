@@ -12,6 +12,7 @@ from fibsem import utils
 from fibsem.devices.beam import Beam
 from fibsem.devices.core import (
     CommandUnavailable,
+    ParameterReadOnly,
     Role,
     SafetyHalted,
     command,
@@ -323,12 +324,15 @@ def test_they_run_again_once_the_halt_is_cleared(halted):
     microscope.resources.safety_halt.clear()
 
     # The Device Server hears of it a moment later, from the link's own thread.
+    # A remote parameter learns it later still, from the metadata event the
+    # server sends once its halt lifts: until then it reads as read-only for
+    # the halt.
     def soon(call):
         deadline = time.monotonic() + 5
         while True:
             try:
                 return call()
-            except (SafetyHalted, CommandUnavailable):
+            except (SafetyHalted, CommandUnavailable, ParameterReadOnly):
                 assert time.monotonic() < deadline, "the halt never lifted there"
                 time.sleep(0.05)
 

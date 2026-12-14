@@ -3,6 +3,7 @@ operator's messages to a running one, and the CLI's messages between turns."""
 
 import asyncio
 import shutil
+import time
 from pathlib import Path
 
 import pytest
@@ -284,6 +285,127 @@ def test_a_turn_skips_the_end_of_one_the_cli_started_itself(runs):
     assert [turn.cost_usd for turn in own] == [1.5]
 
 
+def _state(name):
+    from claude_agent_sdk import SystemMessage
+
+    return SystemMessage("session_state_changed", {"state": name})
+
+
+def test_a_prompt_the_cli_merged_into_its_own_turn_ends_with_that_turn(runs):
+    # A real CLI's order: our prompt, sent while a turn the CLI started itself
+    # ran a tool, was answered inside that turn, with one result, and no
+    # other; the CLI went idle at once.
+    pytest.importorskip("claude_agent_sdk")
+    from claude_agent_sdk import AssistantMessage, TextBlock, ToolUseBlock
+
+    agent, cli = _agent(runs)
+    own = []
+    agent.on_own_turn = own.append
+    agent.cli_state = "running"
+    cli.turns.append(
+        [
+            AssistantMessage(
+                [ToolUseBlock("t2", "Bash", {"command": "sleep 8"})], "opus"
+            ),
+            AssistantMessage([TextBlock("MERGED-OK")], "opus"),
+            _result(2.0, {"kind": "task-notification"}),
+            _state("idle"),
+        ]
+    )
+    end = asyncio.run(asyncio.wait_for(agent.turn("go"), 5))
+    assert end.subtype == "success" and end.cost_usd == 2.0
+    # Its spend is the turn's, not counted again as the CLI's own.
+    assert own == []
+
+
+def test_a_prompt_queued_after_the_clis_own_turn_waits_for_its_own_result(runs):
+    # The CLI ran our prompt as a turn after its own: it stayed running
+    # between the two results, and idle came only after ours.
+    pytest.importorskip("claude_agent_sdk")
+    from claude_agent_sdk import AssistantMessage, SystemMessage, TextBlock
+
+    agent, cli = _agent(runs)
+    own = []
+    agent.on_own_turn = own.append
+    agent.cli_state = "idle"
+    cli.turns.append(
+        [
+            _state("running"),
+            AssistantMessage([TextBlock("DONE")], "opus"),
+            _result(1.5, {"kind": "task-notification"}),
+            SystemMessage("init", {}),
+            AssistantMessage([TextBlock("MERGED-OK")], "opus"),
+            _result(2.0),
+            _state("idle"),
+        ]
+    )
+    end = asyncio.run(asyncio.wait_for(agent.turn("go"), 5))
+    assert end.cost_usd == 2.0
+    assert [turn.cost_usd for turn in own] == [1.5]
+
+
+def test_a_turn_the_idle_cli_never_answers_ends(runs, monkeypatch):
+    # An interrupt into an idle CLI, or a prompt it took without a word:
+    # nothing comes back, and the turn may not wait for ever.
+    pytest.importorskip("claude_agent_sdk")
+    monkeypatch.setattr(harness_mod.sdk_agent, "IDLE_GRACE_S", 0.05)
+    agent, cli = _agent(runs)
+    agent.cli_state = "idle"
+    cli.turns.append([])
+    end = asyncio.run(asyncio.wait_for(agent.turn("go"), 5))
+    assert end.subtype == harness_mod.sdk_agent.IDLE_UNANSWERED
+
+
+def test_a_running_cli_is_waited_for_until_it_is_quiet_too_long(runs, monkeypatch):
+    pytest.importorskip("claude_agent_sdk")
+    monkeypatch.setattr(harness_mod.sdk_agent, "IDLE_GRACE_S", 0.05)
+    monkeypatch.setattr(harness_mod.sdk_agent, "TURN_QUIET_S", 0.3)
+    agent, cli = _agent(runs)
+    cli.turns.append([_state("running")])
+    start = time.monotonic()
+    end = asyncio.run(asyncio.wait_for(agent.turn("go"), 5))
+    took = time.monotonic() - start
+    assert end.subtype == harness_mod.sdk_agent.QUIET_TOO_LONG
+    # Running is not idle: the short wait doesn't apply.
+    assert took >= 0.3
+
+
+def test_a_quiet_turn_with_a_call_running_waits_for_the_call(runs, monkeypatch):
+    pytest.importorskip("claude_agent_sdk")
+    from claude_agent_sdk import AssistantMessage, ToolUseBlock
+
+    monkeypatch.setattr(harness_mod.sdk_agent, "TURN_QUIET_S", 0.05)
+    agent, cli = _agent(runs)
+    cli.turns.append(
+        [AssistantMessage([ToolUseBlock("c1", "Bash", {"command": "sleep"})], "opus")]
+    )
+
+    async def main():
+        turn = asyncio.ensure_future(agent.turn("go"))
+        await asyncio.sleep(0.3)
+        assert not turn.done()
+        cli.stream.put_nowait(_result(1.0))
+        return await asyncio.wait_for(turn, 5)
+
+    assert asyncio.run(main()).cost_usd == 1.0
+
+
+def test_without_states_a_held_turn_of_the_clis_is_taken_as_this_ones(
+    runs, monkeypatch
+):
+    # A CLI that never says its state: once it is quiet too long, the turn
+    # of its own that ended last is the one that took the prompt.
+    pytest.importorskip("claude_agent_sdk")
+    monkeypatch.setattr(harness_mod.sdk_agent, "TURN_QUIET_S", 0.05)
+    agent, cli = _agent(runs)
+    own = []
+    agent.on_own_turn = own.append
+    cli.turns.append([_result(2.0, {"kind": "task-notification"})])
+    end = asyncio.run(asyncio.wait_for(agent.turn("go"), 5))
+    assert end.subtype == "success" and end.cost_usd == 2.0
+    assert own == []
+
+
 def test_without_runs_the_cli_runs_no_subagent_in_the_background(tmp_path):
     pytest.importorskip("claude_agent_sdk")
     checkout = harness_mod.find_checkout()
@@ -407,3 +529,48 @@ def test_what_holds_milling_is_the_subagent_file_s_veto_not_its_name(runs, tmp_p
     assert runs.checks("autolamella-reviewer") == ["second-look"]
     runs.called("r1", "autolamella-reviewer", True)
     assert _call(hook, mill, {}) == {}
+
+
+def _notebook():
+    from fibsem.ai.agent import extra_mcp
+
+    return extra_mcp._server(
+        "notebook",
+        {
+            "url": "https://notebook.example/mcp",
+            "tools": [{"search": "watch"}, {"read_page": "watch"}, "append_entry"],
+            "subagents": ["search", "read_page", "append_entry"],
+        },
+    )
+
+
+def test_a_lab_servers_watch_tools_count_as_reads(tmp_path):
+    from fibsem.ai.agent import subagents
+
+    shutil.copytree(AGENTS, tmp_path / ".claude" / "agents")
+    notebook = _notebook()
+    reads = ["mcp__notebook__search", "mcp__notebook__read_page"]
+    # The harness puts the lab's subagent tools on each copy it starts with.
+    subagents.add_tools(tmp_path, ["autolamella-site-finder"], reads)
+    runs = background.Runs(tmp_path, labs={"notebook": notebook})
+    assert runs.may_run_in_background("autolamella-site-finder")
+    # Without the server's settings, a lab tool may act: no background.
+    assert not background.Runs(tmp_path).may_run_in_background(
+        "autolamella-site-finder"
+    )
+    # A tool that needs Drive on it, or one it doesn't offer, still may act.
+    subagents.add_tools(
+        tmp_path, ["autolamella-auditor"], ["mcp__notebook__append_entry"]
+    )
+    assert not runs.may_run_in_background("autolamella-auditor")
+    assert not background.off_microscope("mcp__notebook__tidy", runs.labs)
+    assert not background.off_microscope("mcp__other__search", runs.labs)
+
+
+def test_a_background_run_may_call_a_lab_servers_reads_only(tmp_path):
+    runs = background.Runs(tmp_path, labs={"notebook": _notebook()})
+    runs.called("b1", "autolamella-site-finder", True)
+    runs.started("b1", "task-b")
+    hook = background.lease_hook(runs)
+    assert _call(hook, "mcp__notebook__search", {}, agent_id="task-b") == {}
+    assert _refused(_call(hook, "mcp__notebook__append_entry", {}, agent_id="task-b"))

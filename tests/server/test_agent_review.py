@@ -626,13 +626,43 @@ def test_a_scored_item_names_what_it_scores_and_keeps_accept_or_reject(server):
     )
 
 
+def test_several_items_are_added_in_one_call_in_order(server):
+    agent, operator, recorded, *_ = server
+    added = add(
+        agent,
+        items=[
+            {"title": "Site 1 placed", "about": "Lamella 01"},
+            {"title": "Keep site 2?", "level": "wait", "options": ["Keep", "Drop"]},
+        ],
+    )
+    assert added.status_code == 200
+    assert [(i["id"], i["state"]) for i in added.json()["items"]] == [
+        ("r1", "done"),
+        ("r2", "waiting"),
+    ]
+    listed = operator.get("/app/agent/review").json()["items"]
+    assert [i["title"] for i in listed] == ["Site 1 placed", "Keep site 2?"]
+
+
+def test_one_refused_item_adds_none_of_them(server):
+    agent, operator, *_ = server
+    refused = add(agent, items=[{"title": "Fine"}, {"title": "x", "level": "later"}])
+    assert refused.status_code == 422
+    assert refused.json()["detail"]["message"].startswith("Item 2: level")
+    # Fields beside items, an empty list or an entry that is not an item.
+    assert add(agent, title="x", items=[{"title": "y"}]).status_code == 422
+    assert add(agent, items=[]).status_code == 422
+    assert add(agent, items=[{"titel": "y"}]).status_code == 422
+    assert operator.get("/app/agent/review").json()["items"] == []
+
+
 def test_review_add_with_its_optional_fields_left_out_sends_none_of_them():
     """The MCP server hands a left-out optional argument over as None; sent as
     null, ReviewAddBody (level: str = "done") refused the call."""
     from fibsem.api.catalog import CATALOG, route_call
 
     spec = next(s for s in CATALOG if s.name == "review_add")
-    left_out = {name: None for name in spec.optional}
+    left_out = {name: None for name in spec.optional if name != "title"}
     method, path, body = route_call(spec, {"title": "Sites", **left_out})
     assert (method, path, body) == ("POST", "/app/agent/review", {"title": "Sites"})
 

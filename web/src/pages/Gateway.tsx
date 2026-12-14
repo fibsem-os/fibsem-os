@@ -83,6 +83,8 @@ export interface GatewayState {
   /** What this computer is for and the parts it runs; none from an older
    * gateway, which runs every part. */
   role?: RoleState | null;
+  /** The gateway computer's offset from UTC in minutes; none from an older gateway. */
+  utc_offset_min?: number | null;
   mode: Mode;
   version: string;
   app: string | null;
@@ -181,12 +183,14 @@ function newerLabel(
   return null;
 }
 
-/** The name the app's own New dialog suggests: the app and the time,
- * e.g. AutoLamella-2026-11-06-12-30. */
-function defaultName(app: string): string {
-  const now = new Date();
+/** The name the app's own New dialog suggests: the app and the time at the
+ * gateway's computer, e.g. AutoLamella-2026-11-06-12-30. A page opened from
+ * another time zone, such as through a Hub, still stamps the microscope's
+ * time; an older gateway that doesn't say its offset gets this browser's. */
+function defaultName(app: string, utcOffsetMin?: number | null, now = Date.now()): string {
+  const there = new Date(now + (utcOffsetMin ?? -new Date(now).getTimezoneOffset()) * 60_000);
   const two = (n: number) => String(n).padStart(2, "0");
-  const stamp = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}-${two(now.getHours())}-${two(now.getMinutes())}`;
+  const stamp = `${there.getUTCFullYear()}-${two(there.getUTCMonth() + 1)}-${two(there.getUTCDate())}-${two(there.getUTCHours())}-${two(there.getUTCMinutes())}`;
   return `${app.replace(/\s+/g, "")}-${stamp}`;
 }
 
@@ -291,7 +295,7 @@ function Starting({
                 const making = event.target.value === "new";
                 setCreating(making);
                 if (making && !name.trim())
-                  setName(defaultName(chosen?.name ?? "Experiment"));
+                  setName(defaultName(chosen?.name ?? "Experiment", state.utc_offset_min));
               }}
               aria-label="Load or new experiment"
               className={FIELD}

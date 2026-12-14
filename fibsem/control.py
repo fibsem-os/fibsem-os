@@ -108,6 +108,8 @@ class Control:
         # starts something and returns (start_milling) has let go of control
         # while what it started runs on, so Stop agent can still find it.
         self._last: Optional[InControl] = None
+        # When the last take was released (epoch seconds); None while held.
+        self._last_ended: Optional[float] = None
 
     @property
     def current(self) -> Optional[InControl]:
@@ -119,6 +121,12 @@ class Control:
         """The most recent take, whether or not it has been released."""
         with self._cond:
             return self._last
+
+    @property
+    def last_ended(self) -> Optional[float]:
+        """When `last` was released (epoch seconds); None while it is held."""
+        with self._cond:
+            return self._last_ended
 
     @contextmanager
     def take(
@@ -154,12 +162,14 @@ class Control:
                 raise MicroscopeBusy(self._beside or holder)
             if join and not joined:
                 self._joinable.append(entry)
-            self._last = entry
+            self._last, self._last_ended = entry, None
         if joined:
             try:
                 yield holder
             finally:
                 with self._cond:
+                    if self._last is entry:
+                        self._last_ended = time.time()
                     self._joined -= 1
                     self._cond.notify_all()
             return
@@ -190,6 +200,8 @@ class Control:
                     self._owner = None
                     self._owner_thread = None
                     self._lent = False
+                if self._last is entry:
+                    self._last_ended = time.time()
                 self._cond.notify_all()
                 now = self._borrower or self._owner
             self.changed.emit(now)
