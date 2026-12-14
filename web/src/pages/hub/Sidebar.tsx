@@ -175,7 +175,7 @@ const ROW_ACTION =
   "mr-1.5 flex shrink-0 cursor-pointer rounded border-0 bg-transparent p-1 text-muted-foreground hover:text-foreground";
 
 /** An instrument in one line: why it can't be used, else its agent. */
-function instrumentLine(i: Instrument, onHubPc?: HubPcAgent): string {
+export function instrumentLine(i: Instrument, onHubPc?: HubPcAgent): string {
   if (i.reachable === null) return "Reading…";
   // Its agent here keeps going and asks for the slot again once it answers.
   if (!i.reachable) return onHubPc ? "Link down, trying again" : "Not Available";
@@ -683,7 +683,7 @@ export function HubSidebar({
           <button
             type="button"
             title="The Hub's page"
-            onClick={() => go({ tab: "instruments" })}
+            onClick={() => go({ tab: "instruments", overview: true })}
             className="cursor-pointer border-0 bg-transparent p-0 text-left text-[15px] font-semibold text-inherit hover:underline"
           >
             Agent Hub

@@ -107,14 +107,18 @@ def _item_update(a: Dict[str, Any], ctx: wording.ActionContext) -> Dict[str, Any
 
 
 def _item_add(a: Dict[str, Any], ctx: wording.ActionContext) -> Dict[str, Any]:
+    sites = a.get("sites")
+    if isinstance(sites, list):
+        changes = [_add_item(s, None)["change"] for s in sites if isinstance(s, dict)]
+        return {"what": f"{len(changes)} lamellae", "change": "; ".join(changes)}
     return _add_item(a, None if a.get("stage_position") else ctx.stage_now())
 
 
 def _item_remove(a: Dict[str, Any], ctx: wording.ActionContext) -> Dict[str, Any]:
-    item = a.get("item_name")
+    names = ", ".join(str(n) for n in a.get("item_names") or [])
     return {
-        "what": str(item),
-        "change": "Remove it from the experiment. Its files stay on disk",
+        "what": names,
+        "change": "Remove them from the experiment. Their files stay on disk",
     }
 
 
@@ -386,7 +390,7 @@ TOOLS: Tuple[ToolSpec, ...] = (
     ToolSpec(
         name="item_add",
         returns="ItemEdit",
-        description="Add a lamella, as the Lamella tab's Add does: at the stage position now (no where; refused while a workflow runs, since the run moves the stage), at stage_position, or under a point of a grid overview (overview = {grid_name, filename: one grid_get lists or any saved image's path in the experiment, px: [x, y] source pixels or fraction: [x, y] 0-1}), which also puts it on that grid. Its poses, milling angle and grid are worked out as for a click, and it is saved. Leave name out: the app's item names (petnames) are the house style; put where the site came from in its description with item_update. Answers with the new item.",
+        description="Add a lamella, as the Lamella tab's Add does: at the stage position now (no where; refused while a workflow runs, since the run moves the stage), at stage_position, or under a point of a grid overview (overview = {grid_name, filename: one grid_get lists or any saved image's path in the experiment, px: [x, y] source pixels or fraction: [x, y] 0-1}), which also puts it on that grid. Its poses, milling angle and grid are worked out as for a click, and it is saved. Leave name out: the app's item names (petnames) are the house style; put where the site came from in description. Several sites go in one call: sites, up to 20, each {stage_position | overview, description?, name?}, added in order; at a refusal the rest are not added and the refusal names those added before it (added). Answers with the new item, or added: the new items in order.",
         method="POST",
         path="/app/experiment/items",
         level="drive",
@@ -401,20 +405,27 @@ TOOLS: Tuple[ToolSpec, ...] = (
                 "optional {grid_name, filename, px | fraction}: a point on a grid overview",
                 dict,
             ),
+            "description": "optional: what the item is (where it came from, why it was picked, its target), as item_update sets it",
+            "sites": arg(
+                "optional: instead of the fields above, up to 20 items to add, each {stage_position | overview, description?, name?}",
+                List[Dict[str, Any]],
+            ),
         },
-        optional=("name", "stage_position", "overview"),
+        optional=("name", "stage_position", "overview", "description", "sites"),
         line=_item_add,
     ),
     ToolSpec(
         name="item_remove",
         returns="ItemEdit",
-        description="Remove a lamella from the experiment, as its row's Remove does. Its files stay on disk. Refused for the lamella a run is working on.",
-        method="DELETE",
-        path="/app/experiment/items/{item_name}",
+        description="Remove lamellae from the experiment, as a row's Remove does, in order. Their files stay on disk. Refused for the lamella a run is working on; at a refusal the rest stay, and the refusal names those removed before it (removed). Answers removed: the names removed.",
+        method="POST",
+        path="/app/experiment/items/remove",
         level="drive",
         router="app",
         part=ITEMS,
-        params={"item_name": "the item (lamella) name"},
+        params={
+            "item_names": arg("the items (lamellae) to remove, by name", List[str])
+        },
         line=_item_remove,
     ),
     ToolSpec(

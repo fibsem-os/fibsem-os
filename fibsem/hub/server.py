@@ -68,8 +68,8 @@ def hub_auth(
 
 
 # What the hub's page reads of an instrument's gateway, and what it asks of
-# one: start and stop its app, and start, resume and end its agent. Nothing
-# else of a gateway is reached through the hub.
+# one: start and stop its app and its paired Device Servers, and start, resume
+# and end its agent. Nothing else of a gateway is reached through the hub.
 _READS = re.compile(r"^gateway(/history|/agent(/sessions|/playbooks(/[^/]+)?)?)?$")
 _ACTS = (
     "gateway/start",
@@ -78,6 +78,7 @@ _ACTS = (
     "gateway/agent/resume",
     "gateway/agent/end",
 )
+_DEVICE_SERVER_ACT = re.compile(r"^gateway/device-servers/([^/]+)/(start|stop)$")
 
 
 def _asked(route: str, body: Dict[str, Any]) -> str:
@@ -94,6 +95,11 @@ def _asked(route: str, body: Dict[str, Any]) -> str:
         )
     if route == "gateway/agent/resume":
         return f"Resumed a session on the microscope computer ({body.get('level') or 'watch'})"
+    device_server = _DEVICE_SERVER_ACT.match(route)
+    if device_server:
+        key, act = device_server.groups()
+        done = "Started" if act == "start" else "Stopped"
+        return f"{done} the Device Server at {key}"
     return "Ended the agent on the microscope computer"
 
 
@@ -692,11 +698,10 @@ def build_hub_app(
         body: Optional[Dict[str, Any]] = None,
         who: str = Depends(operator),
     ):
-        """Start or stop an instrument's app (its gateway's ``/gateway/start``
-        and ``stop``), and start, resume or end its agent (``/gateway/agent/
-        start``, ``resume`` and ``end``). Its gateway decides whether this
-        hub may, and never lets one force a stop or close a window."""
-        if route not in _ACTS:
+        """One of `_ACTS`, or a paired Device Server's start or stop
+        (`_DEVICE_SERVER_ACT`), asked of the instrument's gateway. It decides
+        whether this hub may, and never lets one force a stop or close a window."""
+        if route not in _ACTS and not _DEVICE_SERVER_ACT.match(route):
             raise _refused(404, "not_found", "The hub asks no such thing.")
         body = body or {}
         kind = AGENT if "/agent/" in route else APP

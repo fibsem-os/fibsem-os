@@ -17,12 +17,12 @@ from fibsem import paths
 from fibsem.ai.agent import playbooks, sources
 from fibsem.ai.evals import tasks as eval_tasks
 from fibsem.ai.evals.core import (
+    ablations,
     casebook,
     casesets,
     folders,
     labruns,
     runlog,
-    variants,
     visual,
 )
 from fibsem.ai.evals.core import matrix as matrix_mod
@@ -34,6 +34,7 @@ from fibsem.ai.evals.core.cases import Case, check_case, find_cases, load_case
 from fibsem.ai.evals.core.runner import (
     RunConfig,
     RunnerError,
+    checkout,
     code_version,
     run_cases,
 )
@@ -189,16 +190,16 @@ def _parser() -> argparse.ArgumentParser:
         help="run the agent on every keyed case under a folder, and score it",
     )
     run.add_argument(
-        "--variant",
-        default=variants.BASE,
-        choices=list(variants.VARIANTS),
-        help="the ablation variant: the run's playbook with one thing taken out "
-        "(code: code mode on); base changes nothing",
+        "--ablation",
+        default=None,
+        help="the ablation each run starts on, by name (a <name>.ablation.yaml "
+        "in the listed folders) or file; it names its own playbook",
     )
     run.add_argument(
         "--playbook",
         default=None,
-        help=f"the playbook each run starts on, by name (default {playbooks.DEFAULT})",
+        help=f"the playbook each run starts on, by name (default {playbooks.DEFAULT}), "
+        "when no --ablation is given",
     )
     run.add_argument("--model", default=None)
     run.add_argument(
@@ -210,20 +211,21 @@ def _parser() -> argparse.ArgumentParser:
     matrix = sub.add_parser(
         "matrix",
         parents=[common],
-        help="run the cases under every model x variant x playbook, each in its "
-        "own folder, on one commit",
+        help="run the cases under every model x ablation (or x playbook), each "
+        "in its own folder, on one commit",
     )
     matrix.add_argument("--models", default="opus,sonnet")
     matrix.add_argument(
-        "--variants",
-        default=variants.BASE,
-        help=f"ablation variants, of {', '.join(variants.VARIANTS)}",
+        "--ablations",
+        default=None,
+        help="ablations by name (each a <name>.ablation.yaml in the listed "
+        "folders) or file; each adds a cell per model, on its own playbook",
     )
     matrix.add_argument(
         "--playbooks",
-        default=playbooks.DEFAULT,
+        default=None,
         help="playbooks by name, such as fibsem-agent (the default) or "
-        "autolamella; each one adds a cell per model and variant",
+        "autolamella, when no --ablations are given; each adds a cell per model",
     )
     matrix.add_argument(
         "--allow-changes",
@@ -455,8 +457,8 @@ def _start_record(args, config, keyed) -> None:
     setup = _setup(
         config.model or "default",
         config,
-        config.variant,
-        config.playbook or playbooks.DEFAULT,
+        config.ablation,
+        config.ablation.playbook if config.ablation else config.playbook,
         code_version(knowledge),
     )
     runlog.start(
@@ -464,13 +466,14 @@ def _start_record(args, config, keyed) -> None:
     )
 
 
-def _setup(model, config, variant, playbook, version) -> dict:
+def _setup(model, config, ablation, playbook, version) -> dict:
     """A setup as run.json records it (`runlog.setup_of`)."""
     return {
         "model": model,
         "effort": config.effort,
-        "variant": variant,
-        "playbook": playbook,
+        "ablation": ablation.name if ablation else None,
+        "ablation_hash": ablation.hash if ablation else None,
+        "playbook": playbook or playbooks.DEFAULT,
         **{k: version.get(k) for k in runlog.VERSION_KEYS},
     }
 
@@ -615,15 +618,17 @@ def main(argv=None) -> int:
         results = ", ".join(s["result"] for s in result["scores"])
         where = ""
         if args.command == "matrix":
-            variant = (result.get("variant") or {}).get("variant")
-            where = f"[{result.get('model')} {variant} {result.get('playbook')}] "
+            ablation = (result.get("ablation") or {}).get("name")
+            column = ablation or result.get("playbook")
+            where = f"[{result.get('model')} {column}] "
         print(
             f"{where}{result['case']} r{result['repeat']}: {result['status']}, {results}"
         )
 
     if args.command == "matrix":
         return _matrix(args, config, keyed, said)
-    config.variant = args.variant
+    if not _choose_ablation(args, config):
+        return 1
     config.playbook = args.playbook
     config.model = args.model
     if args.scripted:
@@ -698,14 +703,51 @@ def _missing_playbooks(names) -> list:
     return sorted(n for n in set(names) - {None} if playbooks.find(n, root) is None)
 
 
+def _ablations(names: List[str]) -> List[ablations.Ablation]:
+    """The ablations *names*, each found in the listed folders and built once
+    into a scratch folder, so a bad one stops the run before any spends."""
+    found = [ablations.find(folders.Folders().all(), n) for n in names]
+    seen = [a.name for a in found]
+    twice = sorted({n for n in seen if seen.count(n) > 1})
+    if twice:
+        raise ablations.AblationError(f"{', '.join(twice)} named twice")
+    for ablation in found:
+        ablations.check(ablation, checkout())
+    return found
+
+
+def _choose_ablation(args, config) -> bool:
+    """A run's --ablation onto *config*; False, said why, when it can't run."""
+    if args.ablation and args.playbook:
+        print(
+            "error: an ablation names its own playbook: give --ablation or --playbook"
+        )
+        return False
+    try:
+        chosen = _ablations([args.ablation] if args.ablation else [])
+    except (ablations.AblationError, RunnerError) as error:
+        print(f"error: {error}")
+        return False
+    config.ablation = chosen[0] if chosen else None
+    return True
+
+
 def _matrix(args, config, keyed, said) -> int:
-    grid = matrix_mod.cells(
-        args.models.split(","), args.variants.split(","), args.playbooks.split(",")
-    )
-    bad = [c.variant for c in grid if c.variant not in variants.VARIANTS]
-    if bad:
-        print(f"error: unknown {', '.join(sorted(set(bad)))}")
+    if args.ablations and args.playbooks:
+        print(
+            "error: an ablation names its own playbook: give --ablations or --playbooks"
+        )
         return 1
+    try:
+        chosen = _ablations(args.ablations.split(",") if args.ablations else [])
+    except (ablations.AblationError, RunnerError) as error:
+        print(f"error: {error}")
+        return 1
+    grid = matrix_mod.cells(
+        args.models.split(","),
+        (args.playbooks or playbooks.DEFAULT).split(","),
+        chosen,
+    )
     missing = _missing_playbooks(c.playbook for c in grid)
     if missing:
         print(f"error: no playbook {', '.join(missing)}")
@@ -728,7 +770,7 @@ def _matrix(args, config, keyed, said) -> int:
         args.out,
         "matrix",
         args.label,
-        [_setup(c.model, config, c.variant, c.playbook, version) for c in grid],
+        [_setup(c.model, config, c.ablation, c.playbook, version) for c in grid],
         keyed,
         args.repeats,
         args.chosen_set,
