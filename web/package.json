@@ -6,6 +6,8 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "theme": "python ../scripts/web_theme.py",
+    "format": "prettier --write src",
+    "check": "prettier --check src",
     "types": "python ../scripts/web_openapi.py && openapi-typescript openapi.json --default-non-nullable false -o src/lib/schema.ts"
   },
   "dependencies": {
@@ -24,8 +26,12 @@
     "@types/react-dom": "18.3.1",
     "@vitejs/plugin-react": "4.3.3",
     "openapi-typescript": "7.4.4",
+    "prettier": "3.10.2",
     "tailwindcss": "4.1.14",
     "typescript": "5.6.3",
     "vite": "5.4.10"
+  },
+  "prettier": {
+    "printWidth": 120
   }
 }
