@@ -40,6 +40,7 @@ from fibsem.geometry.angles import (
 )
 from fibsem.geometry.frames import StageModel, pose_camera_tilt
 from fibsem.geometry.frames import fm_camera_tilt as derived_camera_tilt
+from fibsem.geometry.kinematics import shadow_device
 from fibsem.geometry.movement import (
     apply_delta,
     beam_view_tilt,
@@ -54,8 +55,14 @@ from fibsem.geometry.orientations import (
     milling_angle_at,
     milling_angle_from_tilt,
     repose,
+    tilt_for_milling_angle,
 )
 from fibsem.services.core import Service
+from fibsem.services.device_arrival import (
+    arrival_orientation,
+    refuse_uncalibrated_fm_travel,
+    travelling_in,
+)
 from fibsem.services.stage_route import RouteStep, absolute_route
 from fibsem.structures.settings import BeamType, FibsemStagePosition
 from fibsem.structures.system import (
@@ -533,9 +540,9 @@ class StageMovement(Service):
             stage_position = self._position()
 
         by_pose = self._device_at_position_pose(stage_position)
-        if by_pose is not None:
-            return by_pose
-        return self._device_by_place(stage_position)
+        if by_pose is None:
+            by_pose = self._device_by_place(stage_position)
+        return shadow_device(self, stage_position, by_pose)
 
     def _device_by_place(self, stage_position: FibsemStagePosition) -> Optional[str]:
         """`current_device` by x, y and z alone: the containing device with the
@@ -728,26 +735,10 @@ class StageMovement(Service):
         stage_position: FibsemStagePosition,
         orientation: Optional[str] = None,
     ) -> Optional[str]:
-        """The orientation a position has to be re-posed into for `device`, or None.
-
-        One rule, shared by the move (`move_to_device`) and the conversion
-        (`to_device`) so the stage arrives where the conversion said it would. An
-        explicit ask is honoured as asked. Otherwise the pose is kept whenever the
-        device can image from it -- a traverse must not discard a tilt somebody
-        dialled in -- and the device's first declared acquisition orientation stands
-        in when it cannot. None means "keep the pose".
-        """
-        if orientation is not None:
-            return orientation
-        allowed = self._device(device).available_orientations
-        current = self.stage_orientation(stage_position)
-        if allowed and current not in allowed:
-            # Back from an offset FM's own pose, the beam pose beside it: a tilt at
-            # the same rotation, not a turn to the first the beams list.
-            if current == "FM" and not self.fm_is_a_pose() and "FIB" in allowed:
-                return "FIB"
-            return allowed[0]
-        return None
+        """The orientation a position has to be re-posed into for `device`, or None
+        to keep it. One rule, shared by the move (`move_to_device`) and the conversion
+        (`to_device`) so the stage arrives where the conversion said it would."""
+        return arrival_orientation(self, device, stage_position, orientation)
 
     @query
     def target_position(
@@ -1817,24 +1808,18 @@ class StageMovement(Service):
     ) -> float:
         """The stage tilt, in radians, that gives ``milling_angle`` (degrees) at
         ``rotation`` (radians). At the SEM rotation that is ``sem_tilt``, the
-        tilt-plane formula's answer; elsewhere the pre-tilt leans another way, so the
-        tilt is searched for with the same model ``current_milling_angle`` reads,
-        between -90 and 90 degrees, nearest ``sem_tilt`` on a tie."""
+        tilt-plane formula's answer; elsewhere `tilt_for_milling_angle` finds it."""
         reference = np.radians(self.parent.system.stage.rotation_reference)
         if np.isclose(wrap_angle(rotation - reference), 0.0):
             return sem_tilt
-        tilts = np.radians(np.arange(-90.0, 90.0001, 0.05))
-        errors = np.array(
-            [
-                abs(
-                    self.current_milling_angle(FibsemStagePosition(r=rotation, t=t))
-                    - milling_angle
-                )
-                for t in tilts
-            ]
+        return tilt_for_milling_angle(
+            milling_angle,
+            rotation,
+            sem_tilt,
+            StageModel.from_geometry(self.parent.hardware_geometry()),
+            self.parent.system.ion.column_tilt,
+            lambda t: self.current_milling_angle(FibsemStagePosition(r=rotation, t=t)),
         )
-        best = np.flatnonzero(np.isclose(errors, errors.min(), atol=1e-6))
-        return float(tilts[best[np.argmin(np.abs(tilts[best] - sem_tilt))]])
 
     def _objective(self) -> Any:
         """The objective to insert and retract, through the FM API, which tells the
@@ -1900,21 +1885,8 @@ class StageMovement(Service):
         compustage or a system with no FM."""
         return self.travels_to_fm() and not self.parent.system.stage.fm_calibrated()
 
-    def _refuse_uncalibrated_fm_travel(self) -> None:
-        if getattr(self._calibrating, "on", False) or not self.fm_calibration_needed():
-            return
-        stage = self.parent.system.stage
-        calibration = stage.device_calibration
-        if calibration is not None:
-            raise ValueError(
-                f"Recheck Fluorescence Microscope Travel first: it was calibrated on the holder "
-                f"'{calibration.holder}', and '{stage.active_holder}' is fitted. "
-                "Travel to the fluorescence microscope stays off until then."
-            )
-        raise ValueError(
-            "Calibrate Fluorescence Microscope Travel first: travel to the fluorescence microscope stays "
-            "off until the Fluorescence Microscope Travel calibration is run for this holder."
-        )
+    def _refuse_uncalibrated_fm_travel(self, orientation: Optional[str] = None) -> None:
+        refuse_uncalibrated_fm_travel(self, orientation)
 
     @contextmanager
     def calibrating(self) -> Iterator[None]:
@@ -1970,7 +1942,8 @@ class StageMovement(Service):
             )
 
         if device == "FM" and source != "FM":
-            self._refuse_uncalibrated_fm_travel()
+            held = desired or self.stage_orientation(stage_position)
+            self._refuse_uncalibrated_fm_travel(held)
 
         steps: List[RouteStep] = []
         if desired is None and source == device:
@@ -2047,7 +2020,8 @@ class StageMovement(Service):
     ) -> List[RouteStep]:
         """The traverse from one device to another, or none where they share a place.
         Ends at *start* moved by it, where *start* is known."""
-        translation = self._device_translation(source, target)
+        with travelling_in(self, start):
+            translation = self._device_translation(source, target)
         if not _moves(translation):
             return []
         return [

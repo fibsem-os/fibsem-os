@@ -15,7 +15,12 @@ from typing import List, Optional, Tuple
 import numpy as np
 
 from fibsem.conversions import is_inside_image_bounds
-from fibsem.geometry.movement import beam_view_tilt, inverse_view_corrected_dy
+from fibsem.geometry.kinematics import StageTree, stage_model_active
+from fibsem.geometry.movement import (
+    _image_y_flip,
+    beam_view_tilt,
+    inverse_view_corrected_dy,
+)
 from fibsem.structures.image import FibsemImage
 from fibsem.structures.settings import BeamType, FibsemStagePosition, Point
 from fibsem.structures.system import LEGACY_ROTATION_CENTRE
@@ -154,6 +159,10 @@ def calculate_reprojected_stage_position2(
             "Image metadata does not contain a valid scan rotation. Cannot reproject stage position."
         )
 
+    on_tree = _tree_point(image, pos)
+    if on_tree is not None:
+        return on_tree
+
     delta = pos - base_stage_position
 
     dx = delta.x
@@ -213,7 +222,7 @@ def reproject_stage_positions_onto_image2(
             )
         # automate logic for transforming positions
         dr = abs(np.rad2deg(image.metadata.microscope_state.stage_position.r - pos.r))
-        if np.isclose(dr, 180, atol=2):
+        if np.isclose(dr, 180, atol=2) and _tree_point(image, pos) is None:
             pos = _transform_position(pos, _rotation_centre(image))
 
         pt = calculate_reprojected_stage_position2(image, pos)
@@ -225,6 +234,33 @@ def reproject_stage_positions_onto_image2(
         points.append(pt)
 
     return points
+
+
+def _tree_point(image: FibsemImage, pos: FibsemStagePosition) -> Optional[Point]:
+    """Where the stage tree draws ``pos`` on ``image``, in pixels, or None where the
+    tree is off or the image carries no geometry to build it from."""
+    if not stage_model_active("drawing"):
+        return None
+    metadata = image.metadata
+    geometry = getattr(metadata, "hardware_geometry", None)
+    if metadata is None or geometry is None or metadata.microscope_state is None:
+        return None
+    state = metadata.microscope_state
+    beam_type = metadata.image_settings.beam_type
+    beam = state.electron_beam if beam_type is BeamType.ELECTRON else state.ion_beam
+    base = state.stage_position
+    if beam is None or beam.scan_rotation is None or base is None:
+        return None
+    view = beam_view_tilt(beam_type, geometry)
+    x, y = StageTree.from_geometry(geometry).project(pos, base, view)
+    y *= _image_y_flip(geometry, view, base.r or 0.0, base.t or 0.0)
+    if np.isclose(beam.scan_rotation, np.pi):
+        x, y = -x, -y
+    pixel_size = metadata.pixel_size.x
+    return Point(
+        x=image.data.shape[1] / 2 + x / pixel_size,
+        y=image.data.shape[0] / 2 - y / pixel_size,
+    )
 
 
 def _rotation_centre(image: FibsemImage) -> Optional[Tuple[float, float]]:

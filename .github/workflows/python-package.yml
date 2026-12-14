@@ -119,6 +119,27 @@ jobs:
     - name: Test with pytest
       run: pytest tests/ -m slow -n auto --dist worksteal --timeout=300
 
+  stage-tree:
+    # The whole suite with callers on the stage tree (FIBSEM_STAGE_MODEL=1), on Linux
+    # 3.10. Only on the branch that carries the tree while it is being tested, so no
+    # other pull request pays for a second run of the suite.
+    if: github.event_name == 'pull_request' && github.head_ref == 'claude/project-thread-jjdunt'
+    runs-on: ubuntu-latest
+    env:
+      FIBSEM_STAGE_MODEL: "1"
+    steps:
+    - uses: actions/checkout@v7
+    - uses: actions/setup-python@v7
+      with:
+        python-version: "3.10"
+        cache: 'pip'
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        python -m pip install ".[test]"
+    - name: Test with pytest
+      run: pytest tests/ -n auto --dist worksteal --timeout=300
+
   random-order:
     # The suite in a new random order each night, to find a test that passes only
     # because of what an earlier one left behind, or only in the order it was

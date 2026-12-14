@@ -62,6 +62,16 @@ def pytest_runtest_call(item):
     return result
 
 
+@pytest.fixture
+def todays_rules():
+    """For a test that pins today's geometry where the stage tree answers differently
+    by design: it runs on today's rules even when the suite runs on the tree."""
+    from fibsem.geometry.kinematics import stage_model
+
+    with stage_model(False):
+        yield
+
+
 @pytest.fixture(autouse=True)
 def _every_event_kind_is_registered(monkeypatch):
     """Fail a test that writes an event of a kind nobody registered, or a

@@ -29,6 +29,7 @@ from fibsem.applications.autolamella.tools.replay import (
 )
 
 NOTHING_TO_REPLAY = "This experiment has no events.jsonl or log to replay."
+from fibsem.geometry.kinematics import looks_from_below
 from fibsem.structures.settings import FibsemStagePosition
 from fibsem.workflows.events.recording import EVENTS_FILENAME
 
@@ -126,7 +127,7 @@ def _stage(
         out.column_tilt = microscope.system.ion.column_tilt
         if position.r is not None:
             out.mirrored = is_half_turn(position.r, stage.rotation_reference)
-        out.objective_below = microscope.fm is not None and microscope._fm_is_a_pose()
+        out.objective_below = microscope.fm is not None and looks_from_below(microscope)
     except Exception:
         logger.debug("Replay could not read the stage's geometry", exc_info=True)
     if position.t is not None:

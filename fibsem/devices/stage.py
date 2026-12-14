@@ -51,6 +51,7 @@ from fibsem.devices.core import (
     plain,
     query,
 )
+from fibsem.geometry.kinematics import stage_model_active, stage_orientations
 from fibsem.structures.params import RangeLimit
 from fibsem.structures.settings import FibsemStagePosition
 from fibsem.structures.system import (
@@ -77,6 +78,10 @@ def rotating_stage_poses(
     it, tilted to the ion column less the pre-tilt. A stage without a rotation axis
     (``rotates`` False) stays at the reference for FIB, as ``rotation_180`` does.
     """
+    if stage_model_active("orientations"):
+        return stage_orientations(
+            rotation_reference, shuttle_pre_tilt, fib_column_tilt, rotates
+        )
     fib_rotation = (rotation_reference + 180) % 360 if rotates else rotation_reference
     return {
         "SEM": FibsemStagePosition(
@@ -101,6 +106,10 @@ def flip_stage_poses(
     FM is a pose only here. On an offset mount the FM is a place, not a pose: the
     stage travels there holding whatever orientation it was in, so no FM pose exists.
     """
+    if stage_model_active("orientations"):
+        return stage_orientations(
+            rotation_reference, shuttle_pre_tilt, fib_column_tilt, flips=True
+        )
     poses = rotating_stage_poses(
         rotation_reference, shuttle_pre_tilt, fib_column_tilt, rotates=False
     )

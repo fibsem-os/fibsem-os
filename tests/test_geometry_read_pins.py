@@ -31,6 +31,7 @@ import pytest
 
 import fibsem.config as cfg
 from fibsem import utils
+from fibsem.geometry.kinematics import stage_model
 from fibsem.structures.settings import FibsemStagePosition
 from tests.fixtures.pins import close_to_pin, plain
 
@@ -203,7 +204,10 @@ def _record() -> Dict[str, Any]:
 
 @pytest.fixture(scope="module")
 def recorded():
-    return _record()
+    # The pins are today's rules; the stage tree answers some of them differently by
+    # design, so they are recorded on today's rules whatever the suite runs on.
+    with stage_model(False):
+        return _record()
 
 
 @pytest.fixture(scope="module")
