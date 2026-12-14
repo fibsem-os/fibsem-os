@@ -15,13 +15,7 @@ const cut = (text: string) => {
  * and each request (its suggestions among them) as it arrives. The rows there when the page
  * opened are history, so they are not read out. Hidden from sight: the chat
  * shows the same. */
-export function Announce({
-  rows,
-  request,
-}: {
-  rows: RecentRow[] | undefined;
-  request: AgentRequest | null;
-}) {
+export function Announce({ rows, request }: { rows: RecentRow[] | undefined; request: AgentRequest | null }) {
   const [said, setSaid] = useState("");
   const heard = useRef<Set<string> | null>(null);
   const last = useRef(0);

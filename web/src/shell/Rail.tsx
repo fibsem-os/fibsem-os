@@ -25,8 +25,7 @@ function Tab({
   label,
   ...props
 }: { on?: boolean; icon: ReactNode; label: ReactNode } & (
-  | { href: string; onClick?: undefined }
-  | { onClick: () => void; href?: undefined }
+  { href: string; onClick?: undefined } | { onClick: () => void; href?: undefined }
 )) {
   const className = cn(tab, on && "bg-accent text-foreground");
   const body = (
@@ -105,11 +104,7 @@ export function Rail({ page, go, openSettings }: { page: Page; go: (page: Page) 
       <Tab on={page === "events"} onClick={() => go("events")} icon={<ScrollText size={22} />} label="Events" />
       <div className="hidden md:block md:flex-1" />
       {gateway && (
-        <Tab
-          href={`${gateway}/ui/gateway#token=${getToken() ?? ""}`}
-          icon={<MonitorCog size={22} />}
-          label="Gateway"
-        />
+        <Tab href={`${gateway}/ui/gateway#token=${getToken() ?? ""}`} icon={<MonitorCog size={22} />} label="Gateway" />
       )}
       <Tab onClick={openSettings} icon={<Gear size={22} />} label="Settings" />
     </nav>

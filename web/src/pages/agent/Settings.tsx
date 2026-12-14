@@ -63,12 +63,7 @@ function Choice({
 }) {
   const name = useContext(RowLabel);
   return (
-    <select
-      aria-label={name}
-      className={cn(field, "py-1")}
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-    >
+    <select aria-label={name} className={cn(field, "py-1")} value={value} onChange={(e) => onChange(e.target.value)}>
       {empty !== undefined && <option value="">{empty}</option>}
       {options.map((o) => (
         <option key={o} value={o}>
@@ -535,7 +530,13 @@ export function PlaybookSettings({
         </div>
       </Row>
       <Row form label="Reminders">
-        <Reminders value={reminders} options={options} instrument={instrument} hooks={hooks} onChange={(v) => set("reminders", asMapping(v))} />
+        <Reminders
+          value={reminders}
+          options={options}
+          instrument={instrument}
+          hooks={hooks}
+          onChange={(v) => set("reminders", asMapping(v))}
+        />
       </Row>
       <Row form label="Rules">
         <TextList value={rules} add="Add rule" onChange={(v) => set("rules", v)} />

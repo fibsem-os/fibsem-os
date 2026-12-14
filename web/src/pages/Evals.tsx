@@ -36,18 +36,9 @@ export function EvalsPage() {
         </span>
       </header>
       {page === "Cases" && (
-        <Tabs
-          label="Cases"
-          items={CASE_TABS}
-          value={cases}
-          onChange={setCases}
-          rule
-          className="px-4"
-        />
+        <Tabs label="Cases" items={CASE_TABS} value={cases} onChange={setCases} rule className="px-4" />
       )}
-      {page === "Cases" && cases === "Cases" && (
-        <CasesView key={opened} start={opened} />
-      )}
+      {page === "Cases" && cases === "Cases" && <CasesView key={opened} start={opened} />}
       {page === "Cases" && cases === "Sets" && (
         <SetsView
           open={(ref) => {
@@ -56,27 +47,13 @@ export function EvalsPage() {
           }}
         />
       )}
-      {page === "Lab" && (
-        <Tabs
-          label="Lab"
-          items={LAB_TABS}
-          value={lab}
-          onChange={setLab}
-          rule
-          className="px-4"
-        />
-      )}
+      {page === "Lab" && <Tabs label="Lab" items={LAB_TABS} value={lab} onChange={setLab} rule className="px-4" />}
       {page === "Lab" && lab === "Lab runs" && <LabRunsView />}
       {page === "Lab" && lab === "Score" && <ScoreView />}
       {page === "Runs" && (
         <RunsView
           review={({ run, caseId, also, back }) => (
-            <RunReview
-              run={run.id}
-              caseId={caseId}
-              also={also.map((r) => r.id)}
-              back={back}
-            />
+            <RunReview run={run.id} caseId={caseId} also={also.map((r) => r.id)} back={back} />
           )}
         />
       )}

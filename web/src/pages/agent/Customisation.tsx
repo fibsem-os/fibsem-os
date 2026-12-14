@@ -238,11 +238,7 @@ export function AgentRules({ enabled }: { enabled: boolean }) {
   });
   return (
     <div className="h-[min(560px,76vh)] min-h-0 overflow-auto px-5 py-4 text-[13px] leading-[1.45]">
-      {data.data ? (
-        <Tools data={data.data} />
-      ) : (
-        data.error ? <ErrorLine error={data.error} /> : <Reading />
-      )}
+      {data.data ? <Tools data={data.data} /> : data.error ? <ErrorLine error={data.error} /> : <Reading />}
     </div>
   );
 }

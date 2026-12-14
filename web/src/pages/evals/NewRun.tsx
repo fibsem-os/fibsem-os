@@ -50,8 +50,7 @@ const LAUNCH_KEY = ["evals-launch"];
 export function useLaunches() {
   return useQuery({
     queryKey: LAUNCH_KEY,
-    queryFn: () =>
-      call<{ running: Launched[]; models: string[] }>("/evals/launch"),
+    queryFn: () => call<{ running: Launched[]; models: string[] }>("/evals/launch"),
     refetchInterval: 5000,
   });
 }
@@ -65,15 +64,7 @@ const short = (model: string) => model.replace(/^claude-/, "");
 const money = (usd: number) => `$${usd.toFixed(usd < 10 ? 2 : 0)}`;
 
 /** A labelled block of the dialog. */
-function Field({
-  label,
-  wide,
-  children,
-}: {
-  label: string;
-  wide?: boolean;
-  children: React.ReactNode;
-}) {
+function Field({ label, wide, children }: { label: string; wide?: boolean; children: React.ReactNode }) {
   return (
     <div className={cn("flex flex-col gap-1", wide && "col-span-2")}>
       <span className="text-[12px] text-muted-foreground">{label}</span>
@@ -92,10 +83,7 @@ export function NewRun({ open, close }: { open: boolean; close: () => void }) {
   const ablations = useQuery({
     queryKey: ["evals-ablations"],
     enabled: open,
-    queryFn: () =>
-      call<{ ablations: { name: string; description: string }[] }>(
-        "/evals/ablations",
-      ),
+    queryFn: () => call<{ ablations: { name: string; description: string }[] }>("/evals/ablations"),
   });
   const [ask, setAsk] = useState<Ask>({
     set: "",
@@ -117,8 +105,7 @@ export function NewRun({ open, close }: { open: boolean; close: () => void }) {
   }, [ask.set, firstSet]);
   const plan = useQuery({
     queryKey: ["evals-launch-plan", ask],
-    enabled:
-      open && !!ask.set && ask.models.length > 0 && ask.ablations.length > 0,
+    enabled: open && !!ask.set && ask.models.length > 0 && ask.ablations.length > 0,
     retry: false,
     queryFn: () => call<Plan>("/evals/launch/plan", ask),
   });
@@ -174,13 +161,9 @@ export function NewRun({ open, close }: { open: boolean; close: () => void }) {
                 <Field label="Ablations">
                   <Pick
                     label="Ablations"
-                    options={(ablations.data?.ablations ?? []).map(
-                      (a) => a.name,
-                    )}
+                    options={(ablations.data?.ablations ?? []).map((a) => a.name)}
                     chosen={ask.ablations}
-                    toggle={(a) =>
-                      change({ ablations: flip(ask.ablations, a) })
-                    }
+                    toggle={(a) => change({ ablations: flip(ask.ablations, a) })}
                   />
                 </Field>
                 <Field label="Repeats">
@@ -189,9 +172,7 @@ export function NewRun({ open, close }: { open: boolean; close: () => void }) {
                     min={1}
                     value={ask.repeats || ""}
                     placeholder="3"
-                    onChange={(e) =>
-                      change({ repeats: Number(e.target.value) })
-                    }
+                    onChange={(e) => change({ repeats: Number(e.target.value) })}
                     className={INPUT}
                   />
                 </Field>
@@ -213,18 +194,14 @@ export function NewRun({ open, close }: { open: boolean; close: () => void }) {
                     step={0.5}
                     value={ask.budget_usd || ""}
                     placeholder="1"
-                    onChange={(e) =>
-                      change({ budget_usd: Number(e.target.value) })
-                    }
+                    onChange={(e) => change({ budget_usd: Number(e.target.value) })}
                     className={INPUT}
                   />
                 </Field>
                 <Field label="Name">
                   <input
                     value={ask.label}
-                    placeholder={
-                      ask.label ? "" : (p?.out.split(/[\\/]/).pop() ?? "")
-                    }
+                    placeholder={ask.label ? "" : (p?.out.split(/[\\/]/).pop() ?? "")}
                     onChange={(e) => change({ label: e.target.value })}
                     className={INPUT}
                   />
@@ -248,12 +225,7 @@ export function NewRun({ open, close }: { open: boolean; close: () => void }) {
                 </Button>
                 <Button
                   variant="primary"
-                  disabled={
-                    !p ||
-                    !!p.refused ||
-                    !ask.ablations.length ||
-                    start.isPending
-                  }
+                  disabled={!p || !!p.refused || !ask.ablations.length || start.isPending}
                   onClick={() => setConfirming(true)}
                 >
                   {p ? `Start ${p.runs} runs` : "Start"}
@@ -289,20 +261,12 @@ function Pick({
       className="top-[calc(100%+4px)] bottom-auto w-full min-w-48"
       trigger={(open, flipOpen) => (
         <button
-          className={cn(
-            SELECT,
-            "flex w-full items-center gap-1 py-1.5 text-left",
-          )}
+          className={cn(SELECT, "flex w-full items-center gap-1 py-1.5 text-left")}
           aria-haspopup="menu"
           aria-expanded={open}
           onClick={flipOpen}
         >
-          <span
-            className={cn(
-              "min-w-0 flex-1 truncate",
-              !chosen.length && "text-muted-foreground",
-            )}
-          >
+          <span className={cn("min-w-0 flex-1 truncate", !chosen.length && "text-muted-foreground")}>
             {chosen.length ? chosen.map(show).join(", ") : "None"}
           </span>
           <ChevronDown size={14} className="text-muted-foreground" />
@@ -312,12 +276,7 @@ function Pick({
       {() => (
         <div role="menu" className="flex flex-col">
           {options.map((o) => (
-            <Choice
-              key={o}
-              on={chosen.includes(o)}
-              label={show(o)}
-              toggle={() => toggle(o)}
-            />
+            <Choice key={o} on={chosen.includes(o)} label={show(o)} toggle={() => toggle(o)} />
           ))}
         </div>
       )}
@@ -347,17 +306,12 @@ function Matrix({ ask, plan: p }: { ask: Ask; plan?: Plan }) {
         <tbody>
           {ask.models.map((m) => (
             <tr key={m} className="border-t border-border">
-              <th className="py-3 pr-2 text-left font-normal text-muted-foreground">
-                {short(m)}
-              </th>
+              <th className="py-3 pr-2 text-left font-normal text-muted-foreground">{short(m)}</th>
               {ask.ablations.map((a) => (
                 <td key={a} className="px-2 py-3 tabular-nums">
                   {p ? (
                     <>
-                      {p.runs / cells} runs{" "}
-                      <span className="text-muted-foreground">
-                        · {money(p.most_usd / cells)}
-                      </span>
+                      {p.runs / cells} runs <span className="text-muted-foreground">· {money(p.most_usd / cells)}</span>
                     </>
                   ) : null}
                 </td>
@@ -386,19 +340,15 @@ function Confirm({
   starting: boolean;
   error?: string;
 }) {
-  const columns = ask.ablations.length
-    ? ask.ablations.join(", ")
-    : "the base playbook";
+  const columns = ask.ablations.length ? ask.ablations.join(", ") : "the base playbook";
   return (
     <div className="flex flex-col gap-4 p-6 text-[13px]">
       <p className="m-0 text-foreground">
-        Start {p.runs} runs? They can spend at most {money(p.most_usd)} on this
-        computer's API key.
+        Start {p.runs} runs? They can spend at most {money(p.most_usd)} on this computer's API key.
       </p>
       <p className="m-0 text-[12px] text-muted-foreground">
-        {p.cases} cases from {ask.set}, on {ask.models.map(short).join(" and ")}{" "}
-        with {columns}, {ask.repeats || 3} repeats each, {ask.jobs || 1} at
-        once.
+        {p.cases} cases from {ask.set}, on {ask.models.map(short).join(" and ")} with {columns}, {ask.repeats || 3}{" "}
+        repeats each, {ask.jobs || 1} at once.
       </p>
       {error && <p className="m-0 text-[12px] text-destructive">{error}</p>}
       <div className="flex justify-end gap-1.5 pt-1">
@@ -427,29 +377,16 @@ export function Running() {
   return (
     <div className="flex flex-col border-y border-border px-4 py-1.5">
       {running.map((r) => (
-        <div
-          key={r.name}
-          className="flex items-center gap-3 py-1 text-[12.5px]"
-          title={r.said}
-        >
+        <div key={r.name} className="flex items-center gap-3 py-1 text-[12.5px]" title={r.said}>
           <span className="w-48 truncate text-foreground">{r.name}</span>
           <span className="flex w-40">
-            <Bar
-              fraction={r.runs ? r.finished / r.runs : 0}
-              colour={ACCENT_COLOR}
-            />
+            <Bar fraction={r.runs ? r.finished / r.runs : 0} colour={ACCENT_COLOR} />
           </span>
           <span className="tabular-nums text-muted-foreground">
             {r.finished} of {r.runs} runs · started {clock(r.started, true)}
           </span>
-          <span className="min-w-0 flex-1 truncate text-muted-foreground">
-            {r.said}
-          </span>
-          <Button
-            variant="ghost"
-            onClick={() => stop.mutate(r.name)}
-            disabled={stop.isPending}
-          >
+          <span className="min-w-0 flex-1 truncate text-muted-foreground">{r.said}</span>
+          <Button variant="ghost" onClick={() => stop.mutate(r.name)} disabled={stop.isPending}>
             Stop
           </Button>
         </div>

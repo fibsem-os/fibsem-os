@@ -123,7 +123,8 @@ export function HubSlackCard({ badge }: { badge?: ReactNode }) {
                 className={cn(FIELD, "w-16 tabular-nums")}
                 onBlur={(e) => {
                   const minutes = Number(e.target.value);
-                  if (e.target.value !== "" && minutes >= 0 && minutes !== s.wait_minutes) set({ wait_minutes: minutes });
+                  if (e.target.value !== "" && minutes >= 0 && minutes !== s.wait_minutes)
+                    set({ wait_minutes: minutes });
                 }}
               />
               <span className="text-muted-foreground">min</span>
