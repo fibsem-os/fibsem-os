@@ -129,3 +129,12 @@ def test_a_started_run_is_listed_while_it_runs_and_stops(evals, monkeypatch):
 
 
 _SLEEP = "import time; time.sleep(60)"
+
+
+def test_runs_at_once_pass_through_as_jobs(evals):
+    roots, _ = evals
+    assert "--jobs" not in launch.plan(roots, ASK)["command"]
+    command = launch.plan(roots, {**ASK, "jobs": 4})["command"]
+    assert command[command.index("--jobs") + 1] == "4"
+    with pytest.raises(launch.LaunchError, match="at once"):
+        launch.plan(roots, {**ASK, "jobs": 9})

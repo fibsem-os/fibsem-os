@@ -74,6 +74,11 @@ def _cases_root(roots: Roots, case_set: casesets.CaseSet) -> tuple:
     raise LaunchError(f"no listed folder holds every case of the set {case_set.name}")
 
 
+# Each run at once has its own App Server and agent, so the computer and the
+# API rate limit set the ceiling.
+MOST_JOBS = 8
+
+
 def plan(roots: Roots, ask: Dict[str, Any]) -> Dict[str, Any]:
     """What *ask* would run: its cases, cells, runs and the most it could
     spend, the command, and its folder; refused with the reason when it
@@ -83,8 +88,11 @@ def plan(roots: Roots, ask: Dict[str, Any]) -> Dict[str, Any]:
         raise LaunchError("pick a model")
     repeats = int(ask.get("repeats") or 3)
     budget = float(ask.get("budget_usd") or 1.0)
+    jobs = int(ask.get("jobs") or 1)
     if repeats < 1 or budget <= 0:
         raise LaunchError("repeats and the cap must be above nothing")
+    if not 1 <= jobs <= MOST_JOBS:
+        raise LaunchError(f"runs at once go from 1 to {MOST_JOBS}")
     try:
         case_set = casesets.find(roots, str(ask.get("set") or ""))
         root, cases = _cases_root(roots, case_set)
@@ -115,6 +123,8 @@ def plan(roots: Roots, ask: Dict[str, Any]) -> Dict[str, Any]:
         "--budget-usd",
         f"{budget:g}",
     ]
+    if jobs > 1:
+        command += ["--jobs", str(jobs)]
     if chosen:
         command += ["--ablations", ",".join(a.name for a in chosen)]
     if label:
@@ -248,6 +258,7 @@ class Ask(BaseModel):
     ablations: List[str] = []
     repeats: int = 3
     budget_usd: float = 1.0
+    jobs: int = 1
     label: str = ""
 
 
