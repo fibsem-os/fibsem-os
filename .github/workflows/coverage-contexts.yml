@@ -1,0 +1,39 @@
+# One-off measurement, kept on its own branch: which tests cover lines of fibsem
+# that no other test covers. Not part of CI; runs only on pushes to this branch.
+name: coverage-contexts
+
+on:
+  push:
+    branches: [claude/project-thread-6sq404-coverage]
+  workflow_dispatch:
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+    - uses: actions/checkout@v7
+    - uses: actions/setup-python@v7
+      with:
+        python-version: "3.11"
+        cache: 'pip'
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        python -m pip install ".[test,agent]" pytest-cov
+        python -m pip install --no-deps tests/fixtures/plugin
+    - name: Run every test outside the Qt ones, recording which test reached each line
+      env:
+        FIBSEM_TEST_TIME_BUDGET_S: "0"
+      run: >
+        pytest tests/ -n 4 --dist worksteal --timeout=900 -q -p no:cacheprovider
+        --cov=fibsem --cov-context=test --cov-report= || true
+    - name: Report
+      run: python .github/scripts/coverage_redundancy.py .coverage coverage-redundancy
+    - uses: actions/upload-artifact@v7
+      with:
+        name: coverage-redundancy
+        path: |
+          coverage-redundancy.md
+          coverage-redundancy.json
+          .coverage
