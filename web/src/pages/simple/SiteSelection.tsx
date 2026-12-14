@@ -10,7 +10,7 @@ import { LamellaList } from "./LamellaList";
 import { type Beam, useControls } from "./microscope";
 import { Panel } from "./Panel";
 import { ProtocolTab } from "./ProtocolTab";
-import { ShapeForm } from "./ShapeForm";
+import { SettingsForm } from "./SettingsForm";
 
 /** One beam's last image; a double-click moves there. */
 function View({ image, label, onMove }: { image: ImagePayload | null; label: string; onMove: (dx: number, dy: number) => void }) {
@@ -111,10 +111,10 @@ export function SiteSelection({ state, next }: { state: SimpleState; next: () =>
             "Protocol",
             <>
               <ProtocolTab disabled={busy} />
-              {state.shape && (
+              {state.settings && (
                 <section className="flex flex-col gap-2 border-t border-border pt-3">
                   <h3 className="m-0 text-[12px] font-semibold text-muted-foreground">New lamellae</h3>
-                  <ShapeForm shape={state.shape} disabled={busy || defaults.isPending} onSave={(values) => defaults.mutate(values)} />
+                  <SettingsForm settings={state.settings} disabled={busy || defaults.isPending} onSave={(values) => defaults.mutate(values)} />
                   {defaults.error && <ErrorLine error={defaults.error} />}
                 </section>
               )}
