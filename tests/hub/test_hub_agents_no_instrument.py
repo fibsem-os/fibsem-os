@@ -32,8 +32,10 @@ from fibsem.hub.server import build_hub_app, hub_auth
 OPERATOR = {"Authorization": "Bearer operator-token"}
 HUB_URL = "http://127.0.0.1:8020"
 
-# Stands in for fibsem-agent: writes its session's record, says what it was
-# started with (its arguments, its token), and runs until its stop file.
+# Stands in for fibsem-agent: writes its session's record (whole, as the real
+# one does), says what it was started with (its arguments, its token), and runs
+# until its stop file. As the real one, it clears a stop left by an earlier run:
+# else a resumed one stops at once.
 AGENT = """
 import glob, json, os, sys, time
 from fibsem.util.process import process_started
@@ -41,19 +43,25 @@ args = sys.argv[1:]
 flag = "--session-id" if "--session-id" in args else "--resume"
 session_id = args[args.index(flag) + 1]
 folder = glob.glob(os.path.join(os.environ["FIBSEM_AGENT_SESSIONS"], "*-" + session_id))[0]
+def keep(record):
+    path = os.path.join(folder, "session.json")
+    with open(path + ".tmp", "w") as out:
+        json.dump(record, out)
+    os.replace(path + ".tmp", path)
+stop = os.path.join(folder, "stop")
+if os.path.exists(stop):
+    os.remove(stop)
 record = {"session_id": session_id, "goal": "Read the papers", "playbook": "plain",
           "runs": [{"pid": os.getpid(), "pid_started": process_started(os.getpid())}]}
-with open(os.path.join(folder, "session.json"), "w") as out:
-    json.dump(record, out)
+keep(record)
 with open(os.environ["SEEN"], "a") as out:
     out.write(json.dumps({"args": args, "token": os.environ.get("FIBSEM_HOST_TOKEN"),
                           "key": os.environ.get("ANTHROPIC_API_KEY"),
                           "hub_url": os.environ.get("FIBSEM_HUB_URL")}) + "\\n")
-while not os.path.exists(os.path.join(folder, "stop")):
+while not os.path.exists(stop):
     time.sleep(0.02)
 record["runs"][-1].update(ended=time.time(), exit_code=0, reason="stopped")
-with open(os.path.join(folder, "session.json"), "w") as out:
-    json.dump(record, out)
+keep(record)
 """
 
 

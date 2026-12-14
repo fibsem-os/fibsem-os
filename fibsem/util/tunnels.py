@@ -36,7 +36,7 @@ log = logging.getLogger(__name__)
 # How long a tunnel that failed waits before it is tried again: this after
 # its first failure, twice as long after each one more, up to `RETRY_MAX_S`.
 RETRY_S = 15.0
-RETRY_MAX_S = 600.0
+RETRY_MAX_S = 300.0
 # A tunnel that stayed open this long was working: when it drops it is opened
 # again at once. One that drops sooner is opened again at once the first
 # time, and counts as one more failure each time after.
@@ -61,7 +61,7 @@ def valid_destination(destination: str) -> bool:
 
 def retry_after(failures: int) -> float:
     """How long a tunnel that has failed *failures* times in a row waits
-    before it is tried again: 15 s, 30 s, 1 min, ... up to 10 min."""
+    before it is tried again: 15 s, 30 s, 1 min, ... up to 5 min."""
     if failures <= 1:
         return RETRY_S
     return min(RETRY_S * 2.0 ** min(failures - 1, 16), RETRY_MAX_S)

@@ -145,6 +145,7 @@ from fibsem.server.bodies import (
     ImageExportBody,
     ImagePairBody,
     IntensityBody,
+    ItemNamesBody,
     MarkersBody,
     MillingDrawnBody,
     MillingOverviewBody,
@@ -1381,6 +1382,105 @@ def build_app_stop_router(context: "AppContext") -> APIRouter:
     return _served(router, context)
 
 
+MAX_SITES = 20
+_SITE_FIELDS = {"name", "stage_position", "overview", "description"}
+
+
+def _sites(body: NewItemBody) -> List[NewItemBody]:
+    """Each of *body*'s ``sites`` as the body one add takes, refused (422)
+    when one is not a site at a place given."""
+    sites = body.sites or []
+    if body != NewItemBody(sites=body.sites):
+        raise refusal_error(
+            422, "invalid", "Give sites, or one item's fields, not both."
+        )
+    if not 1 <= len(sites) <= MAX_SITES:
+        raise refusal_error(422, "invalid", f"sites is 1 to {MAX_SITES} sites.")
+    found = []
+    for n, site in enumerate(sites, start=1):
+        if not isinstance(site, dict) or set(site) - _SITE_FIELDS:
+            raise refusal_error(
+                422,
+                "invalid",
+                f"Site {n}: each is {{{', '.join(sorted(_SITE_FIELDS))}}}.",
+            )
+        if (site.get("stage_position") is None) == (site.get("overview") is None):
+            raise refusal_error(
+                422,
+                "invalid",
+                f"Site {n}: give its stage_position or overview: several are "
+                "never added where the stage is.",
+            )
+        try:
+            found.append(NewItemBody(**site))
+        except (TypeError, ValueError) as exc:
+            raise refusal_error(422, "invalid", f"Site {n}: {exc}") from None
+    return found
+
+
+def _add_site(context: "_WithParts", site: NewItemBody) -> Any:
+    """Add one item where *site* says, with its description when it gives
+    one: the add's answer, or its `Refusal`."""
+    if site.stage_position is not None and site.overview is not None:
+        return refused("invalid", "Give stage_position or overview, not both.")
+    result = context.add_item(
+        name=site.name, stage_position=site.stage_position, overview=site.overview
+    )
+    description = (site.description or "").strip()
+    if isinstance(result, Refusal) or not description:
+        return result
+    item = result["item"]
+    patched = context.apply_item_patch(
+        item.item_name, {"description": description}, item.version
+    )
+    if isinstance(patched, Refusal):
+        return refused(
+            patched.error_type,
+            f"{item.item_name} was added, but its description was not set: "
+            f"{patched.message}",
+            item_name=item.item_name,
+        )
+    return {"applied": True, "item": context.item_detail(item.item_name)}
+
+
+def _partly(refusal: Refusal, n: int, what: str, done: List[str], key: str) -> Refusal:
+    """*refusal* of a call's *n*th *what*, saying which were *done* before it."""
+    before = f"Before it: {', '.join(done)}." if done else "None before it."
+    return refused(
+        refusal.error_type,
+        f"{what} {n}: {refusal.message} {before}",
+        **{**refusal.names, key: done},
+    )
+
+
+def _add_sites(context: "_WithParts", sites: List[NewItemBody]) -> Any:
+    """Add each of *sites* in order; at a refusal, stop and say which were
+    added before it."""
+    added = []
+    for n, site in enumerate(sites, start=1):
+        result = _add_site(context, site)
+        if isinstance(result, Refusal):
+            names = [item.item_name for item in added]
+            return _partly(result, n, "Site", names, "added")
+        added.append(result["item"])
+    return {"applied": True, "added": added}
+
+
+def _remove_items(context: "_WithParts", item_names: List[str]) -> Any:
+    """Remove each of *item_names* in order; at a refusal, stop and say which
+    were removed before it."""
+    names = [str(name).strip() for name in item_names]
+    if not names or not all(names) or len(set(names)) < len(names):
+        return refused("invalid", "item_names is the items to remove, each once.")
+    removed: List[str] = []
+    for n, name in enumerate(names, start=1):
+        result = context.remove_item(name)
+        if isinstance(result, Refusal):
+            return _partly(result, n, "Item", removed, "removed")
+        removed.append(name)
+    return {"applied": True, "removed": removed}
+
+
 def build_app_config_router(context: "AppContext", agent: AgentPart) -> APIRouter:
     """Routes that edit configuration (protocols, item configs, schedules,
     run options). Mounted at Drive, like the control router."""
@@ -1668,18 +1768,14 @@ def build_app_config_router(context: "AppContext", agent: AgentPart) -> APIRoute
     def add_item(body: NewItemBody):
         # Where: the stage now (neither field), a stage position, or a point on a
         # grid overview ({grid_name, filename, px | fraction}). The app names it
-        # unless a name is given.
-        if body.stage_position is not None and body.overview is not None:
-            raise refusal_error(
-                422, "invalid", "Give stage_position or overview, not both."
-            )
-        return _answer_or_refusal(
-            context.add_item(
-                name=body.name,
-                stage_position=body.stage_position,
-                overview=body.overview,
-            )
-        )
+        # unless a name is given. sites adds several, each at a place given.
+        if body.sites is None:
+            return _answer_or_refusal(_add_site(context, body))
+        return _answer_or_refusal(_add_sites(context, _sites(body)))
+
+    @router.post("/experiment/items/remove", response_model=item_edit, tags=[ITEMS])
+    def remove_items(body: ItemNamesBody):
+        return _answer_or_refusal(_remove_items(context, body.item_names))
 
     @router.delete(
         "/experiment/items/{item_name}", response_model=item_edit, tags=[ITEMS]

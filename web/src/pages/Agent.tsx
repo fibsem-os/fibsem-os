@@ -56,6 +56,7 @@ import { PlanDialog } from "./agent/PlanDialog";
 import { say, since } from "./agent/steps";
 import { asking, SideChat } from "./agent/SideChat";
 import { RunMessage, RunNow, RunsLine, RunTag, runNow } from "./agent/Runs";
+import { VerdictNote, verdictOf } from "./agent/Verdict";
 import { waitingOn } from "@/shell/Notices";
 import { ReviewTab, useReview } from "./agent/ReviewTab";
 import {
@@ -194,11 +195,20 @@ function Message({ row, unread }: { row: RecentRow; unread?: [string, string, bo
       <div className="min-w-0 flex-1 break-words">
         <div className="text-[12px] font-semibold text-[var(--fibsem-agent-text-color)]">{row.kind === "note" ? "Agent · note" : "Agent"}</div>
         {/* Softer than headings and a line short enough to read in one sweep. */}
-        <Prose text={row.text} className="max-w-[72ch] text-[14px] leading-[1.6] text-[var(--fibsem-text-color)]" />
+        <NoteText row={row} />
         {row.evidence && <EvidenceImage id={row.evidence.evidence_id} />}
       </div>
     </div>
   );
+}
+
+/** The agent's words, or a Verifier's `[verdict]` note laid out rather than
+ * as its one line of JSON. */
+function NoteText({ row }: { row: RecentRow }) {
+  const look = "max-w-[72ch] text-[14px] leading-[1.6] text-[var(--fibsem-text-color)]";
+  const verdict = row.kind === "note" ? verdictOf(row.text) : null;
+  if (verdict) return <VerdictNote verdict={verdict} className={look} />;
+  return <Prose text={row.text} className={look} />;
 }
 
 function Action({ row }: { row: RecentRow }) {
