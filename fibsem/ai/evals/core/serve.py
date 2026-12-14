@@ -87,8 +87,8 @@ def build_app(
 
     app.include_router(folders_router(listed))
     app.include_router(cases_router(listed.all))
-    app.include_router(sets_router(listed.all))
-    app.include_router(ablations_router(listed.all))
+    app.include_router(sets_router(listed))
+    app.include_router(ablations_router(listed))
     app.include_router(launch.router(listed.all))
     app.include_router(lab_router(listed.all))
     app.include_router(all_runs_router(listed.all, listed.all))
@@ -115,6 +115,14 @@ def _answer(given: Any) -> Callable[[], List[Path]]:
     if callable(given):
         return given
     return lambda: folders.paths(given)
+
+
+def _named(name: str, listed: folders.Folders) -> Path:
+    """`folders.named`, its refusal a set's."""
+    try:
+        return folders.named(name, listed)
+    except folders.FolderError as e:
+        raise casesets.SetError(str(e)) from e
 
 
 class FolderChange(BaseModel):
@@ -208,11 +216,11 @@ class SetChange(BaseModel):
     case: str = ""
 
 
-def sets_router(roots: Any) -> APIRouter:
+def sets_router(listed: folders.Folders) -> APIRouter:
     """Pinned case sets: list them, make one, add a ready case or take one
     out. A set is found by its name in the listed folders."""
     api = APIRouter(prefix="/evals/sets")
-    roots = _answer(roots)
+    roots = listed.all
 
     def listing():
         found = roots()
@@ -239,7 +247,9 @@ def sets_router(roots: Any) -> APIRouter:
     def new(body: SetChange):
         return changing(
             lambda: casesets.create(
-                roots(), casesets.home(roots(), body.folder), body.name
+                roots(),
+                Path(body.folder) if body.folder else _named("sets", listed),
+                body.name,
             )
         )
 
@@ -260,11 +270,11 @@ def sets_router(roots: Any) -> APIRouter:
     return api
 
 
-def ablations_router(roots: Any) -> APIRouter:
-    """The Ablations tab's one route: every ablation in the listed folders,
-    what it changes, and the runs that used it."""
+def ablations_router(listed: folders.Folders) -> APIRouter:
+    """The Ablations tab's routes: every ablation in the listed folders, what
+    it changes and the runs that used it; saving, renaming and deleting one."""
     api = APIRouter(prefix="/evals/ablations")
-    roots = _answer(roots)
+    roots = listed.all
 
     @api.get("")
     def listing():
@@ -317,14 +327,13 @@ def ablations_router(roots: Any) -> APIRouter:
     @api.post("/save")
     def save(body: AblationSave):
         found = roots()
-        folder = next((r for r in found if r.name == "ablations"), None)
-        if body.was:
-            folder = ablations.find(found, body.was).path.parent
-        if folder is None:
-            raise HTTPException(
-                status_code=409,
-                detail="no folder named ablations in the list: add one under Folders",
-            )
+        try:
+            if body.was:
+                folder = ablations.find(found, body.was).path.parent
+            else:
+                folder = folders.named("ablations", listed)
+        except (ablations.AblationError, folders.FolderError) as e:
+            raise HTTPException(status_code=409, detail=str(e)) from e
         if body.name != body.was and any(
             a.name == body.name for a in ablations.find_ablations(found)
         ):
@@ -338,6 +347,17 @@ def ablations_router(roots: Any) -> APIRouter:
         if body.was and body.was != body.name:
             ablations.find(found, body.was).path.unlink()
         return {"name": saved.name}
+
+    @api.delete("/{name}")
+    def delete(name: str):
+        # Runs that used it keep their own copy in their run folder.
+        try:
+            ablation = ablations.find(roots(), name)
+        except ablations.AblationError as e:
+            raise HTTPException(status_code=404, detail=str(e)) from e
+        assert ablation.path is not None
+        ablation.path.unlink()
+        return {"name": name}
 
     return api
 

@@ -56,6 +56,8 @@ KEPT = "playbook"
 FLAT = "flat.yaml"
 # Fields an ablation may not take out or set: what the chain is made of.
 _FIXED = ("extends",)
+# The base's fields a session can't start without: never left out of it.
+_BASE_NEEDS = ("instrument", "mcp", "session")
 
 
 class AblationError(ValueError):
@@ -155,6 +157,13 @@ def load(path: Path) -> Ablation:
         raise AblationError(
             f"{path}: {', '.join(bad)} isn't a playbook field it can change"
         )
+    if playbook == playbooks.DEFAULT:
+        needed = sorted(set(_BASE_NEEDS) & {*remove, *entries})
+        if needed:
+            raise AblationError(
+                f"{path}: {', '.join(needed)} can't be left out of "
+                f"{playbook}: a session needs it"
+            )
     session = changes.get("session")
     if session is not None:
         if not isinstance(session, dict):
@@ -424,6 +433,7 @@ def options(playbook: str, checkout: Path) -> Dict[str, Any]:
         f
         for f in playbooks.FIELDS
         if f not in (*_FIXED, "description")
+        and not (playbook == playbooks.DEFAULT and f in _BASE_NEEDS)
         and any(f in data for name, data in written if _removable(name, playbook))
     ]
     agents = _agents_in(written)
