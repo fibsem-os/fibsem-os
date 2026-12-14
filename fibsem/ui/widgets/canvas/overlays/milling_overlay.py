@@ -609,7 +609,7 @@ class MillingPatternOverlay(CanvasOverlay):
             Point(x=ps.centre_x, y=ps.centre_y), shape, pixelsize
         )
         radius = ps.radius / pixelsize
-        thickness = min(ps.thickness, ps.radius) / pixelsize if ps.thickness > 0 else 0
+        thickness = radius - ps.inner_radius / pixelsize if ps.inner_radius > 0 else 0
 
         if thickness > 0:
             return [

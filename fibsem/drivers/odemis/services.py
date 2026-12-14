@@ -132,9 +132,7 @@ class OdemisMilling(BeamMilling):
         pdict["outer_diameter"] = 2 * pattern.radius
         # an annulus, as ThermoFisher draws one: the adapter takes the inner
         # diameter, and 0 mills the whole disc
-        pdict["inner_diameter"] = 0
-        if pattern.thickness != 0:
-            pdict["inner_diameter"] = pdict["outer_diameter"] - 2 * pattern.thickness
+        pdict["inner_diameter"] = 2 * pattern.inner_radius
         pdict["center_x"] = pattern.centre_x
         pdict["center_y"] = pattern.centre_y
         pinfo = self._create(self._connection.create_circle, pdict, "Si")

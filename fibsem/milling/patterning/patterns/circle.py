@@ -26,7 +26,8 @@ class CirclePattern(BasePattern[FibsemCircleSettings]):
         0,
         distance_param(
             "Thickness",
-            "Thickness of the circle pattern. 0 means solid.",
+            "Width of the ring, in from the radius. 0, or the radius or more, "
+            "mills a solid circle.",
             limits=RangeLimit(0.0e-6, 1000.0e-6),
         ),
     )
