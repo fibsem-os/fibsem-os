@@ -261,7 +261,9 @@ export function ConnectCard({ ask }: { ask: ConnectAsk }) {
         approveWord="Allow"
         refuseWord="Deny"
         approve={() =>
-          act(`/gateway/connections/${id}/allow`).then(() => client.invalidateQueries({ queryKey: ["gateway/connections"] }))
+          act(`/gateway/connections/${id}/allow`).then(() =>
+            client.invalidateQueries({ queryKey: ["gateway/connections"] }),
+          )
         }
         refuse={(reason) =>
           act(`/gateway/connections/${id}/deny`, {

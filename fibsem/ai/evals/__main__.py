@@ -1,5 +1,5 @@
 """``python -m fibsem.ai.evals``: check cases, score one answer, run the agent
-on cases and report the results, and make cases from the simulator."""
+on cases and report the results, and make cases from the simulator or a real run."""
 
 import argparse
 import importlib
@@ -17,12 +17,12 @@ from fibsem import paths
 from fibsem.ai.agent import playbooks, sources
 from fibsem.ai.evals import tasks as eval_tasks
 from fibsem.ai.evals.core import (
+    ablations,
     casebook,
     casesets,
     folders,
     labruns,
     runlog,
-    variants,
     visual,
 )
 from fibsem.ai.evals.core import matrix as matrix_mod
@@ -34,10 +34,63 @@ from fibsem.ai.evals.core.cases import Case, check_case, find_cases, load_case
 from fibsem.ai.evals.core.runner import (
     RunConfig,
     RunnerError,
+    checkout,
     code_version,
     run_cases,
 )
 from fibsem.ai.evals.core.scoring import score_case
+from fibsem.ai.evals.real import make as real_make
+from fibsem.ai.evals.real import record as real_record
+from fibsem.ai.evals.real import sites as real_sites
+
+
+def _add_from_run(sub) -> None:
+    """The from-run command's options."""
+    from_run = sub.add_parser(
+        "from-run",
+        help="draft a static case from a real AutoLamella run's decision; with no "
+        "task, list what the run holds for cases",
+    )
+    from_run.add_argument("experiment", type=Path, help="the copied experiment folder")
+    from_run.add_argument("task", nargs="?", choices=real_make.TASKS)
+    from_run.add_argument(
+        "item",
+        nargs="?",
+        help="the lamella; the grid for grid-selection; a site check for coincidence",
+    )
+    from_run.add_argument(
+        "--out", type=Path, help="a cases folder (needed with a task)"
+    )
+    from_run.add_argument(
+        "--sessions",
+        type=Path,
+        action="append",
+        default=[],
+        help="a folder the run's agent sessions were copied to (repeat for more); "
+        "this computer's sessions folder and the experiment folder are searched too",
+    )
+    from_run.add_argument(
+        "--sites", action="store_true", help="list the site checks too"
+    )
+    from_run.add_argument(
+        "--target-nm", type=int, help="polishing: the target thickness"
+    )
+    from_run.add_argument("--name", help="grid: the case's name in place of the grid's")
+    from_run.add_argument(
+        "--overview",
+        type=Path,
+        help="grid: this image (relative to the run) in place of its first overview",
+    )
+    from_run.add_argument(
+        "--no-draft",
+        action="store_true",
+        help="site-check coincidence: leave the key undrafted",
+    )
+    from_run.add_argument(
+        "--reject-site",
+        action="store_true",
+        help="placement: the review's Reject means the site shouldn't be milled at all",
+    )
 
 
 def _sims() -> list:
@@ -189,16 +242,16 @@ def _parser() -> argparse.ArgumentParser:
         help="run the agent on every keyed case under a folder, and score it",
     )
     run.add_argument(
-        "--variant",
-        default=variants.BASE,
-        choices=list(variants.VARIANTS),
-        help="the ablation variant: the run's playbook with one thing taken out "
-        "(code: code mode on); base changes nothing",
+        "--ablation",
+        default=None,
+        help="the ablation each run starts on, by name (a <name>.ablation.yaml "
+        "in the listed folders) or file; it names its own playbook",
     )
     run.add_argument(
         "--playbook",
         default=None,
-        help=f"the playbook each run starts on, by name (default {playbooks.DEFAULT})",
+        help=f"the playbook each run starts on, by name (default {playbooks.DEFAULT}), "
+        "when no --ablation is given",
     )
     run.add_argument("--model", default=None)
     run.add_argument(
@@ -210,20 +263,21 @@ def _parser() -> argparse.ArgumentParser:
     matrix = sub.add_parser(
         "matrix",
         parents=[common],
-        help="run the cases under every model x variant x playbook, each in its "
-        "own folder, on one commit",
+        help="run the cases under every model x ablation (or x playbook), each "
+        "in its own folder, on one commit",
     )
     matrix.add_argument("--models", default="opus,sonnet")
     matrix.add_argument(
-        "--variants",
-        default=variants.BASE,
-        help=f"ablation variants, of {', '.join(variants.VARIANTS)}",
+        "--ablations",
+        default=None,
+        help="ablations by name (each a <name>.ablation.yaml in the listed "
+        "folders) or file; each adds a cell per model, on its own playbook",
     )
     matrix.add_argument(
         "--playbooks",
-        default=playbooks.DEFAULT,
+        default=None,
         help="playbooks by name, such as fibsem-agent (the default) or "
-        "autolamella; each one adds a cell per model and variant",
+        "autolamella, when no --ablations are given; each adds a cell per model",
     )
     matrix.add_argument(
         "--allow-changes",
@@ -243,6 +297,7 @@ def _parser() -> argparse.ArgumentParser:
     )
     create.add_argument("run", type=Path, help="one repeat's folder (.../r1)")
     create.add_argument("--out", type=Path, required=True, help="a cases folder")
+    _add_from_run(sub)
     report = sub.add_parser("report", help="the results of a run folder, as a table")
     report.add_argument("out", type=Path)
     report.add_argument(
@@ -316,8 +371,8 @@ def _add_record_parsers(sub) -> None:
     serve = sub.add_parser(
         "serve",
         help="the evals page on this computer: each case, to view and edit "
-        "its key; each run's results against the keys, and settling where "
-        "the agent disagreed; and scoring a real run's agent session",
+        "its key; each run's results against the keys; and scoring a real "
+        "run's agent session",
     )
     serve.add_argument(
         "runs",
@@ -455,8 +510,8 @@ def _start_record(args, config, keyed) -> None:
     setup = _setup(
         config.model or "default",
         config,
-        config.variant,
-        config.playbook or playbooks.DEFAULT,
+        config.ablation,
+        config.ablation.playbook if config.ablation else config.playbook,
         code_version(knowledge),
     )
     runlog.start(
@@ -464,13 +519,14 @@ def _start_record(args, config, keyed) -> None:
     )
 
 
-def _setup(model, config, variant, playbook, version) -> dict:
+def _setup(model, config, ablation, playbook, version) -> dict:
     """A setup as run.json records it (`runlog.setup_of`)."""
     return {
         "model": model,
         "effort": config.effort,
-        "variant": variant,
-        "playbook": playbook,
+        "ablation": ablation.name if ablation else None,
+        "ablation_hash": ablation.hash if ablation else None,
+        "playbook": playbook or playbooks.DEFAULT,
         **{k: version.get(k) for k in runlog.VERSION_KEYS},
     }
 
@@ -564,6 +620,9 @@ def main(argv=None) -> int:
     if args.command == "create":
         return _create(args)
 
+    if args.command == "from-run":
+        return _from_run(args)
+
     if args.command == "compare":
         print(visual.compare_table(args.outs, args.cases))
         return 0
@@ -615,15 +674,17 @@ def main(argv=None) -> int:
         results = ", ".join(s["result"] for s in result["scores"])
         where = ""
         if args.command == "matrix":
-            variant = (result.get("variant") or {}).get("variant")
-            where = f"[{result.get('model')} {variant} {result.get('playbook')}] "
+            ablation = (result.get("ablation") or {}).get("name")
+            column = ablation or result.get("playbook")
+            where = f"[{result.get('model')} {column}] "
         print(
             f"{where}{result['case']} r{result['repeat']}: {result['status']}, {results}"
         )
 
     if args.command == "matrix":
         return _matrix(args, config, keyed, said)
-    config.variant = args.variant
+    if not _choose_ablation(args, config):
+        return 1
     config.playbook = args.playbook
     config.model = args.model
     if args.scripted:
@@ -676,6 +737,54 @@ def _create(args) -> int:
     return 1 if failed else 0
 
 
+def _from_run(args) -> int:
+    """List a real run's decisions, or draft one case from it and check it."""
+    try:
+        roots = [*args.sessions, *real_record.default_session_roots()]
+        run = real_record.RunRecord(args.experiment, roots)
+        if not args.task:
+            print(
+                "\n".join(
+                    real_make.describe(run)
+                    + (real_sites.describe(run) if args.sites else [])
+                )
+            )
+            return 0
+        if not args.item or not args.out:
+            raise real_record.FromRunError("a task needs its item and --out")
+        out = args.out.expanduser().resolve()
+        if any(
+            out == p or p in out.parents
+            for p in [run.path, *(s.expanduser().resolve() for s in args.sessions)]
+        ):
+            raise real_record.FromRunError(
+                "--out is inside the run: cases never go in it"
+            )
+        made = _make_from_run(run, args, out)
+    except real_record.FromRunError as error:
+        print(error, file=sys.stderr)
+        return 1
+    for note in made.notes:
+        print(f"note: {note}")
+    result = check_case(load_case(made.folder))
+    print(f"{result.case.status:8} {'ok' if result.ok else 'BAD'}  {made.folder}")
+    for problem in result.problems:
+        print(f"    {problem}")
+    return 0 if result.ok else 1
+
+
+def _make_from_run(run, args, out):
+    if args.task == "site-placement-static":
+        return real_make.make_placement(run, args.item, out, args.reject_site)
+    if args.task == "milling-polishing-static":
+        return real_make.make_polishing(run, args.item, out, args.target_nm)
+    if args.task == "grid-selection-static":
+        return real_make.make_grid(run, args.item, out, args.name, args.overview)
+    if args.item in run.lamellae:
+        return real_make.make_coincidence(run, args.item, out)
+    return real_sites.make_site_pair(run, args.item, out, not args.no_draft)
+
+
 def _tiling(args):
     """make-sim's --tiles as (rows, columns) and --stage-error as the
     simulator's stage_error block, each None when not given."""
@@ -698,14 +807,51 @@ def _missing_playbooks(names) -> list:
     return sorted(n for n in set(names) - {None} if playbooks.find(n, root) is None)
 
 
+def _ablations(names: List[str]) -> List[ablations.Ablation]:
+    """The ablations *names*, each found in the listed folders and built once
+    into a scratch folder, so a bad one stops the run before any spends."""
+    found = [ablations.find(folders.Folders().all(), n) for n in names]
+    seen = [a.name for a in found]
+    twice = sorted({n for n in seen if seen.count(n) > 1})
+    if twice:
+        raise ablations.AblationError(f"{', '.join(twice)} named twice")
+    for ablation in found:
+        ablations.check(ablation, checkout())
+    return found
+
+
+def _choose_ablation(args, config) -> bool:
+    """A run's --ablation onto *config*; False, said why, when it can't run."""
+    if args.ablation and args.playbook:
+        print(
+            "error: an ablation names its own playbook: give --ablation or --playbook"
+        )
+        return False
+    try:
+        chosen = _ablations([args.ablation] if args.ablation else [])
+    except (ablations.AblationError, RunnerError) as error:
+        print(f"error: {error}")
+        return False
+    config.ablation = chosen[0] if chosen else None
+    return True
+
+
 def _matrix(args, config, keyed, said) -> int:
-    grid = matrix_mod.cells(
-        args.models.split(","), args.variants.split(","), args.playbooks.split(",")
-    )
-    bad = [c.variant for c in grid if c.variant not in variants.VARIANTS]
-    if bad:
-        print(f"error: unknown {', '.join(sorted(set(bad)))}")
+    if args.ablations and args.playbooks:
+        print(
+            "error: an ablation names its own playbook: give --ablations or --playbooks"
+        )
         return 1
+    try:
+        chosen = _ablations(args.ablations.split(",") if args.ablations else [])
+    except (ablations.AblationError, RunnerError) as error:
+        print(f"error: {error}")
+        return 1
+    grid = matrix_mod.cells(
+        args.models.split(","),
+        (args.playbooks or playbooks.DEFAULT).split(","),
+        chosen,
+    )
     missing = _missing_playbooks(c.playbook for c in grid)
     if missing:
         print(f"error: no playbook {', '.join(missing)}")
@@ -728,7 +874,7 @@ def _matrix(args, config, keyed, said) -> int:
         args.out,
         "matrix",
         args.label,
-        [_setup(c.model, config, c.variant, c.playbook, version) for c in grid],
+        [_setup(c.model, config, c.ablation, c.playbook, version) for c in grid],
         keyed,
         args.repeats,
         args.chosen_set,

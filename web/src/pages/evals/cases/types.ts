@@ -1,5 +1,6 @@
+import type { Scale } from "./Ruler";
 import { enc } from "../ui";
-import { ERROR_TEXT_COLOR, OK_COLOR, ORANGE_COLOR } from "@/lib/tokens";
+import { ERROR_TEXT_COLOR, OK_COLOR, ORANGE_COLOR, SEMANTIC_WARNING_COLOR } from "@/lib/tokens";
 
 export type Key = Record<string, unknown>;
 
@@ -33,6 +34,8 @@ export interface Point {
 export interface Pass {
   name: string;
   images: { sem?: string; fib?: string };
+  /** Each image's own px size and one px in metres, from its metadata. */
+  scale: { sem?: Scale; fib?: Scale };
   measured_nm?: number | null;
   true_nm?: number | null;
   damage?: string | null;
@@ -43,6 +46,8 @@ export type Editor =
       kind: "points";
       picture: Picture | null;
       good: Point[];
+      /** Cells worth milling if there were time: collected, not scored. */
+      second_tier: Point[];
       tolerance_um: number;
       pixel_size_um: number | null;
       foreshortening: number;
@@ -68,7 +73,6 @@ export type Editor =
       stop_after: string[];
       /** The key says the stop lies past the saved passes. */
       no_stop: boolean;
-      buffer_passes: number;
       target_nm: number | null;
     }
   | {
@@ -138,7 +142,9 @@ export const BAD = ERROR_TEXT_COLOR;
 
 export const NEW = ORANGE_COLOR;
 
+/** A second-tier grid cell: one to mill if there were time. */
+export const SECOND = SEMANTIC_WARNING_COLOR;
+
 export const casePath = (id: string) => `/evals/cases/${enc(id)}`;
 
-export const imageUrl = (id: string, path: string) =>
-  `${casePath(id)}/image.png?path=${enc(path)}`;
+export const imageUrl = (id: string, path: string) => `${casePath(id)}/image.png?path=${enc(path)}`;

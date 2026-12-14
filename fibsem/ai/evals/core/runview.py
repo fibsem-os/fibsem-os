@@ -304,7 +304,7 @@ class Runs:
 
 def _board(case: Case, answers: List[Optional[Dict[str, Any]]]) -> Optional[Dict]:
     """The polishing board of a whole-case polishing stop: its passes, the
-    key's stop and buffer, and where each answer stopped; else None."""
+    key's stop, and where each answer stopped; else None."""
     if case.task != "milling-polishing-static" or case.parts:
         return None
     return stop_board(case, answers)

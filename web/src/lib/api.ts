@@ -284,8 +284,5 @@ export const useReached = () => useContext(ReachedContext);
 /** `api`, for the server this part of the page reaches. */
 export function useApi(): typeof api {
   const { prefix } = useReached();
-  return useCallback(
-    (path: string, init?: RequestInit) => api(prefix + path, init),
-    [prefix],
-  ) as typeof api;
+  return useCallback((path: string, init?: RequestInit) => api(prefix + path, init), [prefix]) as typeof api;
 }

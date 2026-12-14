@@ -22,8 +22,7 @@ export function InstrumentAgentPage({ name, session }: { name?: string; session?
   useEventLoop();
   const agents = useHubAgents();
   // The session on this hub computer, whose files the Hub can show.
-  const onHubPc =
-    session ?? agents.data?.agents.find((a) => a.instrument === name && a.state !== "ended")?.session_id;
+  const onHubPc = session ?? agents.data?.agents.find((a) => a.instrument === name && a.state !== "ended")?.session_id;
   const here = name !== undefined ? agentPagePath(name) : sessionPagePath(session ?? "");
   useEffect(() => {
     // A link on the page to another page (the microscope, a lamella): those

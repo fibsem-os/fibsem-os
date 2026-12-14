@@ -28,16 +28,8 @@ const ROLES: [Role, string, string][] = [
 const PARTS: [Part, string, string][] = [
   ["app", "App", "Start and stop the apps, and connect the microscope"],
   ["agent", "Agent", "Run an agent on this computer, from its page or a hub"],
-  [
-    "device_computers",
-    "Device computers",
-    "Watch, pair with and start the device computers this microscope uses",
-  ],
-  [
-    "devices",
-    "Devices",
-    "Serve this computer's own devices (device-server.yaml) to a microscope computer",
-  ],
+  ["device_computers", "Device computers", "Watch, pair with and start the device computers this microscope uses"],
+  ["devices", "Devices", "Serve this computer's own devices (device-server.yaml) to a microscope computer"],
 ];
 
 /** Whether this page is the operator's at this computer: only they change
@@ -53,8 +45,7 @@ function useAtThisComputer(): boolean {
 function useSave<T>(path: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (body: T) =>
-      api<RoleState>(path, { method: "PUT", body: JSON.stringify(body) }),
+    mutationFn: (body: T) => api<RoleState>(path, { method: "PUT", body: JSON.stringify(body) }),
     onSuccess: () => client.invalidateQueries({ queryKey: ["gateway"] }),
   });
 }
@@ -72,8 +63,7 @@ export function RoleChooser({ state }: { state: RoleState }) {
       <div>
         <CardTitle>What is this computer for?</CardTitle>
         <p className="m-0 text-[13px] text-muted-foreground">
-          Until you pick, it runs as it does today. You can change it later in
-          Settings.
+          Until you pick, it runs as it does today. You can change it later in Settings.
         </p>
       </div>
       <div className="flex flex-col gap-1.5" role="radiogroup">
@@ -100,17 +90,9 @@ export function RoleChooser({ state }: { state: RoleState }) {
           </label>
         ))}
       </div>
-      {save.error && (
-        <p className="m-0 text-[13px] text-destructive">
-          {(save.error as Error).message}
-        </p>
-      )}
+      {save.error && <p className="m-0 text-[13px] text-destructive">{(save.error as Error).message}</p>}
       <div className="flex items-center gap-2.5">
-        <Button
-          variant="primary"
-          disabled={!here || save.isPending}
-          onClick={() => save.mutate({ role: picked })}
-        >
+        <Button variant="primary" disabled={!here || save.isPending} onClick={() => save.mutate({ role: picked })}>
           Use this
         </Button>
         {!here && <span className="text-xs text-muted-foreground">{ELSEWHERE}</span>}
@@ -127,20 +109,10 @@ export function HubCard() {
   return (
     <Card className="flex flex-col gap-2">
       <CardTitle>This computer is a lab hub</CardTitle>
-      <p className="m-0 text-[13px] text-muted-foreground">
-        The Hub shows every instrument it is paired with.
-      </p>
-      {open.error && (
-        <p className="m-0 text-[13px] text-destructive">
-          {(open.error as Error).message}
-        </p>
-      )}
+      <p className="m-0 text-[13px] text-muted-foreground">The Hub shows every instrument it is paired with.</p>
+      {open.error && <p className="m-0 text-[13px] text-destructive">{(open.error as Error).message}</p>}
       <div>
-        <Button
-          variant="primary"
-          disabled={open.isPending}
-          onClick={() => open.mutate()}
-        >
+        <Button variant="primary" disabled={open.isPending} onClick={() => open.mutate()}>
           Open the Hub
         </Button>
       </div>
@@ -194,9 +166,7 @@ export function PartsCard({ state }: { state: RoleState }) {
       <div className="flex items-center gap-3 py-2">
         <div className="min-w-0 flex-1">
           <CardTitle>Role</CardTitle>
-          <p className="m-0 text-[13px] text-muted-foreground">
-            A starting point. The switches below are what counts.
-          </p>
+          <p className="m-0 text-[13px] text-muted-foreground">A starting point. The switches below are what counts.</p>
         </div>
         <select
           value={state.role ?? ""}
@@ -214,20 +184,12 @@ export function PartsCard({ state }: { state: RoleState }) {
         </select>
       </div>
       {PARTS.map(([part, name, words]) => (
-        <div
-          key={part}
-          className="flex items-center gap-3 border-t border-border py-2.5 text-[13px]"
-        >
+        <div key={part} className="flex items-center gap-3 border-t border-border py-2.5 text-[13px]">
           <div className="min-w-0 flex-1">
             <div className="font-medium">{name}</div>
             <div className="text-muted-foreground">{words}</div>
           </div>
-          <Switch
-            on={state.parts[part]}
-            label={name}
-            disabled={busy}
-            set={(on) => parts.mutate({ [part]: on })}
-          />
+          <Switch on={state.parts[part]} label={name} disabled={busy} set={(on) => parts.mutate({ [part]: on })} />
         </div>
       ))}
       <p className="m-0 border-t border-border py-2 text-xs text-muted-foreground">

@@ -79,7 +79,6 @@ const SHOW = [
 ] as const;
 type Kind = (typeof SHOW)[number][0];
 
-
 const day = (iso: string) => (fmt.day(iso) === "Today" ? "today" : fmt.day(iso));
 
 function kindOf(row: Pick<KnowledgeRow, "section" | "tags">): string {
@@ -88,8 +87,7 @@ function kindOf(row: Pick<KnowledgeRow, "section" | "tags">): string {
   return row.section === "instrument" ? "Instrument" : "Past run";
 }
 
-const reviewing = (row: { status: string; resolved?: unknown }) =>
-  row.status === "to review" && !row.resolved;
+const reviewing = (row: { status: string; resolved?: unknown }) => row.status === "to review" && !row.resolved;
 
 /** The folder a sample or playbook entry sits in, as the routes ask for it. */
 function group(row: Pick<KnowledgeRow, "section" | "tags">): string {
@@ -154,19 +152,14 @@ function KindFilter({ kind, onChange }: { kind: Kind; onChange: (kind: Kind) => 
   );
 }
 
-function EntryImage({
-  src,
-  name,
-  file,
-}: {
-  src: (name: string) => Promise<string>;
-  name: string;
-  file: string;
-}) {
+function EntryImage({ src, name, file }: { src: (name: string) => Promise<string>; name: string; file: string }) {
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
-    src(file).then((u) => live && setUrl(u), () => undefined);
+    src(file).then(
+      (u) => live && setUrl(u),
+      () => undefined,
+    );
     return () => {
       live = false;
     };
@@ -295,10 +288,22 @@ function Entry({
                     Mark fixed
                   </Button>
                 )}
-                <Button variant="ghost" className="px-2" aria-label="Edit" title="Edit" onClick={() => setEditing(true)}>
+                <Button
+                  variant="ghost"
+                  className="px-2"
+                  aria-label="Edit"
+                  title="Edit"
+                  onClick={() => setEditing(true)}
+                >
                   <Pencil size={14} />
                 </Button>
-                <Button variant="ghost" className="px-2" aria-label="Delete" title="Delete" onClick={() => setDeleting(true)}>
+                <Button
+                  variant="ghost"
+                  className="px-2"
+                  aria-label="Delete"
+                  title="Delete"
+                  onClick={() => setDeleting(true)}
+                >
                   <Trash2 size={14} />
                 </Button>
               </span>
@@ -397,7 +402,12 @@ function NewEntry({
             </datalist>
           </>
         )}
-        <select aria-label="Lasts" className={input} value={lasts} onChange={(e) => setLasts(e.target.value as KnowledgeLasts)}>
+        <select
+          aria-label="Lasts"
+          className={input}
+          value={lasts}
+          onChange={(e) => setLasts(e.target.value as KnowledgeLasts)}
+        >
           <option value="ongoing">Ongoing</option>
           <option value="until fixed">Until fixed</option>
         </select>
@@ -476,8 +486,7 @@ export function KnowledgeBrowser({
   const words = query.trim().toLowerCase();
   const matching = rows.filter(
     (row) =>
-      shows(row, kind) &&
-      (!words || `${row.title} ${Object.values(row.tags).join(" ")}`.toLowerCase().includes(words)),
+      shows(row, kind) && (!words || `${row.title} ${Object.values(row.tags).join(" ")}`.toLowerCase().includes(words)),
   );
   // To review first, newest first within each
   const shown = [...matching.filter(reviewing), ...matching.filter((row) => !reviewing(row))];
@@ -521,7 +530,12 @@ export function KnowledgeBrowser({
                   )}
                 />
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className={cn("line-clamp-2 text-[13px]", row.resolved ? "text-muted-foreground" : "text-foreground")}>
+                  <span
+                    className={cn(
+                      "line-clamp-2 text-[13px]",
+                      row.resolved ? "text-muted-foreground" : "text-foreground",
+                    )}
+                  >
                     {row.title}
                   </span>
                   <span className="truncate text-[12px] text-muted-foreground">
@@ -582,7 +596,8 @@ const TAB_ABOUT: Partial<Record<Tab, string>> = {
     "Workflows: the skills, rules, reminders and subagents one kind of work uses, and the settings a session started on it runs with.",
   skills: "How to do a kind of task.",
   agents: "Second opinions and analysis, each in a fresh context. Several can run at once, but not on the microscope.",
-  tools: "Any level works at Watch and up. Acts need Drive, or your approval at Assist. Never touches is refused at every level.",
+  tools:
+    "Any level works at Watch and up. Acts need Drive, or your approval at Assist. Never touches is refused at every level.",
 };
 
 /** The Knowledge window: what the agent and the operator have recorded about

@@ -193,7 +193,9 @@ function Message({ row, unread }: { row: RecentRow; unread?: [string, string, bo
     <div data-row={row.at || undefined} className="my-2 flex gap-2 rounded-md py-1 pl-2.5">
       <Time when={row.when} />
       <div className="min-w-0 flex-1 break-words">
-        <div className="text-[12px] font-semibold text-[var(--fibsem-agent-text-color)]">{row.kind === "note" ? "Agent · note" : "Agent"}</div>
+        <div className="text-[12px] font-semibold text-[var(--fibsem-agent-text-color)]">
+          {row.kind === "note" ? "Agent · note" : "Agent"}
+        </div>
         {/* Softer than headings and a line short enough to read in one sweep. */}
         <NoteText row={row} />
         {row.evidence && <EvidenceImage id={row.evidence.evidence_id} />}
@@ -214,7 +216,9 @@ function NoteText({ row }: { row: RecentRow }) {
 function Action({ row }: { row: RecentRow }) {
   const [evidence, setEvidence] = useState(false);
   const at = row.level ? `at ${capital(row.level)}` : "";
-  const tip = [row.why ? `${row.outcome}: ${row.why}` : row.outcome, [at, row.when].filter(Boolean).join(" · ")].join("\n");
+  const tip = [row.why ? `${row.outcome}: ${row.why}` : row.outcome, [at, row.when].filter(Boolean).join(" · ")].join(
+    "\n",
+  );
   return (
     <>
       <span className={cn("text-[13px]", TONE[row.tone] ?? "")} title={tip}>
@@ -409,9 +413,7 @@ function Lines({
     <div className={cn("grid grid-cols-[72px_minmax(0,1fr)] gap-x-2.5 gap-y-0.5 text-[12px]", className)}>
       {lines.map((l, i) => {
         if (l.kind === "said")
-          return (
-            <Prose key={i} text={l.text} className="col-span-2 text-muted-foreground italic" />
-          );
+          return <Prose key={i} text={l.text} className="col-span-2 text-muted-foreground italic" />;
         if (l.kind === "context") {
           const [head, ...rest] = l.text.split(": ");
           return (
@@ -433,7 +435,7 @@ function Lines({
             <span
               className={cn("flex items-center gap-1", reason != null ? "text-destructive" : "text-muted-foreground")}
             >
-              {l.kind === "failed" ? "Failed" : calls ? l.verb : runs ? "Running" : said?.verb ?? l.verb}
+              {l.kind === "failed" ? "Failed" : calls ? l.verb : runs ? "Running" : (said?.verb ?? l.verb)}
               {runs && <Loader size={11} className="shrink-0 animate-spin" aria-label="running" />}
             </span>
             <span className="min-w-0 break-words">
@@ -757,8 +759,7 @@ const RUN_VIEW_KEY = "fibsem-subagent-runs-view";
 function readRunView(): { group: RunGroup; sort: RunSort } {
   try {
     const kept = JSON.parse(localStorage.getItem(RUN_VIEW_KEY) ?? "null");
-    if (kept && RUN_GROUPS.some((g) => g.key === kept.group) && RUN_SORTS.some((s) => s.key === kept.sort))
-      return kept;
+    if (kept && RUN_GROUPS.some((g) => g.key === kept.group) && RUN_SORTS.some((s) => s.key === kept.sort)) return kept;
   } catch {
     // no storage here: the default view
   }
@@ -871,7 +872,9 @@ function SubagentList({
         >
           {(close) => (
             <div className="flex flex-col py-1">
-              <span className="px-3 pt-1 pb-0.5 text-[11px] font-semibold text-muted-foreground uppercase">Group by</span>
+              <span className="px-3 pt-1 pb-0.5 text-[11px] font-semibold text-muted-foreground uppercase">
+                Group by
+              </span>
               {RUN_GROUPS.map((g) => option(view.group === g.key, g.name, () => choose({ group: g.key }), close))}
               <span className="mt-1 border-t border-border px-3 pt-2 pb-0.5 text-[11px] font-semibold text-muted-foreground uppercase">
                 Sort by
@@ -997,7 +1000,9 @@ function useAllRuns(lines: TranscriptLine[], shown: string | null) {
     queryFn: () => api<{ entries: TranscriptLine[] }>("/app/agent/transcript/runs"),
     placeholderData: keepPreviousData,
   });
-  const [session, call] = shown ? [shown.slice(0, shown.lastIndexOf("|")), shown.slice(shown.lastIndexOf("|") + 1)] : [];
+  const [session, call] = shown
+    ? [shown.slice(0, shown.lastIndexOf("|")), shown.slice(shown.lastIndexOf("|") + 1)]
+    : [];
   const loaded = shown != null && lines.some((l) => l.run != null && stepKey(l.session_id, l.run) === shown);
   const run = useQuery({
     queryKey: ["app/agent/transcript-runs", "run", shown],
@@ -1127,7 +1132,9 @@ function Record({
     // The newest block is live, and open, while its lines still arrive or a
     // step in it still runs.
     const last = working[working.length - 1];
-    const stillRuns = working.some((l) => l.kind === "step" && !answered.has(stepKey(l.session_id, l.seq)) && running(l));
+    const stillRuns = working.some(
+      (l) => l.kind === "step" && !answered.has(stepKey(l.session_id, l.seq)) && running(l),
+    );
     endWorking(!!last && (stillRuns || Date.now() - time(last.t) < LIVE_FOR_MS));
   }
   return <>{out}</>;
@@ -1922,7 +1929,13 @@ export function AgentPage({
             dragging && (a.experiment || folder) && "outline-2 outline-offset-2 outline-primary outline-dashed",
           )}
         >
-          <Composer agent={a} attach={attach} level={!noInstrument} folder={folder} onSent={() => (pinned.current = true)} />
+          <Composer
+            agent={a}
+            attach={attach}
+            level={!noInstrument}
+            folder={folder}
+            onSent={() => (pinned.current = true)}
+          />
         </div>
       </div>
     </div>

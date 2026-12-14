@@ -88,8 +88,7 @@ export function Dot({ colour }: { colour: Colour }) {
   );
 }
 
-export const unwell = (i: Instrument) =>
-  [i.health?.app, i.health?.microscope].some((p) => p && p.status in UNWELL);
+export const unwell = (i: Instrument) => [i.health?.app, i.health?.microscope].some((p) => p && p.status in UNWELL);
 
 /** An instrument in one dot: grey while it can't be used (not read, or not
  * paired), red when a part of it is unwell, a ring while its agent is paused
@@ -144,15 +143,7 @@ export const useHubAgents = () =>
 
 export const NO_INSTRUMENT = "No instrument";
 
-export function NavRow({
-  current,
-  onClick,
-  children,
-}: {
-  current: boolean;
-  onClick: () => void;
-  children: ReactNode;
-}) {
+export function NavRow({ current, onClick, children }: { current: boolean; onClick: () => void; children: ReactNode }) {
   return (
     <button
       onClick={onClick}
@@ -169,8 +160,7 @@ export function NavRow({
   );
 }
 
-const ROW =
-  "group flex items-center rounded text-[13px] text-muted-foreground hover:bg-accent hover:text-foreground";
+const ROW = "group flex items-center rounded text-[13px] text-muted-foreground hover:bg-accent hover:text-foreground";
 const ROW_MAIN =
   "flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 border-0 bg-transparent px-3 py-1.5 text-left text-inherit no-underline";
 const ROW_ACTION =
@@ -322,18 +312,16 @@ function listed(recent: RecentSession[] | undefined, agents: HubPcAgent[], view:
     .map((row, at) => ({ row, at }))
     .sort(
       (a, b) =>
-        rank(a.row) - rank(b.row) || (view.sort === "name" ? called(a.row).localeCompare(called(b.row)) : 0) || a.at - b.at,
+        rank(a.row) - rank(b.row) ||
+        (view.sort === "name" ? called(a.row).localeCompare(called(b.row)) : 0) ||
+        a.at - b.at,
     )
     .map(({ row }) => row);
 }
 
 /** When it started, short: the time today, else the day. */
 const startedShort = (started: string | null) =>
-  !started
-    ? ""
-    : fmt.day(started) === "Today"
-      ? fmt.clock(started, true)
-      : fmt.day(started);
+  !started ? "" : fmt.day(started) === "Today" ? fmt.clock(started, true) : fmt.day(started);
 
 type Asked = "rename" | "resume" | "end" | null;
 
@@ -407,9 +395,7 @@ function AgentRow({ agent, current }: { agent: Listed; current: boolean }) {
         className={ROW_MAIN}
       >
         <Dot colour={ended ? "off" : agent.state === "waiting" ? "warn" : agent.state === "paused" ? "hold" : "ok"} />
-        <span className={cn("min-w-0 flex-1 truncate", !ended && "text-foreground")}>
-          {name || "No goal"}
-        </span>
+        <span className={cn("min-w-0 flex-1 truncate", !ended && "text-foreground")}>{name || "No goal"}</span>
         <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">{startedShort(agent.started)}</span>
         {agent.pinned && <Pin size={11} className="shrink-0 text-muted-foreground" aria-label="Pinned" />}
       </a>
@@ -630,8 +616,7 @@ export function HubSidebar({
     keepSide(FOLDED_KEY, to ? "1" : "");
   };
   // Folded, it is one button; amber when an agent waits on someone.
-  const waiting =
-    shown.filter((a) => a.state === "waiting").length;
+  const waiting = shown.filter((a) => a.state === "waiting").length;
   if (folded)
     return (
       <div className="hidden shrink-0 flex-col items-center border-r border-border px-1.5 py-4 sm:flex">
@@ -679,144 +664,147 @@ export function HubSidebar({
           keepWidth(SIDE_DEFAULT);
         }}
       />
-    <nav className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto border-b border-border px-3 py-3 sm:border-r sm:border-b-0 sm:py-5">
-      <div className="flex items-start px-3 pb-3">
-        <div className="min-w-0 flex-1">
-          <button
-            type="button"
-            title="The Hub's page"
-            onClick={() => go({ tab: "instruments", overview: true })}
-            className="cursor-pointer border-0 bg-transparent p-0 text-left text-[15px] font-semibold text-inherit hover:underline"
-          >
-            Agent Hub
-          </button>
-          <div className="truncate text-xs text-muted-foreground">{location.host}</div>
-        </div>
-        <Button
-          variant="ghost"
-          className="hidden px-1.5 py-1 sm:flex"
-          title="Hide the sidebar"
-          aria-label="Hide the sidebar"
-          onClick={() => fold(true)}
-        >
-          <PanelLeftClose size={14} />
-        </Button>
-      </div>
-      <GroupHead label="Instruments" add="New instrument" onAdd={() => go({ add: "instrument" })} />
-      <div className="flex gap-0.5 overflow-x-auto sm:flex-col sm:overflow-x-visible">
-        {instruments.map((i) => {
-          const agent = onHubPc(i.name);
-          const lost = !agent && !i.agent && i.reachable !== null ? lostOn(i.name) : undefined;
-          const picked = current.instrument === i.name;
-          return (
-            <div key={i.name} className={cn(ROW, picked && "bg-accent text-foreground")}>
-              <button
-                aria-current={picked ? "page" : undefined}
-                title={agent ? about(agent) : (i.agent?.goal ?? undefined)}
-                onClick={() => go({ tab: "instruments", instrument: i.name })}
-                className={ROW_MAIN}
-              >
-                <Dot colour={colour(i)} />
-                <span className="flex min-w-0 flex-col">
-                  <span className="truncate text-foreground">{i.name}</span>
-                  {lost ? (
-                    <span className="truncate text-xs text-destructive" title={lost.why ?? undefined}>
-                      Agent ended: {lost.why ?? "no reason given"}
-                    </span>
-                  ) : (
-                    <span className="truncate text-xs text-muted-foreground">{instrumentLine(i, agent)}</span>
-                  )}
-                </span>
-              </button>
-              {(agent || i.agent) && i.paired && i.reachable && (
-                <a
-                  href={agentPagePath(i.name)}
-                  title="Open the Agent page"
-                  aria-label={`Open the Agent page of ${i.name}`}
-                  className={ROW_ACTION}
-                >
-                  <MessageSquare size={13} />
-                </a>
-              )}
-            </div>
-          );
-        })}
-        {hub.data && instruments.length === 0 && (
-          <span className="px-3 py-1.5 text-xs text-muted-foreground">None yet</span>
-        )}
-        {simulator && hub.data?.simulator && !hub.data.simulator.listed && instruments.length > 0 && (
-          <NavRow current={false} onClick={simulator.start}>
-            <Plus size={12} className="shrink-0" />
-            <span title={simulator.hint}>{simulator.pending ? "Starting the simulator…" : "Start a simulator"}</span>
-          </NavRow>
-        )}
-      </div>
-      <div className="mt-2">
-        <GroupHead label="Agents" add="New agent" onAdd={() => go({ add: "agent" })}>
+      <nav className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto border-b border-border px-3 py-3 sm:border-r sm:border-b-0 sm:py-5">
+        <div className="flex items-start px-3 pb-3">
+          <div className="min-w-0 flex-1">
+            <button
+              type="button"
+              title="The Hub's page"
+              onClick={() => go({ tab: "instruments", overview: true })}
+              className="cursor-pointer border-0 bg-transparent p-0 text-left text-[15px] font-semibold text-inherit hover:underline"
+            >
+              Agent Hub
+            </button>
+            <div className="truncate text-xs text-muted-foreground">{location.host}</div>
+          </div>
           <Button
             variant="ghost"
-            className={cn("px-1.5 py-1", view.off.length > 0 && "text-foreground")}
-            title={view.off.length ? "Some agents are hidden" : "Filter and sort"}
-            aria-label="Filter and sort the agents"
-            aria-haspopup="menu"
-            onClick={(event) => {
-              const box = event.currentTarget.getBoundingClientRect();
-              setViewAt({ x: box.left, y: box.bottom + 4 });
-            }}
+            className="hidden px-1.5 py-1 sm:flex"
+            title="Hide the sidebar"
+            aria-label="Hide the sidebar"
+            onClick={() => fold(true)}
           >
-            <ListFilter size={14} />
+            <PanelLeftClose size={14} />
           </Button>
-          {viewAt && (
-            <MenuAt at={viewAt} onClose={() => setViewAt(null)} height={240}>
-            <div className="flex flex-col divide-y divide-border">
-              <div className="flex flex-col py-1">
-                <div className={MENU_HEAD}>Show</div>
-                {(
-                  [
-                    ["running", "Running"],
-                    ["ended", "Ended"],
-                  ] as const
-                ).map(([key, label]) => (
-                  <Choice
-                    key={key}
-                    on={!view.off.includes(key)}
-                    label={label}
-                    toggle={() =>
-                      see({ ...view, off: view.off.includes(key) ? view.off.filter((k) => k !== key) : [...view.off, key] })
-                    }
-                  />
-                ))}
+        </div>
+        <GroupHead label="Instruments" add="New instrument" onAdd={() => go({ add: "instrument" })} />
+        <div className="flex gap-0.5 overflow-x-auto sm:flex-col sm:overflow-x-visible">
+          {instruments.map((i) => {
+            const agent = onHubPc(i.name);
+            const lost = !agent && !i.agent && i.reachable !== null ? lostOn(i.name) : undefined;
+            const picked = current.instrument === i.name;
+            return (
+              <div key={i.name} className={cn(ROW, picked && "bg-accent text-foreground")}>
+                <button
+                  aria-current={picked ? "page" : undefined}
+                  title={agent ? about(agent) : (i.agent?.goal ?? undefined)}
+                  onClick={() => go({ tab: "instruments", instrument: i.name })}
+                  className={ROW_MAIN}
+                >
+                  <Dot colour={colour(i)} />
+                  <span className="flex min-w-0 flex-col">
+                    <span className="truncate text-foreground">{i.name}</span>
+                    {lost ? (
+                      <span className="truncate text-xs text-destructive" title={lost.why ?? undefined}>
+                        Agent ended: {lost.why ?? "no reason given"}
+                      </span>
+                    ) : (
+                      <span className="truncate text-xs text-muted-foreground">{instrumentLine(i, agent)}</span>
+                    )}
+                  </span>
+                </button>
+                {(agent || i.agent) && i.paired && i.reachable && (
+                  <a
+                    href={agentPagePath(i.name)}
+                    title="Open the Agent page"
+                    aria-label={`Open the Agent page of ${i.name}`}
+                    className={ROW_ACTION}
+                  >
+                    <MessageSquare size={13} />
+                  </a>
+                )}
               </div>
-              <div className="flex flex-col py-1">
-                <div className={MENU_HEAD}>Sort</div>
-                {SORTS.map(([sort, label]) => (
-                  <Choice key={sort} on={view.sort === sort} label={label} toggle={() => see({ ...view, sort })} />
-                ))}
-              </div>
-            </div>
-            </MenuAt>
+            );
+          })}
+          {hub.data && instruments.length === 0 && (
+            <span className="px-3 py-1.5 text-xs text-muted-foreground">None yet</span>
           )}
-        </GroupHead>
-      </div>
-      <div className="flex gap-0.5 overflow-x-auto sm:flex-col sm:overflow-x-visible">
-        {shown.map((a) => (
-          <AgentRow key={a.id} agent={a} current={current.session === a.id} />
-        ))}
-        {found.data && recent.data && shown.length === 0 && (
-          <span className="px-3 py-1.5 text-xs text-muted-foreground">None yet</span>
-        )}
-      </div>
-      <div className="mt-3 flex gap-0.5 border-t border-border pt-3 sm:flex-col">
-        {PAGES.map(([tab, label]) => (
-          <NavRow key={tab} current={current.tab === tab} onClick={() => go({ tab })}>
-            {label}
-          </NavRow>
-        ))}
-      </div>
-      <div className="mt-auto hidden px-3 pt-4 text-xs text-muted-foreground sm:block">
-        {health.data && <div>fibsemOS {health.data.version}</div>}
-      </div>
-    </nav>
+          {simulator && hub.data?.simulator && !hub.data.simulator.listed && instruments.length > 0 && (
+            <NavRow current={false} onClick={simulator.start}>
+              <Plus size={12} className="shrink-0" />
+              <span title={simulator.hint}>{simulator.pending ? "Starting the simulator…" : "Start a simulator"}</span>
+            </NavRow>
+          )}
+        </div>
+        <div className="mt-2">
+          <GroupHead label="Agents" add="New agent" onAdd={() => go({ add: "agent" })}>
+            <Button
+              variant="ghost"
+              className={cn("px-1.5 py-1", view.off.length > 0 && "text-foreground")}
+              title={view.off.length ? "Some agents are hidden" : "Filter and sort"}
+              aria-label="Filter and sort the agents"
+              aria-haspopup="menu"
+              onClick={(event) => {
+                const box = event.currentTarget.getBoundingClientRect();
+                setViewAt({ x: box.left, y: box.bottom + 4 });
+              }}
+            >
+              <ListFilter size={14} />
+            </Button>
+            {viewAt && (
+              <MenuAt at={viewAt} onClose={() => setViewAt(null)} height={240}>
+                <div className="flex flex-col divide-y divide-border">
+                  <div className="flex flex-col py-1">
+                    <div className={MENU_HEAD}>Show</div>
+                    {(
+                      [
+                        ["running", "Running"],
+                        ["ended", "Ended"],
+                      ] as const
+                    ).map(([key, label]) => (
+                      <Choice
+                        key={key}
+                        on={!view.off.includes(key)}
+                        label={label}
+                        toggle={() =>
+                          see({
+                            ...view,
+                            off: view.off.includes(key) ? view.off.filter((k) => k !== key) : [...view.off, key],
+                          })
+                        }
+                      />
+                    ))}
+                  </div>
+                  <div className="flex flex-col py-1">
+                    <div className={MENU_HEAD}>Sort</div>
+                    {SORTS.map(([sort, label]) => (
+                      <Choice key={sort} on={view.sort === sort} label={label} toggle={() => see({ ...view, sort })} />
+                    ))}
+                  </div>
+                </div>
+              </MenuAt>
+            )}
+          </GroupHead>
+        </div>
+        <div className="flex gap-0.5 overflow-x-auto sm:flex-col sm:overflow-x-visible">
+          {shown.map((a) => (
+            <AgentRow key={a.id} agent={a} current={current.session === a.id} />
+          ))}
+          {found.data && recent.data && shown.length === 0 && (
+            <span className="px-3 py-1.5 text-xs text-muted-foreground">None yet</span>
+          )}
+        </div>
+        <div className="mt-3 flex gap-0.5 border-t border-border pt-3 sm:flex-col">
+          {PAGES.map(([tab, label]) => (
+            <NavRow key={tab} current={current.tab === tab} onClick={() => go({ tab })}>
+              {label}
+            </NavRow>
+          ))}
+        </div>
+        <div className="mt-auto hidden px-3 pt-4 text-xs text-muted-foreground sm:block">
+          {health.data && <div>fibsemOS {health.data.version}</div>}
+        </div>
+      </nav>
     </div>
   );
 }

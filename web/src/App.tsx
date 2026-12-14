@@ -5,16 +5,12 @@ import { EventsPage } from "@/pages/Events";
 import { ExperimentPage } from "@/pages/Experiment";
 import { GatewayPage } from "@/pages/Gateway";
 import { HubPage } from "@/pages/Hub";
-import {
-  agentInstrument,
-  agentSession,
-  InstrumentAgentPage,
-  sessionApiBase,
-} from "@/pages/hub/InstrumentAgent";
+import { agentInstrument, agentSession, InstrumentAgentPage, sessionApiBase } from "@/pages/hub/InstrumentAgent";
 import { GridsPage } from "@/pages/Grids";
 import { LamellaePage } from "@/pages/Lamellae";
 import { MicroscopePage } from "@/pages/Microscope";
 import { PositionsPage } from "@/pages/Positions";
+import { SimplePage } from "@/pages/Simple";
 import { Notices } from "@/shell/Notices";
 import { Pair } from "@/shell/Pair";
 import { QuickSearch } from "@/shell/QuickSearch";
@@ -116,5 +112,7 @@ function Paired() {
     return <InstrumentAgentPage key={token} session={session} />;
   }
   if (location.pathname.startsWith("/ui/hub")) return <HubPage key={token} />;
+  // AutoLamella's simple mode: its own page, with no rail.
+  if (location.pathname.startsWith("/ui/simple")) return <SimplePage key={token} />;
   return <Shell key={token} />;
 }

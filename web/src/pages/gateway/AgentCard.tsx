@@ -178,30 +178,15 @@ export interface Configuration {
   system_prompt: string;
 }
 
-export const FIELD =
-  "rounded border border-input bg-background px-2 py-1.5 text-[13px] text-foreground";
+export const FIELD = "rounded border border-input bg-background px-2 py-1.5 text-[13px] text-foreground";
 export const LEVELS = ["watch", "assist", "drive"];
 
 export const title = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
-export const dollars = (value: number) =>
-  Number.isInteger(value) ? `$${value}` : `$${value.toFixed(2)}`;
+export const dollars = (value: number) => (Number.isInteger(value) ? `$${value}` : `$${value.toFixed(2)}`);
 
-export function Field({
-  label,
-  wide,
-  children,
-}: {
-  label: ReactNode;
-  wide?: boolean;
-  children: ReactNode;
-}) {
+export function Field({ label, wide, children }: { label: ReactNode; wide?: boolean; children: ReactNode }) {
   return (
-    <label
-      className={cn(
-        "flex flex-col gap-1 text-xs text-muted-foreground",
-        wide && "sm:col-span-3",
-      )}
-    >
+    <label className={cn("flex flex-col gap-1 text-xs text-muted-foreground", wide && "sm:col-span-3")}>
       {label}
       {children}
     </label>
@@ -212,44 +197,20 @@ export function ConfigurationFacts({ name }: { name: string }) {
   const api = useApi();
   const config = useQuery({
     queryKey: ["gateway/agent/playbooks", name],
-    queryFn: () =>
-      api<Configuration>(
-        `/gateway/agent/playbooks/${encodeURIComponent(name)}`,
-      ),
+    queryFn: () => api<Configuration>(`/gateway/agent/playbooks/${encodeURIComponent(name)}`),
     staleTime: 30_000,
   });
-  if (config.error)
-    return (
-      <p className="m-0 text-[13px] text-destructive">
-        {(config.error as Error).message}
-      </p>
-    );
+  if (config.error) return <p className="m-0 text-[13px] text-destructive">{(config.error as Error).message}</p>;
   const c = config.data;
-  if (!c)
-    return (
-      <p className="m-0 text-[13px] text-muted-foreground">
-        Reading the playbook…
-      </p>
-    );
+  if (!c) return <p className="m-0 text-[13px] text-muted-foreground">Reading the playbook…</p>;
   const rows: [string, ReactNode][] = [];
   const p = c.playbook;
-  rows.push([
-    "File",
-    <span className="font-mono text-xs">{`${p.path} · ${p.hash}`}</span>,
-  ]);
+  rows.push(["File", <span className="font-mono text-xs">{`${p.path} · ${p.hash}`}</span>]);
   if (p.extends.length) rows.push(["Builds on", p.extends.join(", ")]);
-  rows.push([
-    "Model",
-    [c.model ?? "the default model", c.effort && `effort ${c.effort}`]
-      .filter(Boolean)
-      .join(", "),
-  ]);
+  rows.push(["Model", [c.model ?? "the default model", c.effort && `effort ${c.effort}`].filter(Boolean).join(", ")]);
   rows.push([
     "Budget and turns",
-    [
-      c.max_budget_usd != null && dollars(c.max_budget_usd),
-      c.max_turns != null && `${c.max_turns} turns`,
-    ]
+    [c.max_budget_usd != null && dollars(c.max_budget_usd), c.max_turns != null && `${c.max_turns} turns`]
       .filter(Boolean)
       .join(", ") || "–",
   ]);
@@ -268,36 +229,21 @@ export function ConfigurationFacts({ name }: { name: string }) {
       <span className="flex flex-col gap-1">
         {p.reminders.map((hook, i) => (
           <span key={i}>
-            <span className="text-muted-foreground">{hook.label}:</span>{" "}
-            {hook.say}
+            <span className="text-muted-foreground">{hook.label}:</span> {hook.say}
           </span>
         ))}
       </span>
     ),
   ]);
-  return (
-    <Facts
-      className="border-t border-border pt-2.5 [&_dd]:text-left"
-      rows={rows}
-    />
-  );
+  return <Facts className="border-t border-border pt-2.5 [&_dd]:text-left" rows={rows} />;
 }
 
-const LINK =
-  "w-fit cursor-pointer border-0 bg-transparent p-0 text-xs text-link hover:underline";
+const LINK = "w-fit cursor-pointer border-0 bg-transparent p-0 text-xs text-link hover:underline";
 
 /** The playbook's description, and the rules the agent follows every turn
  * folded to their count so the goal need not repeat them. Edit opens the
  * playbooks where the page's own server holds them. */
-function Rules({
-  rules,
-  about,
-  children,
-}: {
-  rules: string[];
-  about?: string | null;
-  children: ReactNode;
-}) {
+function Rules({ rules, about, children }: { rules: string[]; about?: string | null; children: ReactNode }) {
   const { prefix } = useReached();
   const client = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -331,8 +277,7 @@ function Rules({
           onOpenChange={(o) => {
             setEditing(o);
             // Read the rules again after an edit.
-            if (!o)
-              client.invalidateQueries({ queryKey: ["gateway/agent/playbooks"] });
+            if (!o) client.invalidateQueries({ queryKey: ["gateway/agent/playbooks"] });
           }}
           start="playbooks"
         />
@@ -350,11 +295,7 @@ export interface AgentDefaults {
 }
 
 /** Why an agent can't start or resume yet; null when it can. */
-export function notReady(
-  state: AgentState | undefined,
-  appRunning: boolean,
-  appStarting?: boolean,
-): string | null {
+export function notReady(state: AgentState | undefined, appRunning: boolean, appStarting?: boolean): string | null {
   if (!state?.agent_host) {
     if (appStarting) return "Waiting for the app to start…";
     if (!appRunning) return "Start the app first: the agent acts through it.";
@@ -403,22 +344,15 @@ function Start({
     "";
   const config = useQuery({
     queryKey: ["gateway/agent/playbooks", chosen],
-    queryFn: () =>
-      api<Configuration>(
-        `/gateway/agent/playbooks/${encodeURIComponent(chosen)}`,
-      ),
+    queryFn: () => api<Configuration>(`/gateway/agent/playbooks/${encodeURIComponent(chosen)}`),
     enabled: !!chosen,
     staleTime: 30_000,
   });
   const fromPlaybook = config.data?.level ?? null;
   const level = picked ?? defaults?.level ?? fromPlaybook ?? "watch";
   const playbookBudget = config.data?.max_budget_usd ?? null;
-  const savedBudget =
-    defaults?.budget_usd != null ? String(defaults.budget_usd) : null;
-  const shownBudget =
-    budget ??
-    savedBudget ??
-    (playbookBudget != null ? String(playbookBudget) : "");
+  const savedBudget = defaults?.budget_usd != null ? String(defaults.budget_usd) : null;
+  const shownBudget = budget ?? savedBudget ?? (playbookBudget != null ? String(playbookBudget) : "");
   const sentBudget = budget?.trim() || savedBudget;
   const start = useMutation({
     mutationFn: (replace: boolean) => {
@@ -446,26 +380,20 @@ function Start({
       onStarted?.();
     },
   });
-  const paired =
-    start.error instanceof ApiError && start.error.errorType === "agent_paired";
+  const paired = start.error instanceof ApiError && start.error.errorType === "agent_paired";
 
   return (
     <>
       {state.connected && <ConnectedAgent connected={state.connected} />}
       {!state.api_key && !elsewhere && (
         <p className="m-0 text-[13px] text-[var(--fibsem-semantic-warning-color)]">
-          No API key on {pc}, so the agent can't start. Run fibsem-cli key
-          set ANTHROPIC_API_KEY on {pc}.
+          No API key on {pc}, so the agent can't start. Run fibsem-cli key set ANTHROPIC_API_KEY on {pc}.
         </p>
       )}
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
         {places && places.length > 1 && (
           <Field label="Run on">
-            <select
-              value={place}
-              onChange={(event) => setPlace(event.target.value)}
-              className={FIELD}
-            >
+            <select value={place} onChange={(event) => setPlace(event.target.value)} className={FIELD}>
               {places.map((p) => (
                 <option key={p.key} value={p.key}>
                   {p.label}
@@ -492,11 +420,7 @@ function Start({
           </select>
         </Field>
         <Field label="Level">
-          <select
-            value={level}
-            onChange={(event) => setPicked(event.target.value)}
-            className={FIELD}
-          >
+          <select value={level} onChange={(event) => setPicked(event.target.value)} className={FIELD}>
             {LEVELS.map((l) => (
               <option key={l} value={l}>
                 {title(l)}
@@ -526,17 +450,10 @@ function Start({
         </Field>
       </div>
       {elsewhere && more}
-      {playbooks.error && (
-        <p className="m-0 text-[13px] text-destructive">
-          {(playbooks.error as Error).message}
-        </p>
-      )}
+      {playbooks.error && <p className="m-0 text-[13px] text-destructive">{(playbooks.error as Error).message}</p>}
       {chosen && (
         <div className="flex flex-col gap-2.5">
-          <Rules
-            rules={config.data?.playbook.rules ?? []}
-            about={config.data?.description}
-          >
+          <Rules rules={config.data?.playbook.rules ?? []} about={config.data?.description}>
             <button onClick={() => setShown(!shown)} className={LINK}>
               {shown ? "Hide configuration" : "Show configuration"}
             </button>
@@ -551,48 +468,31 @@ function Start({
           </p>
           <div className="flex flex-wrap items-center justify-end gap-2.5">
             <Button onClick={() => start.reset()}>Cancel</Button>
-            <Button
-              variant="primary"
-              disabled={start.isPending}
-              onClick={() => start.mutate(true)}
-            >
+            <Button variant="primary" disabled={start.isPending} onClick={() => start.mutate(true)}>
               Disconnect and start
             </Button>
           </div>
         </>
       ) : (
         <>
-          {start.error && (
-            <p className="m-0 text-[13px] text-destructive">
-              {(start.error as Error).message}
-            </p>
-          )}
+          {start.error && <p className="m-0 text-[13px] text-destructive">{(start.error as Error).message}</p>}
           <div className="flex flex-wrap items-center justify-end gap-2.5">
             {(appStarting || !appRunning) && state.agent_host ? (
               <span className="text-xs text-muted-foreground">
-                With no app, the agent can talk, plan and review; it reaches
-                the microscope once the app runs.
+                With no app, the agent can talk, plan and review; it reaches the microscope once the app runs.
               </span>
             ) : appStarting || !appRunning ? (
               <span className="text-xs text-muted-foreground">
                 The agent waits for the app, and starts once it answers.
               </span>
             ) : elsewhere ? (
-              <span className="text-xs text-muted-foreground">
-                Uses ANTHROPIC_API_KEY on this hub computer.
-              </span>
+              <span className="text-xs text-muted-foreground">Uses ANTHROPIC_API_KEY on this hub computer.</span>
             ) : !state.api_key ? null : (
-              <span className="text-xs text-muted-foreground">
-                Uses ANTHROPIC_API_KEY on {pc}.
-              </span>
+              <span className="text-xs text-muted-foreground">Uses ANTHROPIC_API_KEY on {pc}.</span>
             )}
             <Button
               variant="primary"
-              disabled={
-                start.isPending ||
-                (!state.api_key && !elsewhere) ||
-                !chosen
-              }
+              disabled={start.isPending || (!state.api_key && !elsewhere) || !chosen}
               onClick={() => start.mutate(false)}
             >
               {start.isPending ? (
@@ -629,8 +529,7 @@ function Run({ running, noApp }: { running: Running; noApp?: boolean }) {
   });
   const [confirm, setConfirm] = useState(false);
   const end = useMutation({
-    mutationFn: () =>
-      api<AgentState>("/gateway/agent/end", { method: "POST", body: "{}" }),
+    mutationFn: () => api<AgentState>("/gateway/agent/end", { method: "POST", body: "{}" }),
     onSuccess: (answer) => {
       setConfirm(false);
       client.setQueryData(["gateway/agent"], answer);
@@ -642,9 +541,7 @@ function Run({ running, noApp }: { running: Running; noApp?: boolean }) {
     running.hub && `from ${running.hub}`,
     running.playbook ?? "no playbook",
     running.level && title(running.level),
-    running.budget_usd != null
-      ? `${spent} of ${dollars(running.budget_usd)}`
-      : spent,
+    running.budget_usd != null ? `${spent} of ${dollars(running.budget_usd)}` : spent,
     `${running.resumed ? "resumed" : "since"} ${fmt.clock(running.started)}`,
   ].filter(Boolean);
   const lastRestart = running.restarts[running.restarts.length - 1];
@@ -655,9 +552,7 @@ function Run({ running, noApp }: { running: Running; noApp?: boolean }) {
           aria-hidden
           className={cn(
             "size-2 shrink-0 rounded-full",
-            running.state === "waiting"
-              ? "bg-[var(--fibsem-semantic-warning-color)]"
-              : "bg-[var(--fibsem-ok-color)]",
+            running.state === "waiting" ? "bg-[var(--fibsem-semantic-warning-color)]" : "bg-[var(--fibsem-ok-color)]",
           )}
         />
         <div className="min-w-0 flex-1">
@@ -671,9 +566,7 @@ function Run({ running, noApp }: { running: Running; noApp?: boolean }) {
         </div>
         <span className="flex gap-2.5">
           {page.data && (
-            <Button onClick={() => window.open(page.data.url, "_blank", "noopener")}>
-              Open the Agent page
-            </Button>
+            <Button onClick={() => window.open(page.data.url, "_blank", "noopener")}>Open the Agent page</Button>
           )}
           <Button variant="danger" disabled={end.isPending} onClick={() => setConfirm(true)}>
             {end.isPending ? "Ending…" : "End"}
@@ -688,23 +581,16 @@ function Run({ running, noApp }: { running: Running; noApp?: boolean }) {
       )}
       {running.state === "running" && noApp && (
         <p className="m-0 text-[13px] text-muted-foreground">
-          No app running: the agent can talk, plan and review, and reaches the
-          microscope once the app runs.
+          No app running: the agent can talk, plan and review, and reaches the microscope once the app runs.
         </p>
       )}
       {lastRestart && (
         <p className="m-0 text-[13px] text-[var(--fibsem-semantic-warning-color)]">
           Restarted {running.restarts.length === 1 ? "once" : `${running.restarts.length} times`}, the last{" "}
-          {lastRestart.kind === "app" ? "after an app restart" : "after a crash"} at{" "}
-          {fmt.clock(lastRestart.at)}
-          .
+          {lastRestart.kind === "app" ? "after an app restart" : "after a crash"} at {fmt.clock(lastRestart.at)}.
         </p>
       )}
-      {end.error && (
-        <p className="m-0 text-[13px] text-destructive">
-          {(end.error as Error).message}
-        </p>
-      )}
+      {end.error && <p className="m-0 text-[13px] text-destructive">{(end.error as Error).message}</p>}
       <Dialog
         open={confirm}
         onOpenChange={(open) => {
@@ -712,27 +598,13 @@ function Run({ running, noApp }: { running: Running; noApp?: boolean }) {
           if (!open) end.reset();
         }}
       >
-        <DialogContent
-          title="End the agent?"
-          className="w-[min(460px,calc(100vw-32px))]"
-        >
+        <DialogContent title="End the agent?" className="w-[min(460px,calc(100vw-32px))]">
           <div className="flex flex-col gap-2 px-4 py-3.5 text-[13px]">
-            <p className="m-0">
-              The agent stops now. The app keeps running, and the session
-              stays in History.
-            </p>
-            {end.error && (
-              <p className="m-0 text-destructive">
-                {(end.error as Error).message}
-              </p>
-            )}
+            <p className="m-0">The agent stops now. The app keeps running, and the session stays in History.</p>
+            {end.error && <p className="m-0 text-destructive">{(end.error as Error).message}</p>}
             <div className="flex justify-end gap-2.5 pt-2">
               <Button onClick={() => setConfirm(false)}>Cancel</Button>
-              <Button
-                variant="danger"
-                disabled={end.isPending}
-                onClick={() => end.mutate()}
-              >
+              <Button variant="danger" disabled={end.isPending} onClick={() => end.mutate()}>
                 {end.isPending ? "Ending…" : "End the agent"}
               </Button>
             </div>
@@ -758,29 +630,20 @@ function ConnectedAgent({ connected }: { connected: Connected }) {
         {connected.name} is connected{heard}
       </p>
       {connected.quiet && (
-        <p className="m-0 text-[13px] text-[var(--fibsem-semantic-warning-color)]">
-          {connected.quiet}
-        </p>
+        <p className="m-0 text-[13px] text-[var(--fibsem-semantic-warning-color)]">{connected.quiet}</p>
       )}
     </div>
   );
 }
 
 /** The last session, and Resume when it can carry on. */
-function LastSession({
-  session,
-  ready,
-}: {
-  session: Session;
-  ready: string | null;
-}) {
+function LastSession({ session, ready }: { session: Session; ready: string | null }) {
   const [open, setOpen] = useState(false);
   const canResume = !!session.session_id && !session.cannot_resume;
   return (
     <div className="flex flex-col gap-1 border-t border-border pt-2.5 text-[13px] text-muted-foreground">
       <span>
-        Last session {fmt.when(session.started)}: {session.playbook ?? "no playbook"}
-        , {session.ended}
+        Last session {fmt.when(session.started)}: {session.playbook ?? "no playbook"}, {session.ended}
         {session.spent_usd != null && `, ${dollars(session.spent_usd)}`}
         {canResume && !open && (
           <>
@@ -794,13 +657,7 @@ function LastSession({
           </>
         )}
       </span>
-      {open && (
-        <ResumeForm
-          session={session}
-          ready={ready}
-          onDone={() => setOpen(false)}
-        />
-      )}
+      {open && <ResumeForm session={session} ready={ready} onDone={() => setOpen(false)} />}
     </div>
   );
 }
@@ -834,9 +691,7 @@ export function AgentCard({
         <div className="flex flex-col gap-2 py-2.5">
           <Holder slot={state.slot} />
           <LeftoverHost state={state} />
-          {agent.error && (
-            <p className="m-0 text-[13px] text-destructive">{(agent.error as Error).message}</p>
-          )}
+          {agent.error && <p className="m-0 text-[13px] text-destructive">{(agent.error as Error).message}</p>}
           <Run running={state.running} noApp={!appRunning || appStarting} />
         </div>
       </Card>
@@ -844,37 +699,17 @@ export function AgentCard({
   return (
     <Card className="flex flex-col gap-3">
       <div className="flex items-center gap-2">
-        <span
-          aria-hidden
-          className={cn(
-            "size-2 rounded-full",
-            "bg-[var(--fibsem-pending-color)]",
-          )}
-        />
+        <span aria-hidden className={cn("size-2 rounded-full", "bg-[var(--fibsem-pending-color)]")} />
         <CardTitle>No agent is running</CardTitle>
       </div>
       <Holder slot={state?.slot} />
       <LeftoverHost state={state} />
-      {agent.error && (
-        <p className="m-0 text-[13px] text-destructive">
-          {(agent.error as Error).message}
-        </p>
-      )}
+      {agent.error && <p className="m-0 text-[13px] text-destructive">{(agent.error as Error).message}</p>}
       {state && (
-          <>
-            <Start
-              state={state}
-              appRunning={appRunning}
-              appStarting={appStarting}
-              defaults={defaults}
-            />
-            {last && (
-              <LastSession
-                session={last}
-                ready={notReady(state, appRunning, appStarting)}
-              />
-            )}
-          </>
+        <>
+          <Start state={state} appRunning={appRunning} appStarting={appStarting} defaults={defaults} />
+          {last && <LastSession session={last} ready={notReady(state, appRunning, appStarting)} />}
+        </>
       )}
     </Card>
   );
@@ -883,27 +718,15 @@ export function AgentCard({
 /** The start form by itself, for a page that picks the instrument first
  * (the Hub's New agent): the same form the card shows, once the instrument's
  * gateway has said no agent holds it. */
-export function StartForm({
-  appRunning,
-  onStarted,
-}: {
-  appRunning: boolean;
-  onStarted?: () => void;
-}) {
+export function StartForm({ appRunning, onStarted }: { appRunning: boolean; onStarted?: () => void }) {
   const api = useApi();
   const agent = useQuery({
     queryKey: ["gateway/agent"],
     queryFn: () => api<AgentState>("/gateway/agent"),
     refetchInterval: 2000,
   });
-  if (agent.error)
-    return (
-      <p className="m-0 text-[13px] text-destructive">
-        {(agent.error as Error).message}
-      </p>
-    );
-  if (!agent.data)
-    return <Reading />;
+  if (agent.error) return <p className="m-0 text-[13px] text-destructive">{(agent.error as Error).message}</p>;
+  if (!agent.data) return <Reading />;
   if (agent.data.running)
     return (
       <>
@@ -913,9 +736,7 @@ export function StartForm({
         <Holder slot={agent.data.slot} />
       </>
     );
-  return (
-    <Start state={agent.data} appRunning={appRunning} onStarted={onStarted} />
-  );
+  return <Start state={agent.data} appRunning={appRunning} onStarted={onStarted} />;
 }
 
 /** Level and Budget for carrying an ended session on, then Resume. */
@@ -944,16 +765,12 @@ export function ResumeForm({
   );
   const config = useQuery({
     queryKey: ["gateway/agent/playbooks", session.playbook],
-    queryFn: () =>
-      api<Configuration>(
-        `/gateway/agent/playbooks/${encodeURIComponent(session.playbook ?? "")}`,
-      ),
+    queryFn: () => api<Configuration>(`/gateway/agent/playbooks/${encodeURIComponent(session.playbook ?? "")}`),
     enabled: !!session.playbook && !noLevel,
     staleTime: 30_000,
   });
   const playbookBudget = config.data?.max_budget_usd ?? null;
-  const shownBudget =
-    budget ?? (playbookBudget != null ? String(playbookBudget) : "");
+  const shownBudget = budget ?? (playbookBudget != null ? String(playbookBudget) : "");
   const resume = useMutation({
     mutationFn: (replace: boolean) =>
       api<AgentState>(path, {
@@ -972,19 +789,13 @@ export function ResumeForm({
       onDone();
     },
   });
-  const paired =
-    resume.error instanceof ApiError &&
-    resume.error.errorType === "agent_paired";
+  const paired = resume.error instanceof ApiError && resume.error.errorType === "agent_paired";
   return (
     <div className="flex flex-col gap-2.5 pt-2 sm:col-span-3">
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
         {!noLevel && (
           <Field label="Level">
-            <select
-              value={level}
-              onChange={(event) => setLevel(event.target.value)}
-              className={FIELD}
-            >
+            <select value={level} onChange={(event) => setLevel(event.target.value)} className={FIELD}>
               {LEVELS.map((l) => (
                 <option key={l} value={l}>
                   {title(l)}
@@ -1005,36 +816,19 @@ export function ResumeForm({
           />
         </Field>
       </div>
-      <p className="m-0 text-xs text-muted-foreground">
-        Carries on with the same playbook, goal and folder it had.
-      </p>
+      <p className="m-0 text-xs text-muted-foreground">Carries on with the same playbook, goal and folder it had.</p>
       {resume.error && (
         <p
-          className={cn(
-            "m-0 text-[13px]",
-            paired
-              ? "text-[var(--fibsem-semantic-warning-color)]"
-              : "text-destructive",
-          )}
+          className={cn("m-0 text-[13px]", paired ? "text-[var(--fibsem-semantic-warning-color)]" : "text-destructive")}
         >
           {(resume.error as Error).message}
         </p>
       )}
       <div className="flex flex-wrap items-center justify-end gap-2.5">
-        {ready && (
-          <span className="text-xs text-muted-foreground">{ready}</span>
-        )}
+        {ready && <span className="text-xs text-muted-foreground">{ready}</span>}
         <Button onClick={onDone}>Cancel</Button>
-        <Button
-          variant="primary"
-          disabled={resume.isPending || !!ready}
-          onClick={() => resume.mutate(paired)}
-        >
-          {paired
-            ? "Disconnect and resume"
-            : resume.isPending
-              ? "Resuming…"
-              : "Resume"}
+        <Button variant="primary" disabled={resume.isPending || !!ready} onClick={() => resume.mutate(paired)}>
+          {paired ? "Disconnect and resume" : resume.isPending ? "Resuming…" : "Resume"}
         </Button>
       </div>
     </div>

@@ -173,7 +173,9 @@ export function Scores({
   // Groups in the order first met: grid, then lamella; or score, then part, in the run's order.
   if (group === "type") {
     const rank = (k: string) =>
-      k && KINDS.includes(k) ? SCORES.indexOf(scoreOf(k)) * KINDS.length + KINDS.indexOf(k) : SCORES.length * KINDS.length;
+      k && KINDS.includes(k)
+        ? SCORES.indexOf(scoreOf(k)) * KINDS.length + KINDS.indexOf(k)
+        : SCORES.length * KINDS.length;
     shown.sort((a, b) => rank(a.kind) - rank(b.kind));
   }
   const sections = new Map<string, { title: string; sub: Map<string, Line[]> }>();
@@ -236,84 +238,85 @@ export function Scores({
   const onFail = (item: ReviewItem) => kinds.find((k) => k.name === item.score)?.on_fail;
   const body = (
     <>
-        <div className="flex items-center gap-3 border-b border-border px-4 py-2 text-[12.5px] tabular-nums">
-          <span className="flex-1">
-            {totals
-              .filter((t) => t.passed + t.failed > 0)
-              .map((t) => `${scoreName(t.score)} ${t.passed}/${t.passed + t.failed}`)
-              .join(" · ") || "Nothing scored yet"}
-            {toScore > 0 && <span className="text-muted-foreground"> · {toScore} to score</span>}
-          </span>
-          <span className="text-muted-foreground">
-            {group === "item" ? "By lamella" : "By score"}
-            {show !== "all" && ` · ${show === "fail" ? "Fails" : "To score"}`}
-          </span>
-          <Popup
-            label="Group and show"
-            align="right"
-            side="below"
-            trigger={(on, toggle) => (
+      <div className="flex items-center gap-3 border-b border-border px-4 py-2 text-[12.5px] tabular-nums">
+        <span className="flex-1">
+          {totals
+            .filter((t) => t.passed + t.failed > 0)
+            .map((t) => `${scoreName(t.score)} ${t.passed}/${t.passed + t.failed}`)
+            .join(" · ") || "Nothing scored yet"}
+          {toScore > 0 && <span className="text-muted-foreground"> · {toScore} to score</span>}
+        </span>
+        <span className="text-muted-foreground">
+          {group === "item" ? "By lamella" : "By score"}
+          {show !== "all" && ` · ${show === "fail" ? "Fails" : "To score"}`}
+        </span>
+        <Popup
+          label="Group and show"
+          align="right"
+          side="below"
+          trigger={(on, toggle) => (
+            <button
+              className={cn(
+                "flex size-6 cursor-pointer items-center justify-center rounded border-0 bg-transparent text-muted-foreground hover:text-foreground",
+                (on || show !== "all" || group !== "item") && "text-foreground",
+              )}
+              aria-label="Group and show"
+              onClick={toggle}
+            >
+              <Filter size={14} />
+            </button>
+          )}
+        >
+          {(close) => (
+            <div className="flex flex-col py-1">
+              <span className="px-3 pt-1 pb-0.5 text-[11.5px] text-muted-foreground">Group</span>
+              {(
+                [
+                  ["item", "By lamella"],
+                  ["type", "By score"],
+                ] as [Group, string][]
+              ).map(([v, name]) =>
+                option(group === v, name, () => {
+                  setGroup(v);
+                  close();
+                }),
+              )}
+              <span className="mt-1 border-t border-border px-3 pt-2 pb-0.5 text-[11.5px] text-muted-foreground">
+                Show
+              </span>
+              {(
+                [
+                  ["all", "All"],
+                  ["fail", "Fails"],
+                  ["open", "To score"],
+                ] as [ShowScores, string][]
+              ).map(([v, name]) =>
+                option(show === v, name, () => {
+                  setShow(v);
+                  close();
+                }),
+              )}
+            </div>
+          )}
+        </Popup>
+      </div>
+      <div className="flex min-h-0 flex-1">
+        <div className="w-[360px] shrink-0 overflow-y-auto border-r border-border text-[13px]">
+          {[...sections.values()].map((sec) => (
+            <section key={sec.title}>
               <button
-                className={cn(
-                  "flex size-6 cursor-pointer items-center justify-center rounded border-0 bg-transparent text-muted-foreground hover:text-foreground",
-                  (on || show !== "all" || group !== "item") && "text-foreground",
-                )}
-                aria-label="Group and show"
-                onClick={toggle}
+                className="sticky top-0 flex w-full cursor-pointer items-baseline gap-2 border-0 bg-[var(--panel)] px-4 pt-3 pb-1 text-left"
+                aria-expanded={!folded.has(sec.title)}
+                onClick={() => fold(sec.title)}
               >
-                <Filter size={14} />
-              </button>
-            )}
-          >
-            {(close) => (
-              <div className="flex flex-col py-1">
-                <span className="px-3 pt-1 pb-0.5 text-[11.5px] text-muted-foreground">Group</span>
-                {(
-                  [
-                    ["item", "By lamella"],
-                    ["type", "By score"],
-                  ] as [Group, string][]
-                ).map(([v, name]) =>
-                  option(group === v, name, () => {
-                    setGroup(v);
-                    close();
-                  }),
-                )}
-                <span className="mt-1 border-t border-border px-3 pt-2 pb-0.5 text-[11.5px] text-muted-foreground">
-                  Show
+                <span className="text-[11px] text-muted-foreground">{folded.has(sec.title) ? "▸" : "▾"}</span>
+                <span className="flex-1 font-semibold">{sec.title}</span>
+                <span className="text-[12px] text-muted-foreground tabular-nums">
+                  {sum([...sec.sub.values()].flat())}
                 </span>
-                {(
-                  [
-                    ["all", "All"],
-                    ["fail", "Fails"],
-                    ["open", "To score"],
-                  ] as [ShowScores, string][]
-                ).map(([v, name]) =>
-                  option(show === v, name, () => {
-                    setShow(v);
-                    close();
-                  }),
-                )}
-              </div>
-            )}
-          </Popup>
-        </div>
-        <div className="flex min-h-0 flex-1">
-          <div className="w-[360px] shrink-0 overflow-y-auto border-r border-border text-[13px]">
-            {[...sections.values()].map((sec) => (
-              <section key={sec.title}>
-                <button
-                  className="sticky top-0 flex w-full cursor-pointer items-baseline gap-2 border-0 bg-[var(--panel)] px-4 pt-3 pb-1 text-left"
-                  aria-expanded={!folded.has(sec.title)}
-                  onClick={() => fold(sec.title)}
-                >
-                  <span className="text-[11px] text-muted-foreground">{folded.has(sec.title) ? "▸" : "▾"}</span>
-                  <span className="flex-1 font-semibold">{sec.title}</span>
-                  <span className="text-[12px] text-muted-foreground tabular-nums">
-                    {sum([...sec.sub.values()].flat())}
-                  </span>
-                </button>
-                {!folded.has(sec.title) && [...sec.sub.entries()].map(([sub, ls]) => (
+              </button>
+              {!folded.has(sec.title) &&
+                [...sec.sub.entries()].map(([sub, ls]) => (
                   <div key={sub} className="pb-1">
                     {sub && <div className="px-4 pt-1.5 text-[12px] text-muted-foreground">{sub}</div>}
                     {ls.map((l) => (
@@ -352,25 +355,18 @@ export function Scores({
                     ))}
                   </div>
                 ))}
-              </section>
-            ))}
-            {sections.size === 0 && <p className="m-0 px-4 py-3 text-muted-foreground">Nothing here.</p>}
-          </div>
-          <div className="min-w-0 flex-1 overflow-y-auto">
-            {current ? (
-              <Picked
-                key={current.id}
-                item={current}
-                onDone={next}
-                send={send}
-                onFail={onFail(current)}
-                after={after}
-              />
-            ) : (
-              <p className="m-0 px-4 py-3 text-[13px] text-muted-foreground">Pick a line to see it and score it.</p>
-            )}
-          </div>
+            </section>
+          ))}
+          {sections.size === 0 && <p className="m-0 px-4 py-3 text-muted-foreground">Nothing here.</p>}
         </div>
+        <div className="min-w-0 flex-1 overflow-y-auto">
+          {current ? (
+            <Picked key={current.id} item={current} onDone={next} send={send} onFail={onFail(current)} after={after} />
+          ) : (
+            <p className="m-0 px-4 py-3 text-[13px] text-muted-foreground">Pick a line to see it and score it.</p>
+          )}
+        </div>
+      </div>
     </>
   );
   if (!onClose) return <div className="flex min-h-0 flex-1 flex-col">{body}</div>;
@@ -581,4 +577,3 @@ export function Answer({
     </section>
   );
 }
-

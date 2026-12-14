@@ -152,8 +152,8 @@ export function FmTab({
 
       <Heading note={<From source={sources.offset} />}>Place</Heading>
       <p className="m-0 pb-1.5 text-xs text-muted-foreground">
-        Offset: the stage travel from the beams to the FM (odemis's CALIB dx, dy). Range: the half-width of the
-        FM's region around it.
+        Offset: the stage travel from the beams to the FM (odemis's CALIB dx, dy). Range: the half-width of the FM's
+        region around it.
       </p>
       <div className="grid max-w-[520px] grid-cols-4 gap-3">
         {(["x", "y"] as const).map((axis) => (
@@ -178,8 +178,8 @@ export function FmTab({
 
       <Heading note={<From source={sources.orientations} />}>Orientations</Heading>
       <p className="m-0 pb-1.5 text-xs text-muted-foreground">
-        Where the objective images the sample; the first is the default. FIB: in the FIB orientation. FM with r and
-        t: an objective at its own angle (odemis's FAV_FM_POS_ACTIVE).
+        Where the objective images the sample; the first is the default. FIB: in the FIB orientation. FM with r and t:
+        an objective at its own angle (odemis's FAV_FM_POS_ACTIVE).
       </p>
       <div className="flex max-w-[520px] flex-col gap-2">
         {orientations.map((item, i) => {

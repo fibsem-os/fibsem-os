@@ -10,7 +10,7 @@ import yaml
 
 from fibsem.ai.agent import sources
 from fibsem.ai.evals.__main__ import main
-from fibsem.ai.evals.core import report, runlog, runner, visual
+from fibsem.ai.evals.core import ablations, report, runlog, runner, visual
 from fibsem.ai.evals.core.cases import load_case
 from fibsem.ai.evals.core.runner import (
     RunConfig,
@@ -58,7 +58,7 @@ def case(tmp_path):
             {"name": n, "fib": f"experiment/iter/{n}.tif", "measured": {"median_nm": m}}
             for n, m in (("p1", 400), ("p2", 210), ("p3", 190))
         ],
-        "key": {"stop_after": "p3", "buffer_passes": 0, "reason": "secret reason"},
+        "key": {"stop_after": "p3", "reason": "secret reason"},
     }
     (folder / "case.yaml").write_text(yaml.safe_dump(data))
     return load_case(folder)
@@ -122,15 +122,19 @@ def test_code_mode_runs_the_agent_with_code_in_its_work_folder(
     home, case, tmp_path, monkeypatch
 ):
     monkeypatch.setenv("EVAL_FAKE_ANSWER", json.dumps(STOP_AT_P3))
-    result = run_case(case, 1, config(tmp_path, timeout_s=20, variant="code"))
+    path = tmp_path / f"code{ablations.SUFFIX}"
+    path.write_text("playbook: fibsem-agent\nset: {session: {mode: code}}\n")
+    code = ablations.load(path)
+    result = run_case(case, 1, config(tmp_path, timeout_s=20, ablation=code))
     assert result["status"] == "answered" and result["code"] is True
     session = tmp_path / "out" / "polish" / "r1" / "session" / "session.json"
     assert json.loads(session.read_text())["code"] is True
-    # the variant's playbook is kept beside the run, code mode set in it
-    kept = (
-        tmp_path / "out" / "polish" / "r1" / result["variant"]["files"]["fibsem-agent"]
-    )
+    # the ablation's playbook is kept beside the run, code mode set in it
+    run = tmp_path / "out" / "polish" / "r1"
+    kept = run / result["ablation"]["files"]["fibsem-agent"]
     assert "mode: code" in kept.read_text()
+    assert result["ablation"]["name"] == "code"
+    assert (run / result["ablation"]["file"]).read_text() == path.read_text()
 
 
 def test_run_stops_an_agent_that_never_answers(home, case, tmp_path, monkeypatch):
@@ -200,7 +204,7 @@ def test_repeats_and_skips_unkeyed(home, case, tmp_path, monkeypatch):
     monkeypatch.setenv("EVAL_FAKE_ANSWER", json.dumps(STOP_AT_P3))
     case.data["key"] = {"status": "TODO"}
     assert run_cases([case], config(tmp_path, timeout_s=20)) == []
-    case.data["key"] = {"stop_after": "p2", "buffer_passes": 0}
+    case.data["key"] = {"stop_after": "p2"}
     cfg = config(tmp_path, timeout_s=20)
     cfg.repeats = 2
     results = run_cases([case], cfg)

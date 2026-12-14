@@ -26,11 +26,21 @@ export function Stepper({
   const size = compact ? "size-7" : "size-11";
   return (
     <div className="flex items-center gap-2">
-      <Button className={cn(size, "shrink-0 p-0")} aria-label={`Previous ${noun}`} onClick={() => go(at - 1)} disabled={at <= 0}>
+      <Button
+        className={cn(size, "shrink-0 p-0")}
+        aria-label={`Previous ${noun}`}
+        onClick={() => go(at - 1)}
+        disabled={at <= 0}
+      >
         <ChevronLeft size={compact ? 14 : 16} className="mx-auto" />
       </Button>
       {between}
-      <Button className={cn(size, "shrink-0 p-0")} aria-label={`Next ${noun}`} onClick={() => go(at + 1)} disabled={at >= count - 1}>
+      <Button
+        className={cn(size, "shrink-0 p-0")}
+        aria-label={`Next ${noun}`}
+        onClick={() => go(at + 1)}
+        disabled={at >= count - 1}
+      >
         <ChevronRight size={compact ? 14 : 16} className="mx-auto" />
       </Button>
       <input
