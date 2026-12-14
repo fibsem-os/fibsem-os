@@ -4,7 +4,6 @@ import { Button } from "@/components/ui/button";
 import { duration } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { AblationsView } from "@/pages/evals/Ablations";
-import { LabRunsView } from "@/pages/evals/LabRuns";
 import { NewRun, Running } from "@/pages/evals/NewRun";
 import {
   call,
@@ -20,8 +19,8 @@ import { Tabs } from "@/components/ui/tabs";
 // Runs: every eval run under the runs folder, across folders and matrices,
 // scored on the keys as they are now (`python -m fibsem.ai.evals serve RUNS`).
 // All runs lists them; ticked runs open in Compare, pooled by setup; Over
-// time follows one setup across runs and commits; Lab runs are the real runs
-// on a microscope. A run or a case opens in the review the caller draws.
+// time follows one setup across runs and commits; Ablations are the playbook
+// changes runs compare. A run or a case opens in the review the caller draws.
 
 interface Setup {
   model: string;
@@ -75,13 +74,7 @@ interface Point {
   tasks: TaskHits[];
 }
 
-const SUBTABS = [
-  "All runs",
-  "Compare",
-  "Over time",
-  "Ablations",
-  "Lab runs",
-] as const;
+const SUBTABS = ["All runs", "Compare", "Over time", "Ablations"] as const;
 type Subtab = (typeof SUBTABS)[number];
 
 const day = (date: string | null) => (date ? date.slice(0, 10) : "–");
@@ -139,7 +132,6 @@ export function RunsView({
       )}
       {tab === "Over time" && <OverTime />}
       {tab === "Ablations" && <AblationsView />}
-      {tab === "Lab runs" && <LabRunsView />}
     </div>
   );
 }
