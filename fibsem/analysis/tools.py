@@ -273,7 +273,7 @@ class ImageTools:
         self,
         reference: str,
         image: str,
-        method: str = "cross-correlation",
+        method: str = "skimage-phase-correlation",
         compare: bool = False,
         agreement_px: float = 2.0,
     ) -> ImageShift:

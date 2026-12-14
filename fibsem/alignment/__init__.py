@@ -56,7 +56,9 @@ class AlignmentMethod(Enum):
     SKIMAGE_PHASE_CORRELATION = "skimage-phase-correlation"
 
 
-DEFAULT_ALIGNMENT_METHOD = AlignmentMethod.CROSS_CORRELATION
+# Sub-pixel and the most accurate of the three on real FIB and SEM images with
+# known shifts; the bandpass cross-correlation finds whole pixels only.
+DEFAULT_ALIGNMENT_METHOD = AlignmentMethod.SKIMAGE_PHASE_CORRELATION
 
 
 @dataclass
@@ -408,7 +410,7 @@ def beam_shift_alignment_v2(
 ):
     """Aligns the images by adjusting the beam shift instead of moving the stage.
 
-    This method uses cross-correlation between the reference image and a new image to calculate the
+    This method correlates the reference image with a new image to calculate the
     optimal beam shift for alignment. This approach offers increased precision, but a lower range
     compared to stage movement.
 

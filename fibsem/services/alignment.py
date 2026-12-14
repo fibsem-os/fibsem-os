@@ -44,7 +44,7 @@ class Alignment(Service):
         use_autocontrast: bool = False,
         path: Optional[str] = None,
         use_autofocus: bool = False,
-        method: str = "cross-correlation",
+        method: str = "skimage-phase-correlation",
         validate: bool = True,
     ) -> Dict[str, Any]:
         """Align the view onto the saved reference image at *reference_path*:

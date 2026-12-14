@@ -384,7 +384,7 @@ TOOLS = (
             "reference": "the saved reference image's path inside the experiment folder",
             "image": "the saved image to measure against it",
             "method": arg(
-                "optional: cross-correlation (default), phase-correlation or skimage-phase-correlation",
+                "optional: skimage-phase-correlation (default), phase-correlation or cross-correlation",
             ),
             "compare": arg(
                 "optional: also measure by every method and say whether they agree (default false)",

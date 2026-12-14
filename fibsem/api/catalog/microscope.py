@@ -617,8 +617,8 @@ TOOLS: Tuple[ToolSpec, ...] = (
                 default=False,
             ),
             "method": arg(
-                "how the shift is measured: cross-correlation (default), phase-correlation or skimage-phase-correlation",
-                default="cross-correlation",
+                "how the shift is measured: skimage-phase-correlation (default), phase-correlation or cross-correlation",
+                default="skimage-phase-correlation",
             ),
             "validate": arg(
                 "take a final image and check the methods agree on what is left (default true)",
@@ -649,7 +649,7 @@ TOOLS: Tuple[ToolSpec, ...] = (
                 steps=int(a.get("steps") or 3),
                 subsystem=str(a.get("subsystem") or "beam-shift"),
                 use_autofocus=bool(a.get("use_autofocus", False)),
-                method=str(a.get("method") or "cross-correlation"),
+                method=str(a.get("method") or "skimage-phase-correlation"),
                 validate=bool(a.get("validate", True)),
                 use_autocontrast=bool(a.get("use_autocontrast", False)),
                 path=a.get("path"),
