@@ -139,9 +139,9 @@ def test_a_site_placement_wants_a_second_look_under_the_shipped_playbook(
 def test_a_session_kept_on_an_agent_server_is_checked_there(tmp_path):
     """The App Server, told the session only, puts the question on the record;
     the Agent Server that keeps the transcript checks it when it is relayed."""
-    from fibsem.server.auth import AuthConfig
     from fibsem.server.agent.host import AgentHost
     from fibsem.server.agent.review import store_in
+    from fibsem.server.auth import AuthConfig
     from fibsem.workflows.events.kinds import AGENT_SECOND_LOOK_DUE
 
     request = _request(tmp_path, [])
