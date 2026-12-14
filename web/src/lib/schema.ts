@@ -2609,9 +2609,9 @@ export interface components {
             model: string;
             path: string;
         };
-        /** @description A lamella shape's fields to change, lengths in metres; *dx*, *dy* move
+        /** @description The lamella settings to change, lengths in metres; *dx*, *dy* move
          *     the lamella on its image, in metres. */
-        ShapeBody: {
+        SettingsBody: {
             /** @default 0 */
             dx?: number;
             /** @default 0 */
@@ -2641,7 +2641,7 @@ export interface components {
             run: string | null;
         };
         /** @description A lamella in simple mode: how far it got, whether it was approved or
-         *     left out, its shape, and how each step's list shows it (a chip's word,
+         *     left out, its settings, and how each step's list shows it (a chip's word,
          *     tone and line). */
         SimpleLamella: {
             approved: boolean;
@@ -2660,24 +2660,24 @@ export interface components {
             review: {
                 [key: string]: unknown;
             };
-            shape: {
+            settings: {
                 [key: string]: unknown;
             } | null;
             skipped: boolean;
             stage: string;
         };
-        /** @description A lamella's shape, and where its stages and handles sit on its last FIB
+        /** @description A lamella's settings, and where its stages and handles sit on its last FIB
          *     image, in that image's pixels (None with no image). */
         SimpleSite: {
             image: string | null;
             outlines: {
                 [key: string]: unknown;
             } | null;
-            shape: {
+            settings: {
                 [key: string]: unknown;
             };
         };
-        /** @description The protocol's lamella shape and its tasks by step, and each lamella. */
+        /** @description The protocol's lamella settings and its tasks by step, and each lamella. */
         SimpleState: {
             lamellae: components["schemas"]["SimpleLamella"][];
             phases: {
@@ -2685,7 +2685,7 @@ export interface components {
             };
             protocol: string;
             running: boolean;
-            shape: {
+            settings: {
                 [key: string]: unknown;
             } | null;
             supported: boolean;

@@ -1,4 +1,4 @@
-// Simple mode's reads and acts (/app/simple): the lamella as one shape, and
+// Simple mode's reads and acts (/app/simple): the lamella as one object, and
 // the guided steps over an ordinary run of the protocol's tasks.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
@@ -16,8 +16,8 @@ export interface Chip {
   dimmed: boolean;
 }
 
-/** A lamella's shape, lengths in metres and the milling angle in degrees. */
-export interface Shape {
+/** A lamella's settings, lengths in metres and the milling angle in degrees. */
+export interface LamellaSettings {
   width: number;
   trench_height: number;
   rough_thickness: number;
@@ -31,28 +31,28 @@ export interface Shape {
   polish_current: number | null;
 }
 
-export type SimpleLamella = Omit<S["SimpleLamella"], "placement" | "mill" | "polish" | "review" | "shape"> & {
+export type SimpleLamella = Omit<S["SimpleLamella"], "placement" | "mill" | "polish" | "review" | "settings"> & {
   placement: Chip;
   mill: Chip;
   polish: Chip;
   review: Chip;
-  shape: Shape | null;
+  settings: LamellaSettings | null;
 };
 
-export type SimpleState = Omit<S["SimpleState"], "lamellae" | "shape"> & {
+export type SimpleState = Omit<S["SimpleState"], "lamellae" | "settings"> & {
   lamellae: SimpleLamella[];
-  shape: Shape | null;
+  settings: LamellaSettings | null;
 };
 
 export interface Handle {
   name: string;
   at: [number, number];
-  field: keyof Shape;
+  field: keyof LamellaSettings;
   sign: number;
   rate: number;
 }
 
-/** Where the shape's stages sit on the lamella's FIB image, in its pixels. */
+/** Where the stages the settings write sit on the lamella's FIB image, in its pixels. */
 export interface Outlines {
   width: number;
   height: number;
@@ -63,7 +63,7 @@ export interface Outlines {
 }
 
 export interface SimpleSite {
-  shape: Shape;
+  settings: LamellaSettings;
   image: string | null;
   outlines: Outlines | null;
 }
@@ -98,24 +98,24 @@ export function useSimpleActs() {
       api<SimpleState>(`${lamellaPath(name)}/decide`, json("POST", { decision })),
     ...after,
   });
-  const shape = useMutation({
-    mutationFn: ({ name, values, dx = 0, dy = 0 }: { name: string; values: Partial<Shape>; dx?: number; dy?: number }) =>
-      api<SimpleSite>(`${lamellaPath(name)}/shape`, json("PUT", { values, dx, dy })),
+  const settings = useMutation({
+    mutationFn: ({ name, values, dx = 0, dy = 0 }: { name: string; values: Partial<LamellaSettings>; dx?: number; dy?: number }) =>
+      api<SimpleSite>(`${lamellaPath(name)}/settings`, json("PUT", { values, dx, dy })),
     ...after,
   });
   const defaults = useMutation({
-    mutationFn: (values: Partial<Shape>) => api<SimpleState>("/app/simple/shape", json("PUT", { values })),
+    mutationFn: (values: Partial<LamellaSettings>) => api<SimpleState>("/app/simple/settings", json("PUT", { values })),
     ...after,
   });
   const stop = useMutation({
     mutationFn: () => api("/app/workflow/stop", json("POST", {})),
     ...after,
   });
-  return { start, decide, shape, defaults, stop };
+  return { start, decide, settings, defaults, stop };
 }
 
-/** The shape *values* would make, saving nothing. */
-export const previewSite = (name: string, values: Partial<Shape>) =>
+/** The settings *values* would make, saving nothing. */
+export const previewSite = (name: string, values: Partial<LamellaSettings>) =>
   api<SimpleSite>(`${lamellaPath(name)}/preview`, json("POST", { values }));
 
 const TONE_CLASS: Record<Tone, string> = {

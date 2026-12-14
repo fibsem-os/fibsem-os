@@ -7,7 +7,7 @@ import {
   type Handle,
   type Outlines,
   previewSite,
-  type Shape,
+  type LamellaSettings,
   type SimpleState,
   useSimpleActs,
   useSite,
@@ -15,15 +15,15 @@ import {
 import { CorrelateTab, CorrelateViews, type Fit, type Picks, useCorrelation } from "./Correlate";
 import { LamellaList } from "./LamellaList";
 import { Panel } from "./Panel";
-import { ShapeForm } from "./ShapeForm";
+import { SettingsForm } from "./SettingsForm";
 
-// How often a drag asks the server for the shape it would make.
+// How often a drag asks the server for the settings it would make.
 const PREVIEW_EVERY_MS = 120;
 
-type Drag = { handle: Handle | null; x0: number; y0: number; start: Shape; dx: number; dy: number; values: Partial<Shape> };
+type Drag = { handle: Handle | null; x0: number; y0: number; start: LamellaSettings; dx: number; dy: number; values: Partial<LamellaSettings> };
 
 /** The new value of the field *handle* changes, dragged *dx*, *dy* image pixels. */
-function dragged(handle: Handle, start: Shape, dx: number, dy: number, pixel: number): Partial<Shape> {
+function dragged(handle: Handle, start: LamellaSettings, dx: number, dy: number, pixel: number): Partial<LamellaSettings> {
   const along = handle.name === "left" || handle.name === "right" ? dx : -dy;
   const value = (start[handle.field] as number) + handle.sign * handle.rate * along * pixel;
   return { [handle.field]: value };
@@ -33,15 +33,15 @@ function dragged(handle: Handle, start: Shape, dx: number, dy: number, pixel: nu
 function Canvas({
   src,
   outlines,
-  shape,
+  settings,
   onDone,
   disabled,
   name,
 }: {
   src: string;
   outlines: Outlines;
-  shape: Shape;
-  onDone: (values: Partial<Shape>, dx: number, dy: number) => void;
+  settings: LamellaSettings;
+  onDone: (values: Partial<LamellaSettings>, dx: number, dy: number) => void;
   disabled: boolean;
   name: string;
 }) {
@@ -62,7 +62,7 @@ function Canvas({
     event.stopPropagation();
     (event.target as Element).setPointerCapture(event.pointerId);
     const [x0, y0] = at(event);
-    setDrag({ handle, x0, y0, start: shape, dx: 0, dy: 0, values: {} });
+    setDrag({ handle, x0, y0, start: settings, dx: 0, dy: 0, values: {} });
   };
   const move = (event: PointerEvent) => {
     if (!drag) return;
@@ -152,10 +152,10 @@ export function SiteSetup({ state, next }: { state: SimpleState; next: () => voi
     queryFn: () => imageUrl(`/app/experiment/items/${encodeURIComponent(name!)}/outputs/${encodeURIComponent(site.data!.image!)}`),
     enabled: !!site.data?.image,
   });
-  const { decide, shape, start } = useSimpleActs();
+  const { decide, settings, start } = useSimpleActs();
   const approved = state.lamellae.filter((l) => l.approved && l.stage === "placed").length;
   const busy = lamella ? lamella.placement.tone === "active" : false;
-  const s = site.data?.shape;
+  const s = site.data?.settings;
   const [tab, setTab] = useState("sites");
   const correlation = useCorrelation(lamella && lamella.stage !== "new" ? name : null);
   const [picks, setPicks] = useState<Picks>({ fib: [], fm: [], poi: [] });
@@ -186,15 +186,15 @@ export function SiteSetup({ state, next }: { state: SimpleState; next: () => voi
             <Canvas
               src={image.data}
               outlines={site.data.outlines}
-              shape={site.data.shape}
+              settings={site.data.settings}
               name={name!}
-              disabled={busy || shape.isPending}
-              onDone={(values, dx, dy) => shape.mutate({ name: name!, values, dx, dy })}
+              disabled={busy || settings.isPending}
+              onDone={(values, dx, dy) => settings.mutate({ name: name!, values, dx, dy })}
             />
             <Legend outlines={site.data.outlines} />
           </>
         )}
-        {shape.error && <ErrorLine error={shape.error} />}
+        {settings.error && <ErrorLine error={settings.error} />}
       </div>
       <Panel
         tabs={[
@@ -203,10 +203,10 @@ export function SiteSetup({ state, next }: { state: SimpleState; next: () => voi
             "lamella",
             "Lamella",
             s && lamella ? (
-              <ShapeForm
-                shape={s}
-                disabled={busy || shape.isPending || lamella.stage !== "placed"}
-                onSave={(values) => shape.mutate({ name: lamella.name, values })}
+              <SettingsForm
+                settings={s}
+                disabled={busy || settings.isPending || lamella.stage !== "placed"}
+                onSave={(values) => settings.mutate({ name: lamella.name, values })}
               />
             ) : null,
           ],

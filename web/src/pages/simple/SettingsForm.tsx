@@ -2,9 +2,9 @@ import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import * as fmt from "@/lib/format";
-import type { Shape } from "@/lib/simple";
+import type { LamellaSettings } from "@/lib/simple";
 
-type Field = keyof Shape;
+type Field = keyof LamellaSettings;
 
 // A length shown in µm (or nm), saved in metres.
 const UM = 1e6;
@@ -112,30 +112,30 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 }
 
 /** The lamella's settings: the few a person changes, each saved as it is set. */
-export function ShapeForm({
-  shape,
+export function SettingsForm({
+  settings,
   onSave,
   disabled,
 }: {
-  shape: Shape;
-  onSave: (values: Partial<Shape>) => void;
+  settings: LamellaSettings;
+  onSave: (values: Partial<LamellaSettings>) => void;
   disabled: boolean;
 }) {
   const set = (field: Field) => (value: number | boolean) => onSave({ [field]: value });
   return (
     <div className="flex flex-col gap-4">
-      <NumberField label="Milling angle" value={shape.milling_angle} scale={1} unit="°" onSave={set("milling_angle")} disabled={disabled} />
+      <NumberField label="Milling angle" value={settings.milling_angle} scale={1} unit="°" onSave={set("milling_angle")} disabled={disabled} />
       <Section title="Lamella">
-        <NumberField label="Width" value={shape.width} scale={UM} unit="µm" onSave={set("width")} disabled={disabled} />
-        <NumberField label="Final thickness" value={shape.final_thickness} scale={NM} unit="nm" onSave={set("final_thickness")} disabled={disabled} />
+        <NumberField label="Width" value={settings.width} scale={UM} unit="µm" onSave={set("width")} disabled={disabled} />
+        <NumberField label="Final thickness" value={settings.final_thickness} scale={NM} unit="nm" onSave={set("final_thickness")} disabled={disabled} />
       </Section>
       <Section title="Rough Milling">
-        <CurrentField label="Current" value={shape.rough_current} onSave={set("rough_current")} disabled={disabled} />
-        <NumberField label="Depth" value={shape.rough_depth} scale={UM} unit="µm" onSave={set("rough_depth")} disabled={disabled} />
+        <CurrentField label="Current" value={settings.rough_current} onSave={set("rough_current")} disabled={disabled} />
+        <NumberField label="Depth" value={settings.rough_depth} scale={UM} unit="µm" onSave={set("rough_depth")} disabled={disabled} />
       </Section>
       <Section title="Polishing">
-        <CurrentField label="Current" value={shape.polish_current} onSave={set("polish_current")} disabled={disabled} />
-        <NumberField label="Depth" value={shape.polish_depth} scale={UM} unit="µm" onSave={set("polish_depth")} disabled={disabled} />
+        <CurrentField label="Current" value={settings.polish_current} onSave={set("polish_current")} disabled={disabled} />
+        <NumberField label="Depth" value={settings.polish_depth} scale={UM} unit="µm" onSave={set("polish_depth")} disabled={disabled} />
       </Section>
       <section className="flex flex-col gap-1.5">
         {(
@@ -145,7 +145,7 @@ export function ShapeForm({
           ] as const
         ).map(([field, label]) => (
           <label key={field} className="flex items-center gap-2">
-            <input type="checkbox" checked={shape[field]} disabled={disabled} onChange={(event) => set(field)(event.target.checked)} />
+            <input type="checkbox" checked={settings[field]} disabled={disabled} onChange={(event) => set(field)(event.target.checked)} />
             {label}
           </label>
         ))}

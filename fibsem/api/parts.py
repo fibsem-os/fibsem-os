@@ -287,7 +287,7 @@ class Replay(Protocol):
 
 @runtime_checkable
 class SimpleMode(Protocol):
-    """The guided run: the lamella as one shape, approvals, and steps that start
+    """The guided run: the lamella as one object, approvals, and steps that start
     ordinary runs of the protocol's tasks."""
 
     def simple_state(self) -> Dict[str, Any]: ...
@@ -296,7 +296,7 @@ class SimpleMode(Protocol):
         self, item_name: str, values: Optional[Dict[str, Any]] = None
     ) -> Dict[str, Any]: ...
 
-    def set_simple_shape(
+    def set_simple_settings(
         self, item_name: str, values: Dict[str, Any], dx: float = 0.0, dy: float = 0.0
     ) -> Dict[str, Any]: ...
 

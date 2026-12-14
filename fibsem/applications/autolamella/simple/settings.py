@@ -1,13 +1,13 @@
-"""The lamella as one shape, read from and written to the task configs that mill it.
+"""The lamella settings, read from and written to the task configs that mill the lamella.
 
 A lamella is milled by several tasks: rough milling (two trench stages and the stress
 relief), polishing, and a fiducial. Their sizes are tied together: the second rough
 stage is a little narrower than the first, the polishing stage narrower again, the
-fiducial sits beside the lamella. The shape names the few sizes a person chooses, and
+fiducial sits beside the lamella. The settings name the few sizes a person chooses, and
 every other size keeps its offset from those in the protocol the lamella started from.
 
 The stages are found by what they are (the task type and the pattern), not by name,
-so a renamed stage still maps. A lamella whose configs no longer match its shape was
+so a renamed stage still maps. A lamella whose configs no longer match its settings was
 edited stage by stage, and is ``customised``.
 """
 
@@ -30,7 +30,7 @@ _TOLERANCE = 1e-12
 
 
 @dataclass
-class LamellaShape:
+class LamellaSettings:
     """What a person chooses about a lamella. Lengths in metres, angle in degrees."""
 
     width: float
@@ -53,7 +53,7 @@ class LamellaShape:
 
 @dataclass
 class _Stages:
-    """The stages a shape writes, found in one set of task configs."""
+    """The stages the settings write, found in one set of task configs."""
 
     rough: List[Any]  # trench stages of rough milling, in order
     stress_relief: Optional[Any]
@@ -97,22 +97,22 @@ def _find(configs: Mapping[str, Any]) -> _Stages:
     )
 
 
-def supports_shape(configs: Mapping[str, Any]) -> bool:
-    """Whether these task configs have what a shape writes: at least the rough
+def supports_settings(configs: Mapping[str, Any]) -> bool:
+    """Whether these task configs have what the settings write: at least the rough
     trench and a polishing trench."""
     found = _find(configs)
     return bool(found.rough) and bool(found.polishing)
 
 
-def read_shape(configs: Mapping[str, Any]) -> Optional[LamellaShape]:
-    """The shape these task configs mill, or None when they have no rough and
+def read_settings(configs: Mapping[str, Any]) -> Optional[LamellaSettings]:
+    """The settings these task configs mill, or None when they have no rough and
     polishing trench to read it from."""
     found = _find(configs)
     if not found.rough or not found.polishing:
         return None
     first = found.rough[0].pattern
     last = found.rough[-1].pattern
-    return LamellaShape(
+    return LamellaSettings(
         width=float(first.width),
         trench_height=float(first.upper_trench_height),
         rough_thickness=float(last.spacing),
@@ -129,7 +129,7 @@ def read_shape(configs: Mapping[str, Any]) -> Optional[LamellaShape]:
 
 @dataclass
 class _Offsets:
-    """How every other size follows the shape, taken from the protocol."""
+    """How every other size follows the settings, taken from the protocol."""
 
     rough_width: List[float]  # each rough stage's width minus the first's
     rough_spacing: List[float]  # each rough stage's spacing minus the last's
@@ -180,44 +180,46 @@ def _at(values: Sequence[float], i: int) -> float:
 
 
 def _expected(
-    shape: LamellaShape, offsets: _Offsets, found: _Stages
+    settings: LamellaSettings, offsets: _Offsets, found: _Stages
 ) -> List[Tuple[Any, str, Any]]:
-    """Every (object, attribute, value) the shape sets on these stages."""
+    """Every (object, attribute, value) the settings set on these stages."""
     out: List[Tuple[Any, str, Any]] = []
     for i, stage in enumerate(found.rough):
         p = stage.pattern
-        height = shape.trench_height * _at(offsets.rough_height, i)
+        height = settings.trench_height * _at(offsets.rough_height, i)
         out += [
-            (p, "width", shape.width + _at(offsets.rough_width, i)),
-            (p, "spacing", shape.rough_thickness + _at(offsets.rough_spacing, i)),
+            (p, "width", settings.width + _at(offsets.rough_width, i)),
+            (p, "spacing", settings.rough_thickness + _at(offsets.rough_spacing, i)),
             (p, "upper_trench_height", height),
             (p, "lower_trench_height", height),
         ]
-        if shape.rough_depth is not None:
-            out.append((p, "depth", shape.rough_depth + _at(offsets.rough_depth, i)))
+        if settings.rough_depth is not None:
+            out.append((p, "depth", settings.rough_depth + _at(offsets.rough_depth, i)))
     for i, stage in enumerate(found.polishing):
         p = stage.pattern
         out += [
-            (p, "width", shape.width + _at(offsets.polish_width, i)),
-            (p, "spacing", shape.final_thickness + _at(offsets.polish_spacing, i)),
+            (p, "width", settings.width + _at(offsets.polish_width, i)),
+            (p, "spacing", settings.final_thickness + _at(offsets.polish_spacing, i)),
         ]
-        if shape.polish_depth is not None:
-            out.append((p, "depth", shape.polish_depth + _at(offsets.polish_depth, i)))
+        if settings.polish_depth is not None:
+            out.append(
+                (p, "depth", settings.polish_depth + _at(offsets.polish_depth, i))
+            )
     if found.stress_relief is not None:
         out += [
-            (found.stress_relief, "enabled", shape.stress_relief),
+            (found.stress_relief, "enabled", settings.stress_relief),
             (
                 found.stress_relief.pattern,
                 "distance",
-                shape.width + offsets.relief_distance,
+                settings.width + offsets.relief_distance,
             ),
         ]
     if found.fiducial is not None:
         # Only whether it is milled: where it sits is the placement's (Setup
-        # centres it in the alignment area), not the shape's.
-        out.append((found.fiducial, "enabled", shape.fiducial))
+        # centres it in the alignment area), not the settings.
+        out.append((found.fiducial, "enabled", settings.fiducial))
     if found.setup is not None:
-        out.append((found.setup, "milling_angle", shape.milling_angle))
+        out.append((found.setup, "milling_angle", settings.milling_angle))
     return out
 
 
@@ -238,22 +240,22 @@ def step_down(current: float, choices: Sequence[float]) -> float:
     return max(lower) if lower else float(current)
 
 
-def write_shape(
+def write_settings(
     configs: Mapping[str, Any],
-    shape: LamellaShape,
+    settings: LamellaSettings,
     base: Mapping[str, Any],
     currents: Sequence[float] = (),
 ) -> int:
-    """Set *shape* on *configs* (a lamella's task configs, edited in place), with
+    """Set *settings* on *configs* (a lamella's task configs, edited in place), with
     every other size keeping its offset in *base* (the protocol's). A chosen
     rough current also sets the later rough passes one step below it in
     *currents* (the FIB's currents; none given: they keep theirs). How many
     values changed."""
     offsets = _offsets(base)
     found = _find(configs)
-    before = read_shape(configs)
+    before = read_settings(configs)
     changed = 0
-    for obj, name, value in _expected(shape, offsets, found):
+    for obj, name, value in _expected(settings, offsets, found):
         if not _same(getattr(obj, name), value):
             setattr(obj, name, value)
             changed += 1
@@ -263,8 +265,8 @@ def write_shape(
         rough = [found.rough[0]] if found.rough else []
         rough += [s for s in (found.stress_relief, found.fiducial) if s is not None]
         for stages, new, old in (
-            (rough, shape.rough_current, before.rough_current),
-            (found.polishing, shape.polish_current, before.polish_current),
+            (rough, settings.rough_current, before.rough_current),
+            (found.polishing, settings.polish_current, before.polish_current),
         ):
             if new is None or _same(new, old):
                 continue
@@ -272,7 +274,7 @@ def write_shape(
                 if not _same(stage.milling.milling_current, new):
                     stage.milling.milling_current = new
                     changed += 1
-        new = shape.rough_current
+        new = settings.rough_current
         if currents and new is not None and not _same(new, before.rough_current):
             finer = step_down(new, currents)
             for stage in found.rough[1:]:
@@ -283,7 +285,7 @@ def write_shape(
         # A wider or narrower lamella keeps the fiducial as far from its edge.
         point = found.fiducial.pattern.point
         side = 1.0 if point.x >= found.rough[0].pattern.point.x else -1.0
-        grow = (shape.width - before.width) / 2
+        grow = (settings.width - before.width) / 2
         if not _same(grow, 0.0):
             point.x = float(point.x) + side * grow
     return changed
@@ -291,23 +293,23 @@ def write_shape(
 
 def is_customised(configs: Mapping[str, Any], base: Mapping[str, Any]) -> bool:
     """Whether *configs* were edited stage by stage: some size no longer follows
-    the shape they read as. A lamella without the stages is customised too."""
-    shape = read_shape(configs)
-    if shape is None:
+    the settings they read as. A lamella without the stages is customised too."""
+    settings = read_settings(configs)
+    if settings is None:
         return True
     offsets = _offsets(base)
     return any(
         not _same(getattr(obj, name), value)
-        for obj, name, value in _expected(shape, offsets, _find(configs))
+        for obj, name, value in _expected(settings, offsets, _find(configs))
     )
 
 
-def shaped_copy(
-    configs: Mapping[str, Any], shape: LamellaShape, base: Mapping[str, Any]
+def copy_with_settings(
+    configs: Mapping[str, Any], settings: LamellaSettings, base: Mapping[str, Any]
 ) -> Dict[str, Any]:
-    """A copy of *configs* with *shape* written: for a preview."""
+    """A copy of *configs* with *settings* written: for a preview."""
     out = {k: copy.deepcopy(v) for k, v in configs.items()}
-    write_shape(out, shape, base)
+    write_settings(out, settings, base)
     return out
 
 
@@ -345,7 +347,7 @@ def lamella_point(configs: Mapping[str, Any]) -> Tuple[float, float]:
     return float(point.x), float(point.y)
 
 
-def move_shape(configs: Mapping[str, Any], dx: float, dy: float) -> int:
+def move_lamella(configs: Mapping[str, Any], dx: float, dy: float) -> int:
     """Move the whole lamella by (dx, dy) metres on its image: rough, polishing
     and stress relief move together. The fiducial stays where the placement put
     it, in the alignment area. How many stages moved."""
@@ -364,8 +366,8 @@ def setup_config(configs: Mapping[str, Any]) -> Any:
     return _find(configs).setup
 
 
-def shape_stages(configs: Mapping[str, Any]) -> List[Any]:
-    """Every milling stage the shape writes, in milling order: rough (stress
+def settings_stages(configs: Mapping[str, Any]) -> List[Any]:
+    """Every milling stage the settings write, in milling order: rough (stress
     relief with it), polishing, fiducial."""
     found = _find(configs)
     return [
