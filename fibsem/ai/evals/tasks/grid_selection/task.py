@@ -1,7 +1,7 @@
 """Site selection: pick cells to mill lamellae in on a grid overview."""
 
 import math
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from fibsem.ai.evals.core.cases import Case
 from fibsem.ai.evals.core.review import _kept, _repeat
@@ -45,16 +45,19 @@ def _apart_um(case: Case, a: Tuple[float, float], b: Tuple[float, float]) -> flo
 def score_site_selection(
     case: Case, answer: Dict[str, Any], key: Dict[str, Any]
 ) -> tuple:
-    """The key marks good cells only: a pick within tolerance_um of one is
-    right, the first time; every other pick (a bad site, bare film, a cell
-    not marked, the same cell again) is wrong. It passes with at least one
-    right pick and no more wrong than right, so picking everything fails."""
+    """The key marks good cells: a pick within tolerance_um of one is right,
+    the first time. A pick on a second-tier cell (worth milling if there were
+    time) is neither right nor wrong: it is left out of the count. Every
+    other pick (a bad site, bare film, a cell not marked, the same good cell
+    again) is wrong. It passes with at least one right pick and no more
+    wrong than right, so picking everything fails."""
     picks = answer.get("picks")
     if not isinstance(picks, list):
         raise InvalidAnswer("no picks list")
     tolerance = tolerance_um(case, key)
     picks = picks[: int(case.scoring.get("max_picks", 10))]
     good = key.get("good") or []
+    second = key.get("second_tier") or []
     # a case that shows the agent an example site doesn't score a pick on it
     example = key.get("example")
     on_example = 0
@@ -86,10 +89,14 @@ def score_site_selection(
             )
         elif best is not None:
             per_pick.append({"pick": n, "again": best[0]})
+        elif (tier := _nearest(case, at, second, tolerance)) is not None:
+            per_pick.append({"pick": n, "second_tier": tier})
         else:
             per_pick.append({"pick": n})
-    right, wrong = len(found), len(picks) - len(found)
-    fraction = right / len(picks) if picks else 0.0
+    neutral = sum(1 for p in per_pick if "second_tier" in p)
+    counted = len(picks) - neutral
+    right, wrong = len(found), counted - len(found)
+    fraction = right / counted if counted else 0.0
     wanted = float(case.scoring.get("min_good_fraction", 0.5))
     details = {
         "good_fraction": round(fraction, 3),
@@ -99,6 +106,7 @@ def score_site_selection(
         "good_found": right,
         "good_total": len(good),
         "wrong_picks": wrong,
+        **({"second_tier_picks": neutral} if second else {}),
         # a point for each right pick, one off for each wrong one
         "points": right - wrong,
         "tolerance_um": tolerance,
@@ -106,6 +114,16 @@ def score_site_selection(
         "per_pick": per_pick,
     }
     return ("hit" if found and fraction >= wanted else "miss"), details
+
+
+def _nearest(case: Case, at, cells, tolerance: float) -> Optional[int]:
+    """The index of the cell in *cells* nearest *at* within *tolerance*."""
+    best = None
+    for i, cell in enumerate(cells):
+        d = _apart_um(case, at, (cell["x_px"], cell["y_px"]))
+        if d <= tolerance and (best is None or d < best[1]):
+            best = (i, d)
+    return best[0] if best else None
 
 
 def draw_site_selection(case: Case, runs: List[Run]):
@@ -118,17 +136,19 @@ def draw_site_selection(case: Case, runs: List[Run]):
     across, up = _scale(case)
     tolerance = tolerance_um(case, case.key)
     if across:
-        for cell in case.key.get("good") or []:
-            ax.add_patch(
-                Ellipse(
-                    (cell["x_px"], cell["y_px"]),
-                    2 * tolerance / across,
-                    2 * tolerance / up,
-                    fill=False,
-                    color=KEY,
-                    lw=1.5,
+        for field, style in (("good", "-"), ("second_tier", "--")):
+            for cell in case.key.get(field) or []:
+                ax.add_patch(
+                    Ellipse(
+                        (cell["x_px"], cell["y_px"]),
+                        2 * tolerance / across,
+                        2 * tolerance / up,
+                        fill=False,
+                        color=KEY,
+                        lw=1.5,
+                        ls=style,
+                    )
                 )
-            )
     for n, (_, answer) in enumerate(runs):
         for i, pick in enumerate((answer or {}).get("picks") or []):
             try:
@@ -144,14 +164,15 @@ def draw_site_selection(case: Case, runs: List[Run]):
                 color=_colour(n),
                 fontsize=7,
             )
-    _legend(ax, runs, "keyed good cell")
+    _legend(ax, runs, "keyed good cell (dashed: second-tier)")
     return fig
 
 
 def _site_items(case: Case, runs: List[Run]) -> List[Dict[str, Any]]:
     key = case.key
     tolerance = tolerance_um(case, key)
-    keyed = key.get("good") or []
+    # second-tier cells are in the key too: a pick on one isn't wrong
+    keyed = [*(key.get("good") or []), *(key.get("second_tier") or [])]
     most = int(case.scoring.get("max_picks", 10))
     kept = [e for e in _kept(case) if e.get("kind") == "site"]
 
@@ -222,7 +243,8 @@ def _site_items(case: Case, runs: List[Run]) -> List[Dict[str, Any]]:
 def check_key(case: Case, key: Dict[str, Any]) -> List[str]:
     problems = [
         f"key cell without x_px, y_px: {cell}"
-        for cell in key.get("good") or []
+        for field in ("good", "second_tier")
+        for cell in key.get(field) or []
         if not {"x_px", "y_px"} <= set(cell)
     ]
     # keys from before cells: squares marked good and bad, a radius in px
@@ -250,7 +272,10 @@ def summary(d: Dict[str, Any]) -> str:
 
 
 def key_text(key: Dict[str, Any]) -> str:
-    return f"{len(key.get('good') or [])} good cells"
+    text = f"{len(key.get('good') or [])} good cells"
+    if key.get("second_tier"):
+        text += f", {len(key['second_tier'])} second-tier"
+    return text
 
 
 # Every case's brief, unless a case gives its own (an example twin, a coated
