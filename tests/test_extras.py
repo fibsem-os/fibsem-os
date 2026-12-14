@@ -51,12 +51,12 @@ def _in_a_home(rel: str) -> bool:
     )
 
 
-@functools.lru_cache(maxsize=None)
+@functools.cache
 def _source(rel: str) -> str:
     return (FIBSEM / rel).read_text(encoding="utf-8")
 
 
-@functools.lru_cache(maxsize=None)
+@functools.cache
 def _module_level_imports(rel: str) -> Tuple[str, ...]:
     names = []
     for node in ast.parse(_source(rel)).body:
