@@ -6,6 +6,7 @@ from copy import deepcopy
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, ClassVar, List, Optional, Tuple, Type
 
+from fibsem.applications.autolamella.poses import set_lamella_pose
 from fibsem.applications.autolamella.protocol.constants import (
     FIDUCIAL_KEY,
     MILL_POLISHING_KEY,
@@ -299,6 +300,12 @@ class MillFiducialTask(AutoLamellaTask):
 
         self._acquire_set_of_reference_images(image_settings)
 
-        # store milling pose and angle
-        self.lamella.milling_pose = self.microscope.get_state()
-        self.lamella.update_milling_angle(self.microscope)
+        # the reference was just taken here
+        set_lamella_pose(
+            None,
+            self.microscope,
+            self.lamella,
+            "MILLING",
+            self.microscope.get_state(),
+            retake_reference=False,
+        )

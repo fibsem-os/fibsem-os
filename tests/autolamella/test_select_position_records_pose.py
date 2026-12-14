@@ -62,12 +62,16 @@ def test_the_task_records_pose_and_reference_either_way(
     ), "the alignment reference was acquired"
 
 
-@pytest.mark.parametrize("sync", [True, False])
-def test_the_fluorescence_pose_follows_the_milling_pose(tmp_path, sync):
-    """On an instrument with a fluorescence microscope, the task leaves the
-    fluorescence pose describing the position it recorded the milling pose
-    at, not the one the lamella was marked at, when asked to. Off,
-    the default, leaves the fluorescence pose where it was."""
+@pytest.mark.parametrize(
+    "set_at_fm, sync, follows",
+    [(False, False, True), (True, False, False), (True, True, True)],
+)
+def test_the_fluorescence_pose_follows_the_milling_pose(
+    tmp_path, set_at_fm, sync, follows
+):
+    """On an instrument with a fluorescence microscope, a fluorescence pose
+    worked out from the marked position follows the milling pose the task
+    records; one set at the FM stays, unless the task is told to sync it."""
     from fibsem.applications.autolamella.poses import (
         _to_fluorescence,
         build_lamella_poses,
@@ -87,6 +91,7 @@ def test_the_fluorescence_pose_follows_the_milling_pose(tmp_path, sync):
         lamella.path.mkdir(parents=True, exist_ok=True)
         lamella.milling_pose = poses.beam
         lamella.fluorescence_pose = poses.fluorescence
+        lamella.fluorescence_pose_set_at_fm = set_at_fm
         assert lamella.fluorescence_pose is not None
         stale = lamella.fluorescence_pose.stage_position
 
@@ -115,7 +120,7 @@ def test_the_fluorescence_pose_follows_the_milling_pose(tmp_path, sync):
         )._run()
 
         got = lamella.fluorescence_pose.stage_position
-        if sync:
+        if follows:
             expected = _to_fluorescence(microscope, lamella.milling_pose.stage_position)
             assert got.x == pytest.approx(expected.x, abs=1e-9)
             assert got.y == pytest.approx(expected.y, abs=1e-9)

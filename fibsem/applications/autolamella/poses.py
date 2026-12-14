@@ -401,9 +401,12 @@ def set_lamella_pose(
     lamella,
     pose_name: str,
     state: MicroscopeState,
+    retake_reference: bool = True,
+    force_fluorescence: bool = False,
 ) -> bool:
     """Set *state* as the lamella's pose *pose_name*, and save *experiment* when
-    there is one. Returns whether the fluorescence pose was moved to follow it
+    there is one. The one way a lamella's poses are set: the Set pose buttons,
+    the App Server's, and the tasks that set the milling pose. Returns whether the fluorescence pose was moved to follow it
     (only ever for MILLING). The Experiment tab's and the coincidence viewer's
     Set pose, and the App Server's.
 
@@ -412,25 +415,32 @@ def set_lamella_pose(
     the milling pose moves the lamella, so what derives from it follows: the
     milling angle, the fluorescence pose of the same piece of sample, and, when
     it moved more than `POSE_MOVED_M`, the alignment reference
-    (:func:`retake_alignment_reference`), which later tasks align back to. The
-    experiment's positions emit changed: the overview canvases draw the poses
-    themselves, and a pose written in place emits nothing on its own.
+    (:func:`retake_alignment_reference`), which later tasks align back to;
+    *retake_reference* False for a task that has just taken it. A fluorescence
+    pose set at the FM stays unless *force_fluorescence*. The experiment's
+    positions emit changed: the overview canvases draw the poses themselves,
+    and a pose written in place emits nothing on its own.
     """
     existing = lamella.poses.get(pose_name)
     if existing is not None and existing.objective_position is not None:
         state.objective_position = existing.objective_position
-    moved = pose_name == "MILLING" and stage_moved(
-        None if existing is None else existing.stage_position, state.stage_position
-    )
+    before = None if existing is None else existing.stage_position
+    moved = pose_name == "MILLING" and stage_moved(before, state.stage_position)
     lamella.poses[pose_name] = state
     if pose_name == FLUORESCENCE_POSE:
         lamella.fluorescence_pose_set_at_fm = True
     followed = False
     if pose_name == "MILLING":
         lamella.update_milling_angle(microscope)
-        followed = sync_fluorescence_pose(microscope, lamella)
+        followed = sync_fluorescence_pose(microscope, lamella, force=force_fluorescence)
         if moved:
-            retake_alignment_reference(microscope, lamella)
+            logger.info(
+                f"{getattr(lamella, 'name', '?')}: milling pose moved from "
+                f"{getattr(before, 'pretty', before)} to "
+                f"{getattr(state.stage_position, 'pretty', state.stage_position)}."
+            )
+            if retake_reference:
+                retake_alignment_reference(microscope, lamella)
     if experiment is not None:
         experiment.save()
         experiment.positions.events.changed.emit()

@@ -16,7 +16,7 @@ from fibsem.alignment.area import (
     suggest_area,
     texture_mask,
 )
-from fibsem.applications.autolamella.poses import sync_fluorescence_pose
+from fibsem.applications.autolamella.poses import set_lamella_pose
 from fibsem.applications.autolamella.structures import AutoLamellaTaskConfig
 from fibsem.applications.autolamella.workflows.grid_sites import (
     ROUGH_MILLING,
@@ -195,9 +195,9 @@ class SelectMillingPositionTaskConfig(AutoLamellaTaskConfig):
     sync_fluorescence_pose: bool = param(
         False,
         doc="Move the lamella's fluorescence pose to follow the milling "
-        "position recorded here, so a fluorescence task images the site as "
-        "set up rather than where the lamella was first marked. Off (the "
-        "default) leaves the fluorescence pose as it was.",
+        "position recorded here even when it was set at the FM. A "
+        "fluorescence pose worked out from the milling pose always follows; "
+        "off (the default), one set at the FM stays as it was.",
         display=Display("Sync Fluorescence Pose"),
     )
     align_to_site: bool = param(
@@ -377,16 +377,19 @@ class SelectMillingPositionTask(AutoLamellaTask):
         self._acquire_set_of_reference_images(self.image_settings)
 
         # store milling pose and angle
-        self.lamella.milling_pose = self.microscope.get_state()
-        self.lamella.update_milling_angle(self.microscope)
-        # the task moved the lamella (the coincidence walk, the operator's own
-        # centring), so the fluorescence pose derived when it was marked now
-        # describes where it was. Every UI path that moves a lamella
-        # syncs it; a fluorescence stack taken from the stale pose lands tens
-        # of microns off the marks it is meant to show. Opt-in: the
-        # default leaves the pose alone, as the task always has.
-        if self.config.sync_fluorescence_pose:
-            sync_fluorescence_pose(self.microscope, self.lamella, force=True)
+        # the reference was just taken here. The task moved the lamella (the
+        # coincidence walk, the operator's own centring), so a fluorescence
+        # pose worked out when it was marked follows; a stack taken from the
+        # stale pose lands tens of microns off the marks it is meant to show.
+        set_lamella_pose(
+            None,
+            self.microscope,
+            self.lamella,
+            "MILLING",
+            self.microscope.get_state(),
+            retake_reference=False,
+            force_fluorescence=self.config.sync_fluorescence_pose,
+        )
 
     def _align_to_site(self) -> None:
         """Centre the site again on the crop of the overview tile it was found
