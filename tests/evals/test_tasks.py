@@ -32,16 +32,6 @@ def test_a_task_fills_its_parts(name):
     assert task.summary({}) == ""
 
 
-@pytest.mark.parametrize("name", NAMES)
-def test_a_point_task_both_reads_and_sets_its_point(name):
-    task = tasks.get(name)
-    assert (task.key_point is None) == (task.set_point is None)
-    if task.key_point:
-        key = {}
-        task.set_point(key, 12.5, 7.0)
-        assert task.key_point(key) == (12.5, 7.0)
-
-
 def test_each_sim_generator_is_named_once_and_has_a_writer():
     sims = [sim for task in tasks.all_tasks().values() for sim in task.sims]
     assert len({sim.name for sim in sims}) == len(sims)

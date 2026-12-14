@@ -26,7 +26,7 @@ def _case(tmp_path, stop_after="p3"):
         "task": "milling-polishing-static",
         "format": 0,
         "passes": [{"name": n} for n in ("p1", "p2", "p3")],
-        "key": {"stop_after": stop_after, "buffer_passes": 0},
+        "key": {"stop_after": stop_after},
     }
     (folder / "case.yaml").write_text(yaml.safe_dump(data))
     return load_case(folder)

@@ -157,10 +157,6 @@ def key_point(key: Dict[str, Any]) -> Optional[Tuple[float, float]]:
         return None
 
 
-def set_point(key: Dict[str, Any], x: float, y: float) -> None:
-    key.setdefault("target_fib_px", {}).update(x=x, y=y)
-
-
 TASK = EvalTask(
     name="site-correlation-static",
     review_item="site-correlation",
@@ -180,7 +176,6 @@ TASK = EvalTask(
     disagreements=point_items,
     pixel_size_um=pixel_size_um,
     key_point=key_point,
-    set_point=set_point,
     sims=(
         Sim("site-correlation-static", "fibsem.ai.evals.tasks.site_correlation.make"),
     ),

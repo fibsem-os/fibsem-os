@@ -78,7 +78,6 @@ export type Editor =
       stop_after: string[];
       /** The key says the stop lies past the saved passes. */
       no_stop: boolean;
-      buffer_passes: number;
       target_nm: number | null;
     }
   | {

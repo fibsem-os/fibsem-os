@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { BAD, CaseDetail, Editor, GOOD, imageUrl } from "./types";
-import { Panel, AutoSave, Saver, Split, Stepper, useKeys } from "./parts";
+import { Panel, AutoSave, Saver, Split, useKeys } from "./parts";
 import { Zoom } from "./Zoom";
 import { Line, Ruler, lineMetres } from "./Ruler";
 import * as fmt from "@/lib/format";
@@ -28,7 +28,6 @@ export function StopEditor({
 }) {
   const names = e.passes.map((p) => p.name);
   const [stop, setStop] = useState(e.stop_after);
-  const [buffer, setBuffer] = useState(e.buffer_passes);
   const [noStop, setNoStop] = useState(e.no_stop);
   const lastAt = Math.max(names.length - 1, 0);
   const [at, setAt] = useState(lastAt);
@@ -39,7 +38,6 @@ export function StopEditor({
   );
   const reset = () => {
     setStop(e.stop_after);
-    setBuffer(e.buffer_passes);
     setNoStop(e.no_stop);
   };
   useEffect(reset, [e]);
@@ -66,17 +64,13 @@ export function StopEditor({
     );
   const changed =
     JSON.stringify(stop) !== JSON.stringify(e.stop_after) ||
-    buffer !== e.buffer_passes ||
     noStop !== e.no_stop;
-  // the passes that count as right: the stop and the buffer either side
+  // the passes that count as right: the stop, or every pass of its span
   const ends = (noStop ? [] : stop)
     .map((s) => names.indexOf(s))
     .filter((i) => i >= 0);
   const right = ends.length
-    ? names.slice(
-        Math.max(0, Math.min(...ends) - buffer),
-        Math.max(...ends) + buffer + 1,
-      )
+    ? names.slice(Math.min(...ends), Math.max(...ends) + 1)
     : [];
   const spanText = right.length
     ? right.length > 1
@@ -214,7 +208,7 @@ export function StopEditor({
                     {near && (
                       <Dot
                         colour={`${GOOD}66`}
-                        title="within the buffer: stopping here is right too"
+                        title="within the span: stopping here is right too"
                       />
                     )}
                   </span>
@@ -290,7 +284,7 @@ export function StopEditor({
             )}
           </div>
           <AutoSave
-            next={changed ? stopKey(d.key, noStop, stop, buffer) : null}
+            next={changed ? stopKey(d.key, noStop, stop) : null}
             saver={saver}
             discard={reset}
           />
@@ -303,23 +297,11 @@ export function StopEditor({
             any of them fails as early.
           </p>
         ) : (
-          <div className="flex flex-col gap-2">
-            <Stepper
-              label="Buffer"
-              title="Passes either side of the stop that still count as right"
-              value={buffer}
-              text={`± ${buffer} pass${buffer === 1 ? "" : "es"}`}
-              step={1}
-              min={0}
-              max={3}
-              set={setBuffer}
-            />
-            <p className="m-0 leading-relaxed text-muted-foreground">
-              The agent passes when the first pass it says stop at is in{" "}
-              {spanText}. Stopping before it fails as early, after it fails as
-              late.
-            </p>
-          </div>
+          <p className="m-0 leading-relaxed text-muted-foreground">
+            The agent passes when the first pass it says stop at is in{" "}
+            {spanText}. Stopping before it fails as early, after it fails as
+            late.
+          </p>
         )
       }
       info={info}
@@ -327,20 +309,15 @@ export function StopEditor({
   );
 }
 
-/** The key the editor saves: a stop (one pass or a span) with its buffer,
- * or no stop in these passes. */
+/** The key the editor saves: a stop (one pass or a span), or no stop in
+ * these passes. An old key's buffer_passes is dropped. */
 function stopKey(
   key: Record<string, unknown>,
   noStop: boolean,
   stop: string[],
-  buffer: number,
 ): Record<string, unknown> {
   const { stop_after: _stop, no_stop: _none, buffer_passes: _b, ...rest } = key;
   return noStop
     ? { ...rest, no_stop: true }
-    : {
-        ...rest,
-        stop_after: stop.length === 1 ? stop[0] : stop,
-        buffer_passes: buffer,
-      };
+    : { ...rest, stop_after: stop.length === 1 ? stop[0] : stop };
 }
