@@ -2,7 +2,6 @@ import { useState } from "react";
 import { CasesView } from "@/pages/evals/Cases";
 import { FoldersButton } from "@/pages/evals/Folders";
 import { SetsView } from "@/pages/evals/cases/Sets";
-import { AblationsView } from "@/pages/evals/Ablations";
 import { RunReview } from "@/pages/evals/RunReview";
 import { RunsView } from "@/pages/evals/Runs";
 import { ScoreView } from "@/pages/evals/Score";
@@ -10,19 +9,20 @@ import { Tabs } from "@/components/ui/tabs";
 
 // The evals page, served by `python -m fibsem.ai.evals serve` on this
 // computer, from the folders in its folder list (Folders, top right). Cases:
-// each case viewed and its key edited. Sets: the pinned case sets and their
-// cases. Ablations: the playbook changes eval runs compare, each file,
-// what it changes and the runs that used it.
-// Runs: every eval run, compared and followed over time, and the lab runs;
-// a run opens in its review, and a case of it in the case review. Score: a
-// real run's agent session, its results scored after the run.
+// each case viewed and its key edited, and the pinned case sets (Sets).
+// Runs: every eval run, started, compared and followed over time, the
+// ablations runs compare, and the lab runs; a run opens in its review, and a
+// case of it in the case review. Score: a real run's agent session, its
+// results scored after the run.
 
-const PAGES = ["Cases", "Sets", "Ablations", "Runs", "Score"] as const;
+const PAGES = ["Cases", "Runs", "Score"] as const;
+const CASE_TABS = ["Cases", "Sets"] as const;
 
 export function EvalsPage() {
   const [page, setPage] = useState<(typeof PAGES)[number]>("Cases");
   // a case opened from the Sets tab
   const [opened, setOpened] = useState<string | null>(null);
+  const [cases, setCases] = useState<(typeof CASE_TABS)[number]>("Cases");
   return (
     <div className="flex h-full flex-col bg-background text-foreground">
       <header className="flex flex-wrap items-center gap-1 border-b border-border px-4 pt-2">
@@ -32,16 +32,27 @@ export function EvalsPage() {
           <FoldersButton />
         </span>
       </header>
-      {page === "Cases" && <CasesView key={opened} start={opened} />}
-      {page === "Sets" && (
+      {page === "Cases" && (
+        <Tabs
+          label="Cases"
+          items={CASE_TABS}
+          value={cases}
+          onChange={setCases}
+          rule
+          className="px-4"
+        />
+      )}
+      {page === "Cases" && cases === "Cases" && (
+        <CasesView key={opened} start={opened} />
+      )}
+      {page === "Cases" && cases === "Sets" && (
         <SetsView
           open={(ref) => {
             setOpened(ref);
-            setPage("Cases");
+            setCases("Cases");
           }}
         />
       )}
-      {page === "Ablations" && <AblationsView />}
       {page === "Score" && <ScoreView />}
       {page === "Runs" && (
         <RunsView

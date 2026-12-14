@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { clock } from "@/lib/format";
 import { ACCENT_COLOR } from "@/lib/tokens";
-import { Choice } from "@/pages/Events";
+import { cn } from "@/lib/utils";
 import { useSets } from "./cases/Sets";
 import { Bar, SELECT, call, enc } from "./ui";
 
@@ -90,7 +90,7 @@ export function NewRun({ open, close }: { open: boolean; close: () => void }) {
   });
   const [ask, setAsk] = useState<Ask>({
     set: "",
-    models: ["opus"],
+    models: [],
     ablations: [],
     repeats: 0,
     budget_usd: 0,
@@ -107,7 +107,8 @@ export function NewRun({ open, close }: { open: boolean; close: () => void }) {
   }, [ask.set, firstSet]);
   const plan = useQuery({
     queryKey: ["evals-launch-plan", ask],
-    enabled: open && !!ask.set,
+    enabled:
+      open && !!ask.set && ask.models.length > 0 && ask.ablations.length > 0,
     retry: false,
     queryFn: () => call<Plan>("/evals/launch/plan", ask),
   });
@@ -127,7 +128,7 @@ export function NewRun({ open, close }: { open: boolean; close: () => void }) {
       {open && (
         <DialogContent
           title="New run"
-          className="w-[min(480px,calc(100vw-32px))]"
+          className="w-[min(760px,calc(100vw-32px))]"
         >
           {confirming && p ? (
             <Confirm
@@ -139,49 +140,21 @@ export function NewRun({ open, close }: { open: boolean; close: () => void }) {
               error={start.error?.message}
             />
           ) : (
-            <div className="flex flex-col gap-3 p-4 text-[13px]">
-              <Field label="Cases">
-                <select
-                  value={ask.set}
-                  onChange={(e) => change({ set: e.target.value })}
-                  className={SELECT}
-                >
-                  {(sets.data?.sets ?? []).map((s) => (
-                    <option key={s.name} value={s.name}>
-                      {s.name} · {s.cases.length} cases
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <div className="grid grid-cols-2 gap-3">
-                <Field label="Models">
-                  <div className="flex flex-col">
-                    {(launches.data?.models ?? ["opus", "sonnet"]).map((m) => (
-                      <Choice
-                        key={m}
-                        on={ask.models.includes(m)}
-                        label={m}
-                        toggle={() => change({ models: flip(ask.models, m) })}
-                      />
+            <div className="flex flex-col gap-4 p-4 text-[13px]">
+              <div className="grid grid-cols-[2fr_1fr_1fr_2fr] gap-3">
+                <Field label="Cases">
+                  <select
+                    value={ask.set}
+                    onChange={(e) => change({ set: e.target.value })}
+                    className={SELECT}
+                  >
+                    {(sets.data?.sets ?? []).map((s) => (
+                      <option key={s.name} value={s.name}>
+                        {s.name} · {s.cases.length} cases
+                      </option>
                     ))}
-                  </div>
+                  </select>
                 </Field>
-                <Field label="Ablations">
-                  <div className="flex max-h-40 flex-col overflow-auto">
-                    {(ablations.data?.ablations ?? []).map((a) => (
-                      <Choice
-                        key={a.name}
-                        on={ask.ablations.includes(a.name)}
-                        label={a.name}
-                        toggle={() =>
-                          change({ ablations: flip(ask.ablations, a.name) })
-                        }
-                      />
-                    ))}
-                  </div>
-                </Field>
-              </div>
-              <div className="grid grid-cols-3 gap-3">
                 <Field label="Repeats">
                   <input
                     type="number"
@@ -218,24 +191,38 @@ export function NewRun({ open, close }: { open: boolean; close: () => void }) {
                   />
                 </Field>
               </div>
-              <p className="m-0 min-h-[2.6em] text-[12px] text-muted-foreground">
-                {why ? (
-                  <span className="text-destructive">{why}</span>
-                ) : p ? (
-                  <>
-                    {p.cases} cases, {p.runs} runs, at most {money(p.most_usd)}
-                    <br />
-                    Into {p.out}
-                  </>
-                ) : null}
-              </p>
-              <div className="flex justify-end gap-1.5">
+              <Matrix
+                models={launches.data?.models ?? ["opus", "sonnet"]}
+                ablations={(ablations.data?.ablations ?? []).map((a) => a.name)}
+                ask={ask}
+                plan={p}
+                toggle={(part, name) =>
+                  change({ [part]: flip(ask[part], name) })
+                }
+              />
+              <div className="flex items-center gap-1.5">
+                <span className="min-w-0 flex-1 truncate text-[12px] text-muted-foreground">
+                  {why ? (
+                    <span className="text-destructive">{why}</span>
+                  ) : p ? (
+                    <>
+                      {p.runs} runs, at most {money(p.most_usd)} · into {p.out}
+                    </>
+                  ) : (
+                    "Click a model and an ablation to add them"
+                  )}
+                </span>
                 <Button variant="ghost" onClick={close}>
                   Cancel
                 </Button>
                 <Button
                   variant="primary"
-                  disabled={!p || !!p.refused || start.isPending}
+                  disabled={
+                    !p ||
+                    !!p.refused ||
+                    !ask.ablations.length ||
+                    start.isPending
+                  }
                   onClick={() => setConfirming(true)}
                 >
                   {p ? `Start ${p.runs} runs` : "Start"}
@@ -246,6 +233,89 @@ export function NewRun({ open, close }: { open: boolean; close: () => void }) {
         </DialogContent>
       )}
     </Dialog>
+  );
+}
+
+/** Models down the side, ablations across the top: a click on either adds
+ * or takes out its whole row or column, and each cell that runs says its
+ * runs and the most it can spend. */
+function Matrix({
+  models,
+  ablations,
+  ask,
+  plan: p,
+  toggle,
+}: {
+  models: string[];
+  ablations: string[];
+  ask: Ask;
+  plan?: Plan;
+  toggle: (part: "models" | "ablations", name: string) => void;
+}) {
+  const cells = ask.models.length * ask.ablations.length;
+  const head = (on: boolean) =>
+    cn(
+      "cursor-pointer rounded border-0 bg-transparent px-2 py-1 text-[13px] hover:bg-accent",
+      on ? "text-foreground" : "text-muted-foreground",
+    );
+  return (
+    <table className="w-full table-fixed border-collapse text-[13px]">
+      <thead>
+        <tr>
+          <th className="w-24" />
+          {ablations.map((a) => (
+            <th key={a} className="pb-1 text-center font-normal">
+              <button
+                className={head(ask.ablations.includes(a))}
+                aria-pressed={ask.ablations.includes(a)}
+                onClick={() => toggle("ablations", a)}
+              >
+                {a}
+              </button>
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {models.map((m) => (
+          <tr key={m}>
+            <th className="pr-2 text-left font-normal">
+              <button
+                className={head(ask.models.includes(m))}
+                aria-pressed={ask.models.includes(m)}
+                onClick={() => toggle("models", m)}
+              >
+                {m}
+              </button>
+            </th>
+            {ablations.map((a) => {
+              const on = ask.models.includes(m) && ask.ablations.includes(a);
+              return (
+                <td key={a} className="p-0.5">
+                  <div
+                    className={cn(
+                      "flex h-11 flex-col items-center justify-center rounded border text-[12px] tabular-nums",
+                      on
+                        ? "border-primary/60 bg-primary/10 text-foreground"
+                        : "border-border text-muted-foreground/50",
+                    )}
+                  >
+                    {on && p && cells ? (
+                      <>
+                        <span>{p.runs / cells} runs</span>
+                        <span className="text-muted-foreground">
+                          {money(p.most_usd / cells)}
+                        </span>
+                      </>
+                    ) : null}
+                  </div>
+                </td>
+              );
+            })}
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 

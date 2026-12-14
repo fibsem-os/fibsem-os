@@ -3,6 +3,7 @@ import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { duration } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { AblationsView } from "@/pages/evals/Ablations";
 import { LabRunsView } from "@/pages/evals/LabRuns";
 import { NewRun, Running } from "@/pages/evals/NewRun";
 import {
@@ -74,7 +75,13 @@ interface Point {
   tasks: TaskHits[];
 }
 
-const SUBTABS = ["All runs", "Compare", "Over time", "Lab runs"] as const;
+const SUBTABS = [
+  "All runs",
+  "Compare",
+  "Over time",
+  "Ablations",
+  "Lab runs",
+] as const;
 type Subtab = (typeof SUBTABS)[number];
 
 const day = (date: string | null) => (date ? date.slice(0, 10) : "–");
@@ -131,6 +138,7 @@ export function RunsView({
         />
       )}
       {tab === "Over time" && <OverTime />}
+      {tab === "Ablations" && <AblationsView />}
       {tab === "Lab runs" && <LabRunsView />}
     </div>
   );
