@@ -58,6 +58,9 @@ export function useLaunches() {
 const flip = (list: string[], value: string) =>
   list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
 
+// a model by its name without the family prefix
+const short = (model: string) => model.replace(/^claude-/, "");
+
 const money = (usd: number) => `$${usd.toFixed(usd < 10 ? 2 : 0)}`;
 
 /** A labelled block of the dialog. */
@@ -158,7 +161,8 @@ export function NewRun({ open, close }: { open: boolean; close: () => void }) {
                 <Field label="Models">
                   <Pick
                     label="Models"
-                    options={launches.data?.models ?? ["opus", "sonnet"]}
+                    options={launches.data?.models ?? []}
+                    show={short}
                     chosen={ask.models}
                     toggle={(m) => change({ models: flip(ask.models, m) })}
                   />
@@ -255,11 +259,13 @@ function Pick({
   options,
   chosen,
   toggle,
+  show = (o) => o,
 }: {
   label: string;
   options: string[];
   chosen: string[];
   toggle: (name: string) => void;
+  show?: (option: string) => string;
 }) {
   return (
     <Popup
@@ -282,7 +288,7 @@ function Pick({
               !chosen.length && "text-muted-foreground",
             )}
           >
-            {chosen.length ? chosen.join(", ") : "None"}
+            {chosen.length ? chosen.map(show).join(", ") : "None"}
           </span>
           <ChevronDown size={14} className="text-muted-foreground" />
         </button>
@@ -294,7 +300,7 @@ function Pick({
             <Choice
               key={o}
               on={chosen.includes(o)}
-              label={o}
+              label={show(o)}
               toggle={() => toggle(o)}
             />
           ))}
@@ -327,7 +333,7 @@ function Matrix({ ask, plan: p }: { ask: Ask; plan?: Plan }) {
           {ask.models.map((m) => (
             <tr key={m} className="border-t border-border">
               <th className="py-3 pr-2 text-left font-normal text-muted-foreground">
-                {m}
+                {short(m)}
               </th>
               {ask.ablations.map((a) => (
                 <td key={a} className="px-2 py-3 tabular-nums">
@@ -375,8 +381,8 @@ function Confirm({
         computer's API key.
       </p>
       <p className="m-0 text-[12px] text-muted-foreground">
-        {p.cases} cases from {ask.set}, on {ask.models.join(" and ")} with{" "}
-        {columns}, {ask.repeats || 3} repeats each.
+        {p.cases} cases from {ask.set}, on {ask.models.map(short).join(" and ")}{" "}
+        with {columns}, {ask.repeats || 3} repeats each.
       </p>
       {error && <p className="m-0 text-[12px] text-destructive">{error}</p>}
       <div className="flex justify-end gap-1.5 pt-1">

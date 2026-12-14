@@ -33,7 +33,14 @@ from fibsem.util import process, timestamps
 LAUNCH = "launch.json"
 LOG = "launch.log"
 RUNS_FOLDER = "runs"
-MODELS = ("opus", "sonnet")
+# Full ids, not aliases: an alias moves to the next model when one ships, and
+# a run should record the model that ran.
+MODELS = (
+    "claude-opus-5-5",
+    "claude-sonnet-5-5",
+    "claude-haiku-5-5",
+    "claude-fable-5-2",
+)
 # The matrix's report, written when every run has ended.
 DONE = "matrix.md"
 # Runs this server started, kept so an ended one is reaped and not taken
