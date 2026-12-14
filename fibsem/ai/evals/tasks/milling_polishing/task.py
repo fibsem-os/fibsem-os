@@ -18,15 +18,6 @@ from fibsem.ai.evals.core.visual import (
 )
 from fibsem.ai.evals.tasks.base import EvalTask, Run, Sim
 
-# How many passes either side of the key's stop still count as right; a key
-# may set its own buffer_passes.
-BUFFER_PASSES = 0
-
-
-def buffer_passes(key: Dict[str, Any]) -> int:
-    value = key.get("buffer_passes")
-    return BUFFER_PASSES if value is None else int(value)
-
 
 def no_stop(key: Dict[str, Any]) -> bool:
     """The key says no saved pass is the stop: the lamella should have been
@@ -35,17 +26,15 @@ def no_stop(key: Dict[str, Any]) -> bool:
 
 
 def stop_span(case: Case, key: Dict[str, Any]) -> List[str]:
-    """The passes after which stopping counts as right: the key's stop (or
-    span) and buffer_passes either side of it; none for a no_stop key."""
+    """The passes after which stopping counts as right: the key's stop, or
+    every pass of its span; none for a no_stop key."""
     if no_stop(key):
         return []
     names, stops = pass_names(case), stop_passes(key)
     wanted = [names.index(s) for s in stops if s in names]
     if not wanted:
         return []
-    buffer = buffer_passes(key)
-    first = max(0, min(wanted) - buffer)
-    return names[first : max(wanted) + buffer + 1]
+    return names[min(wanted) : max(wanted) + 1]
 
 
 def score_polishing_stop(
@@ -81,7 +70,6 @@ def score_polishing_stop(
     details = {
         "stopped_after": names[stop] if stop is not None else None,
         "key": key["stop_after"],
-        "buffer_passes": buffer_passes(key),
     }
     if stop is not None and first <= stop <= last:
         return "hit", details
@@ -178,7 +166,7 @@ def _stop(answer: Optional[Dict[str, Any]], names: List[str]) -> Optional[str]:
 
 def stop_board(case: Case, answers: List[Optional[Dict[str, Any]]]) -> Dict[str, Any]:
     """What the run review's polishing board draws: each pass with its
-    images and measured thickness, the key's stop and its buffer, and the
+    images and measured thickness, the key's stop, and the
     pass each answer stopped after (None: never stopped)."""
     names = pass_names(case)
     return {
@@ -255,14 +243,6 @@ def _stop_items(case: Case, runs: List[Run]) -> List[Dict[str, Any]]:
                 "key_text": said_key,
                 "answers": answers,
                 "said": entry["reasons"][:3],
-                "actions": [
-                    {
-                        "action": "accept",
-                        "label": f"Make {stop} the stop"
-                        if no_stop(case.key)
-                        else f"Widen the span to {stop}",
-                    }
-                ],
             }
         )
     return sorted(items, key=lambda i: -len(i["repeats"]))
@@ -275,9 +255,6 @@ def check_key(case: Case, key: Dict[str, Any]) -> List[str]:
             return ["a no_stop key can't also have a stop_after"]
     elif not stops or any(stop not in names for stop in stops):
         return [f"key stop_after {key.get('stop_after')!r} is not a pass"]
-    buffer = key.get("buffer_passes")
-    if buffer is not None and not (isinstance(buffer, int) and buffer >= 0):
-        return [f"key buffer_passes {buffer!r} is not a whole number of passes"]
     return []
 
 
@@ -291,12 +268,7 @@ def summary(d: Dict[str, Any]) -> str:
 def key_text(key: Dict[str, Any]) -> str:
     if no_stop(key):
         return "no stop in these passes"
-    buffer = buffer_passes(key)
-    return (
-        "stop after "
-        + " or ".join(stop_passes(key))
-        + (f", ± {buffer} pass{'es' if buffer > 1 else ''}" if buffer else "")
-    )
+    return "stop after " + " or ".join(stop_passes(key))
 
 
 # Every case's brief, unless a case gives its own; the target is the case's

@@ -1,13 +1,12 @@
-"""Reviewing a run's results against the keys: where the agent disagreed
-with a case's key, and settling each one by changing the key or keeping it.
+"""A case's review log and key writes, and where a run's repeats disagreed
+with a case's key.
 
 A disagreement is something the key could be wrong about: a site the agent
 picked that the key doesn't name, a square label the key doesn't accept, a
-polishing stop outside the key's span. Settling one either changes the key in
-``case.yaml`` (add the site as good or bad, accept the label, widen the span)
-or keeps it; either way the choice goes on the case's review log
-(``reference/review.jsonl``) with the key as it was, and a kept one is not
-asked again.
+polishing stop outside the key's span. The run review flags a case that has
+one; the key itself is changed in the Cases editor. Every key edit, status
+change and undo goes on the case's review log (``reference/review.jsonl``)
+with the key as it was.
 """
 
 import json
@@ -23,9 +22,7 @@ from fibsem.ai.evals import tasks
 from fibsem.ai.evals.core.cases import (
     Case,
     load_case,
-    pass_names,
     pixel_size_um,
-    stop_passes,
 )
 from fibsem.ai.evals.core.scoring import score_case
 
@@ -169,13 +166,6 @@ def point_items(case: Case, runs: List[Run]) -> List[Dict[str, Any]]:
                         for r, a in runs
                     ],
                     "said": [],
-                    "actions": [
-                        {
-                            "action": "accept",
-                            "label": "Change the key: "
-                            + ("no usable target" if wanted else "usable"),
-                        }
-                    ],
                 }
             )
     points = []
@@ -214,8 +204,6 @@ def point_items(case: Case, runs: List[Run]) -> List[Dict[str, Any]]:
                     for r, _ in runs
                 ],
                 "said": [],
-                "actions": [{"action": "move", "label": "Move the key here"}],
-                "can_place": True,
             }
         )
     return items
@@ -227,132 +215,20 @@ def _squares_found(answer: Optional[Dict[str, Any]]) -> List[Tuple[float, float]
 
 def disagreements(case: Case, runs: List[Run]) -> List[Dict[str, Any]]:
     """What the repeats said that the key doesn't accept, most repeats first.
-    Empty for a task this page can't settle, or a case with parts."""
+    Empty for a task without them, or a case with parts."""
     task = tasks.get(case.task)
     if case.parts or task is None or task.disagreements is None:
         return []
     return task.disagreements(case, runs)
 
 
-def can_settle(case: Case) -> bool:
-    task = tasks.get(case.task)
-    return bool(task and task.disagreements) and not case.parts
-
-
-# --- settling ------------------------------------------------------------------
-
-
 class SettleError(ValueError):
     pass
 
 
-def _key_square(key: Dict[str, Any], item: Dict[str, Any]) -> Dict[str, Any]:
-    for square in key.get("squares") or []:
-        if (round(float(square["x_px"])), round(float(square["y_px"]))) == (
-            item["x_px"],
-            item["y_px"],
-        ):
-            return square
-    raise SettleError(f"no key square at ({item['x_px']}, {item['y_px']})")
-
-
-def _set_point(case: Case, key: Dict[str, Any], x: float, y: float) -> None:
-    tasks.get(case.task).set_point(key, round(float(x), 1), round(float(y), 1))
-
-
-def _changed_key(
-    case: Case,
-    item: Dict[str, Any],
-    action: str,
-    at: Optional[Tuple[float, float]] = None,
-) -> Dict[str, Any]:
-    key = json.loads(json.dumps(case.key))
-    if action == "place":
-        # A point clicked on the picture: where the item's thing really is.
-        if at is None or not item.get("can_place"):
-            raise SettleError(f"can't place a {item['kind']} disagreement")
-        if item["kind"] == "point":
-            _set_point(case, key, *at)
-        elif item["kind"] == "extra":
-            key.setdefault("squares", []).append(
-                {"x_px": round(at[0]), "y_px": round(at[1]), "from": "review"}
-            )
-        elif item["kind"] == "missed":
-            square = _key_square(key, item)
-            square.update(x_px=round(at[0]), y_px=round(at[1]), moved_by="review")
-        return key
-    if item["kind"] == "point" and action == "move":
-        _set_point(case, key, item["x_px"], item["y_px"])
-    elif item["kind"] == "usable" and action == "accept":
-        key["usable"] = item["usable"]
-    elif item["kind"] == "extra" and action in ("add", "optional"):
-        square = {"x_px": item["x_px"], "y_px": item["y_px"], "from": "review"}
-        if action == "optional":
-            square["optional"] = True
-        key.setdefault("squares", []).append(square)
-    elif item["kind"] == "missed" and action == "optional":
-        _key_square(key, item)["optional"] = True
-    elif item["kind"] == "missed" and action == "remove":
-        key["squares"].remove(_key_square(key, item))
-    elif item["kind"] == "site" and action == "good":
-        key.setdefault("good", []).append(
-            {"x_px": item["x_px"], "y_px": item["y_px"], "from": "review"}
-        )
-    elif item["kind"] == "square" and action == "replace":
-        square = _key_square(key, item)
-        square["grade"] = item["grade"]
-        if item.get("reason"):
-            square["reason"] = item["reason"]
-        elif item["grade"] == "good":
-            square.pop("reason", None)
-    elif item["kind"] == "stop" and action == "accept":
-        names = pass_names(case)
-        key.pop("no_stop", None)
-        wanted = [names.index(s) for s in stop_passes(key)] + [
-            names.index(item["pass"])
-        ]
-        span = names[min(wanted) : max(wanted) + 1]
-        key["stop_after"] = span if len(span) > 1 else span[0]
-    else:
-        raise SettleError(f"can't {action!r} a {item['kind']} disagreement")
-    return key
-
-
-def settle(
-    case: Case,
-    runs: List[Run],
-    item_id: str,
-    action: str,
-    run: str = "",
-    at: Optional[Tuple[float, float]] = None,
-) -> Case:
-    """Settle one disagreement: *action* is ``keep`` or one the item offers.
-    The case as it is after; its review log has the choice and the old key."""
-    item = next((i for i in disagreements(case, runs) if i["id"] == item_id), None)
-    if item is None:
-        raise SettleError(f"no open disagreement {item_id!r}")
-    entry = {
-        "at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
-        "run": run,
-        "id": item_id,
-        "kind": item["kind"],
-        "action": action,
-        "repeats": item["repeats"],
-        "key_before": case.key,
-    }
-    if "x_px" in item:
-        entry.update(x_px=item["x_px"], y_px=item["y_px"])
-    if at is not None:
-        entry["at_px"] = [float(at[0]), float(at[1])]
-    if action != "keep":
-        _write_key(case, _changed_key(case, item, action, at))
-    _log(case, entry)
-    return load_case(case.path)
-
-
 def undo(case: Case, run: str = "") -> Case:
-    """Undo the newest settle: put the key back as it was before it (a kept
-    one is asked again). The undo goes on the log too."""
+    """Undo the newest key edit or status change: put the key (and status)
+    back as it was before it. The undo goes on the log too."""
     last = last_settled(case)
     if last is None:
         raise SettleError("nothing to undo")

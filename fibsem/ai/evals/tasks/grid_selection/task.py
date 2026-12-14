@@ -234,7 +234,6 @@ def _site_items(case: Case, runs: List[Run]) -> List[Dict[str, Any]]:
                     for result, _ in runs
                 ],
                 "said": group["reasons"][:3],
-                "actions": [{"action": "good", "label": "Add as a good cell"}],
             }
         )
     return sorted(items, key=lambda i: -len(i["repeats"]))

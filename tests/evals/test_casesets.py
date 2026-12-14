@@ -57,7 +57,7 @@ def test_a_set_takes_ready_cases_and_pins_their_keys(evals):
     # the key moves: the set won't run until the case is added again
     casebook.save_key(
         load_case(cases / "milling-polishing-static" / "a"),
-        {"stop_after": "P01", "buffer_passes": 0},
+        {"no_stop": True},
     )
     all_cases = list(find_cases(cases))
     with pytest.raises(casesets.SetError, match="key changed"):
