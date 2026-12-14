@@ -287,9 +287,7 @@ class AutoScriptMilling(BeamMilling):
         """
 
         outer_diameter = 2 * pattern_settings.radius
-        inner_diameter = 0
-        if pattern_settings.thickness != 0:
-            inner_diameter = outer_diameter - 2 * pattern_settings.thickness
+        inner_diameter = 2 * pattern_settings.inner_radius
 
         fallback_application_file = "Si"
         try:

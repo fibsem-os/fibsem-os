@@ -124,7 +124,7 @@ CASES = {
         {
             "task": "milling-polishing-static",
             "passes": PASSES,
-            "key": {"stop_after": "p2", "buffer_passes": 0},
+            "key": {"stop_after": "p2"},
             "live": {
                 "source": "the real run",
                 "answer": {"passes": [{"name": "p3", "decision": "stop"}]},
@@ -141,7 +141,7 @@ CASES = {
         {
             "task": "milling-polishing-static",
             "passes": PASSES,
-            "key": {"stop_after": "p2", "buffer_passes": 0},
+            "key": {"stop_after": "p2"},
             "parts": {
                 "a": {
                     "task": "milling-fm-check-static",

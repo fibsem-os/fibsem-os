@@ -10,10 +10,11 @@ listed folder (such as ``evals/ablations/``)::
 
 It names the playbook it starts from and its change, in any of:
 
-- ``remove``: fields taken out of every playbook in the chain but the shipped
-  base (fibsem-agent), whose skills are how the agent works at all; as a
-  list, whole fields; as a mapping, the named entries of each field (a
-  reminder or hook by its name, a list entry by `entry_name`), or ``all``::
+- ``remove``: fields taken out of every playbook in the chain but the base
+  (fibsem-agent), unless the ablation starts on the base itself, which
+  measures the model with no skills; as a list, whole fields; as a mapping,
+  the named entries of each field (a reminder or hook by its name, a list
+  entry by `entry_name`), or ``all``::
 
       remove: {reminders: [site], hooks: [polishing_pass], skills: all}
 
@@ -26,8 +27,11 @@ It names the playbook it starts from and its change, in any of:
 A file with no change is the full agent on that playbook. Before each run the
 runner writes the changed chain into the run's own lab folder, where a lab's
 copy wins by name, so the agent starts on the playbook as usual and never
-knows. The run folder keeps the ablation file, the playbooks written and a
-flat copy of the playbook as the agent loads it, for reading.
+knows. The written playbook is isolated (``session: {isolated: true}``): the
+run loads only the skills and subagents its chain names, never those of the
+playbooks built on it or the lab's own, which would undo what it left out.
+The run folder keeps the ablation file, the playbooks written and a flat
+copy of the playbook as the agent loads it, for reading.
 """
 
 import hashlib
@@ -52,6 +56,8 @@ KEPT = "playbook"
 FLAT = "flat.yaml"
 # Fields an ablation may not take out or set: what the chain is made of.
 _FIXED = ("extends",)
+# The base's fields a session can't start without: never left out of it.
+_BASE_NEEDS = ("instrument", "mcp", "session")
 
 
 class AblationError(ValueError):
@@ -151,6 +157,13 @@ def load(path: Path) -> Ablation:
         raise AblationError(
             f"{path}: {', '.join(bad)} isn't a playbook field it can change"
         )
+    if playbook == playbooks.DEFAULT:
+        needed = sorted(set(_BASE_NEEDS) & {*remove, *entries})
+        if needed:
+            raise AblationError(
+                f"{path}: {', '.join(needed)} can't be left out of "
+                f"{playbook}: a session needs it"
+            )
     session = changes.get("session")
     if session is not None:
         if not isinstance(session, dict):
@@ -265,10 +278,16 @@ def _agents_in(written: List[tuple]) -> List[str]:
     return found
 
 
+def _removable(name: str, playbook: str) -> bool:
+    """Whether an ablation starting on *playbook* may take out of playbook
+    *name* in its chain: the base only when it starts on the base."""
+    return name != playbooks.DEFAULT or playbook == playbooks.DEFAULT
+
+
 def apply(ablation: Ablation, written: List[tuple]) -> List[tuple]:
     """The chain *written* (child first) with *ablation*'s change made; an
     `AblationError` for a change that takes out something the chain lacks."""
-    removable = [data for name, data in written if name != playbooks.DEFAULT]
+    removable = [data for name, data in written if _removable(name, ablation.playbook)]
     # single entries first, from the chain as written: a subagent named only
     # in a part also left out (optional) is still found
     entries = dict(ablation.remove_entries)
@@ -298,10 +317,10 @@ def apply(ablation: Ablation, written: List[tuple]) -> List[tuple]:
             raise AblationError(f"{ablation.playbook} has no {key} to remove")
         for data in removable:
             data.pop(key, None)
-    if ablation.set:
-        top = written[0][1]
-        for key, value in ablation.set.items():
-            top[key] = _merged(top.get(key), value)
+    top = written[0][1]
+    for key, value in ablation.set.items():
+        top[key] = _merged(top.get(key), value)
+    top["session"] = _merged(top.get("session"), {"isolated": True})
     return written
 
 
@@ -407,13 +426,15 @@ def _differences(plain: Dict[str, Any], mine: Dict[str, Any]) -> List[dict]:
 
 def options(playbook: str, checkout: Path) -> Dict[str, Any]:
     """What an ablation of *playbook* can change: the fields its chain has
-    (fibsem-agent's left out), its subagents and the session settings."""
+    (fibsem-agent's left out unless it is *playbook*), its subagents and the
+    session settings."""
     written = chain(playbook, Path("/nonexistent"), checkout)
     fields = [
         f
         for f in playbooks.FIELDS
         if f not in (*_FIXED, "description")
-        and any(f in data for name, data in written if name != playbooks.DEFAULT)
+        and not (playbook == playbooks.DEFAULT and f in _BASE_NEEDS)
+        and any(f in data for name, data in written if _removable(name, playbook))
     ]
     agents = _agents_in(written)
     if agents and AGENTS not in fields:
@@ -422,7 +443,7 @@ def options(playbook: str, checkout: Path) -> Dict[str, Any]:
         f: [
             n
             for name, data in written
-            if name != playbooks.DEFAULT
+            if _removable(name, playbook)
             for n in _field_entries(data.get(f))
         ]
         for f in fields
