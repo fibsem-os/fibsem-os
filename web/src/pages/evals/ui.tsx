@@ -3,10 +3,10 @@ import { Search } from "lucide-react";
 // What the evals pages share: the server call, search, dropdowns, bars and
 // how times and fractions read, so every page looks and reads the same.
 
-/** GET *path*, or POST *body* as JSON to it; the server's detail on an error. */
-export async function call<T>(path: string, body?: unknown): Promise<T> {
+/** GET *path*, POST *body* as JSON to it, or DELETE it with *method*; the server's detail on an error. */
+export async function call<T>(path: string, body?: unknown, method?: "DELETE"): Promise<T> {
   const response = await fetch(path, {
-    method: body === undefined ? "GET" : "POST",
+    method: method ?? (body === undefined ? "GET" : "POST"),
     headers: body === undefined ? undefined : { "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
   });

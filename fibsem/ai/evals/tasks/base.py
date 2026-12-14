@@ -45,14 +45,13 @@ class EvalTask:
     # key_text(key) -> the key in a few words.
     key_text: Optional[Callable[[Dict[str, Any]], str]] = None
     # disagreements(case, runs) -> what the repeats said that the key doesn't
-    # accept; a task with them can be settled on the review page.
+    # accept; the run review flags a case that has one.
     disagreements: Optional[Callable[..., List[Dict[str, Any]]]] = None
     # pixel_size_um(case) -> the answer image's pixel size.
     pixel_size_um: Optional[Callable[..., Optional[float]]] = None
-    # key_point(key) / set_point(key, x, y): the key's target, for a task
+    # key_point(key): the key's target, for a task
     # answered with one point.
     key_point: Optional[Callable[..., Optional[Tuple[float, float]]]] = None
-    set_point: Optional[Callable[..., None]] = None
     sims: Tuple[Sim, ...] = field(default_factory=tuple)
     # "module:function" of the task's scripted baseline for live cases,
     # run(client, work) -> answer (``fibsem.ai.evals.sim.scripted``)

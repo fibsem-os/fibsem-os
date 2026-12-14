@@ -50,7 +50,7 @@ interface CaseDetail {
   board: Board | null;
 }
 
-/** A polishing stop's passes, the key's stop and buffer, and the pass each
+/** A polishing stop's passes, the key's stop, and the pass each
  * repeat stopped after, in the repeats' order. */
 interface Board {
   passes: { name: string; nm: number | null; sem: boolean; fib: boolean }[];
@@ -327,7 +327,7 @@ function KeyFlag({ task, id, run, label = "check key" }: { task: string; id: str
 
 // The polishing board: the picked pass's SEM and FIB images large, then
 // every pass small with the repeats that stopped after it marked above it,
-// and the key's stop and buffer underlined. The picked pass follows the
+// and the key's stop underlined. The picked pass follows the
 // picked repeat's stop until a pass is clicked.
 function PolishBoard({
   board,
@@ -349,7 +349,6 @@ function PolishBoard({
   const follow = names.indexOf(stoppedAt ?? board.stop[0] ?? names[0]);
   const at = clicked && clicked.row === row ? clicked.pass : Math.max(0, follow);
   const shown = board.passes[at];
-  const buffer = new Set(board.span.filter((n) => !board.stop.includes(n)));
   return (
     <div className="flex flex-col gap-3">
       {shown && (
@@ -381,7 +380,7 @@ function PolishBoard({
       >
         {board.passes.map((p, n) => {
           const stops = rows.filter((_, r) => board.stopped[r] === p.name);
-          const key = board.stop.includes(p.name);
+          const key = board.span.includes(p.name);
           return (
             <button
               key={p.name}
@@ -413,12 +412,7 @@ function PolishBoard({
               ) : (
                 <span className="aspect-[3/2] w-full rounded-sm bg-black" />
               )}
-              <span
-                className={cn(
-                  "h-1 w-full rounded-full",
-                  key ? "bg-foreground" : buffer.has(p.name) ? "bg-muted-foreground" : "",
-                )}
-              />
+              <span className={cn("h-1 w-full rounded-full", key && "bg-foreground")} />
               <span className={cn("text-[11px]", key ? "font-semibold text-foreground" : "text-muted-foreground")}>
                 {p.name}
               </span>
@@ -432,11 +426,6 @@ function PolishBoard({
         ) : (
           <span className="flex items-center gap-1.5">
             <span className="inline-block h-1 w-4 rounded-full bg-foreground" /> key stop
-          </span>
-        )}
-        {buffer.size > 0 && (
-          <span className="flex items-center gap-1.5">
-            <span className="inline-block h-1 w-4 rounded-full bg-muted-foreground" /> buffer
           </span>
         )}
         <span>● where each repeat stopped</span>

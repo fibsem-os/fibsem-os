@@ -14,7 +14,7 @@ from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from functools import partial
-from typing import TYPE_CHECKING, Callable, Optional, Tuple
+from typing import TYPE_CHECKING, Callable, List, Optional, Tuple
 
 import numpy as np
 from scipy import ndimage as ndi
@@ -385,3 +385,44 @@ def _cache(scene) -> "OrderedDict":
         cache = OrderedDict()
         object.__setattr__(scene, "_view_cache", cache)
     return cache
+
+
+CIRCLE_SIDES = 24  # a milled circle is a polygon of this many sides
+
+
+def circle_outline(pattern) -> List[Tuple[float, float]]:
+    """A milled circle's outline, in metres: a polygon of ``CIRCLE_SIDES``."""
+    t = np.linspace(0, 2 * np.pi, CIRCLE_SIDES, endpoint=False)
+    r = pattern.radius
+    return [
+        (pattern.centre_x + r * np.cos(a), pattern.centre_y + r * np.sin(a)) for a in t
+    ]
+
+
+def ring_pieces(pattern, drift) -> List[List[Tuple[float, float]]]:
+    """A ring's cut as convex pieces in metres, moved by *drift*, one per side of
+    the circle's polygon: a milled region is convex and a ring's hole is not.
+    Neighbours overlap by a quarter of a side, or the curtaining at each piece's
+    edges shows as seams. Empty for anything else, a solid circle included."""
+    inner_radius = float(getattr(pattern, "inner_radius", 0.0) or 0.0)
+    if not hasattr(pattern, "radius") or inner_radius <= 0:
+        return []
+    cx, cy = pattern.centre_x + drift[0], pattern.centre_y + drift[1]
+    step = 2 * np.pi / CIRCLE_SIDES
+    overlap = 0.25 * step
+
+    def at(r, a):
+        return (cx + r * np.cos(a), cy + r * np.sin(a))
+
+    pieces = []
+    for i in range(CIRCLE_SIDES):
+        a0, a1 = i * step - overlap, (i + 1) * step + overlap
+        pieces.append(
+            [
+                at(pattern.radius, a0),
+                at(pattern.radius, a1),
+                at(inner_radius, a1),
+                at(inner_radius, a0),
+            ]
+        )
+    return pieces

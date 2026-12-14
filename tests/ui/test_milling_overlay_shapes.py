@@ -254,11 +254,11 @@ def test_a_circle_with_thickness_draws_a_ring_not_a_disc(axes):
     assert patch.get_width() == pytest.approx(1e-6 / PIXEL_SIZE)
 
 
-def test_a_thickness_wider_than_the_radius_is_clamped(axes):
-    """``Annulus`` rejects a width past the centre; the pattern must still draw."""
-    patch = _artist(_circle(radius=5e-6, thickness=8e-6), axes)
-
-    assert patch.get_width() == pytest.approx(5e-6 / PIXEL_SIZE)
+def test_a_thickness_of_the_radius_or_more_draws_a_solid_circle(axes):
+    """As it mills: no hole is left, and ``Annulus`` would reject the width."""
+    for thickness in (5e-6, 8e-6):
+        patch = _artist(_circle(radius=5e-6, thickness=thickness), axes)
+        assert isinstance(patch, Circle)
 
 
 def test_partial_angles_draw_a_wedge(axes):

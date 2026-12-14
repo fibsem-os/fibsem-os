@@ -1857,12 +1857,19 @@ class FibsemCircleSettings(FibsemPatternSettings):
     thickness: float = 0
     start_angle: float = 0.0
     end_angle: float = 360.0
-    rotation: float = 0.0  # annulus -> thickness !=0
+    rotation: float = 0.0
     is_exclusion: bool = False
 
     @property
+    def inner_radius(self) -> float:
+        """The hole's radius: ``thickness`` is the ring's width, in from ``radius``.
+        0 (a solid circle) for no thickness, or the radius or more."""
+        ring = 0 < self.thickness < self.radius
+        return self.radius - self.thickness if ring else 0.0
+
+    @property
     def volume(self) -> float:
-        return np.pi * self.radius**2 * self.depth
+        return np.pi * (self.radius**2 - self.inner_radius**2) * self.depth
 
 
 @dataclass
