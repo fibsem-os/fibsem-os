@@ -26,6 +26,9 @@ class TurnEnd:
     tokens: Optional[Dict[str, int]] = None
     # How full the context is: {used, window, compact_at}, in tokens.
     context: Optional[Dict[str, int]] = None
+    # Why the model stopped (the SDK's ResultMessage.stop_reason): "refusal"
+    # when a safety check declined the turn.
+    stop_reason: Optional[str] = None
 
 
 class _Stopped(Exception):

@@ -90,8 +90,7 @@ TOLD_RUN = (
 MISSED_RUN = (
     "MESSAGE id={id} from the operator to the {name}, which ended before it "
     "read it: {text} -- answer with experiment_message_operator "
-    "(reply_to={id}). It is not an approval: your level still decides what you "
-    "may do"
+    "(reply_to={id})."
 )
 LEASE = (
     "{tool} is refused: a subagent in the background doesn't act on the "
@@ -167,6 +166,8 @@ class Runs:
         self.folder = folder
         self.labs: Mapping[str, extra_mcp.Server] = labs or {}
         self._runs: Dict[str, Run] = {}
+        # What the harness says to the lead or a foreground subagent next.
+        self._foreground: List[str] = []
         self._may: Dict[str, bool] = {}
         self._checks: Dict[str, List[str]] = {}
         # Told of a message delivered to a run, and of one it never read:
@@ -298,6 +299,18 @@ class Runs:
         run.waiting.append((message_id, text))
         return True
 
+    def tell_foreground(self, text: str) -> None:
+        """*text* for the next tool call of the lead or a subagent it waits on
+        (`deliver_hook`), not a background run's."""
+        self._foreground.append(text)
+
+    def take_foreground(self, task_id: Optional[str]) -> List[str]:
+        run = self.of_task(task_id)
+        if (run is not None and run.background) or not self._foreground:
+            return []
+        said, self._foreground = self._foreground, []
+        return said
+
     def take(self, task_id: Optional[str]) -> List[tuple]:
         run = self.of_task(task_id)
         if run is None or not run.waiting:
@@ -410,14 +423,18 @@ def overdue(run: Run, wait_s: float = VETO_WAIT_S):
 
 def deliver_hook(runs: Runs):
     """PostToolUse on every tool: the operator's waiting messages to the run
-    that made the call, after its result."""
+    that made the call, and what the harness has for the foreground
+    (`Runs.tell_foreground`), after its result."""
 
     async def hook(hook_input, tool_use_id, context):
-        waiting = runs.take(hook_input.get("agent_id"))
-        if not waiting:
+        agent_id = hook_input.get("agent_id")
+        waiting = runs.take(agent_id)
+        told = runs.take_foreground(agent_id)
+        if not waiting and not told:
             return {}
         said = "\n\n".join(
-            DELIVERED.format(id=message_id, text=text) for message_id, text in waiting
+            [DELIVERED.format(id=message_id, text=text) for message_id, text in waiting]
+            + told
         )
         return {
             "hookSpecificOutput": {

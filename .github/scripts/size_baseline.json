@@ -34,7 +34,6 @@
     "fibsem/ai/agent/harness/cli.py::_main": 248,
     "fibsem/ai/agent/harness/cli.py::_parser": 174,
     "fibsem/ai/agent/harness/loop.py::Harness.__init__": 148,
-    "fibsem/ai/agent/harness/loop.py::Harness._turn": 118,
     "fibsem/ai/agent/harness/options.py::build_options": 180,
     "fibsem/ai/agent/harness/show.py::_show": 166,
     "fibsem/ai/agent/harness/show_config.py::show_config": 101,

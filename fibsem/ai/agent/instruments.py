@@ -58,8 +58,11 @@ OPTIONAL: Dict[str, Dict[str, set]] = {
         "mark": {"used", "window", "turn_cost"},
         "compact": set(),
         "recovered": {"why", "skills", "note"},
+        "restarted": {"why", "skills", "note"},
     },
 }
+# Sections a file may leave out: the words named instead are used.
+MAY_LACK = {("handoff.md", "restarted"): "recovered"}
 _NOTE = re.compile(r"\A\s*<!--.*?-->\s*", re.S)
 _SECTION = re.compile(r"^## +(\S.*?)\s*$", re.M)
 
@@ -84,6 +87,7 @@ class Texts:
     handoff_mark: str = ""
     handoff_compact: str = ""
     handoff_recovered: str = ""
+    handoff_restarted: str = ""
 
 
 def _folders(checkout: Optional[Path]) -> Dict[str, Path]:
@@ -124,7 +128,7 @@ def load(kind: Optional[str], checkout: Path) -> Texts:
                 continue
         if not path.is_file():
             raise InstrumentError(f"{path} is missing")
-        found[name] = _read(path, sections)
+        found[name] = _read(path, sections, name)
     intake, reread = found["intake.md"], found["reread.md"]
     handoff = found["handoff.md"]
     return Texts(
@@ -140,13 +144,18 @@ def load(kind: Optional[str], checkout: Path) -> Texts:
         handoff_mark=handoff["mark"],
         handoff_compact=handoff["compact"],
         handoff_recovered=handoff["recovered"],
+        handoff_restarted=handoff["restarted"],
     )
 
 
-def _read(path: Path, sections: Dict[str, set]) -> Dict[str, str]:
-    """*path*'s sections, each checked for the values it may fill in."""
+def _read(path: Path, sections: Dict[str, set], name: str = "") -> Dict[str, str]:
+    """*path*'s sections, each checked for the values it may fill in. One it
+    may lack (`MAY_LACK`) is the section named in its place."""
     texts = _sections(path.read_text(encoding="utf-8"), set(sections) != {""})
     for section, allowed in sections.items():
+        instead = MAY_LACK.get((name, section))
+        if section not in texts and instead in texts:
+            texts[section] = texts[instead]
         if section not in texts:
             raise InstrumentError(f"{path} has no '## {section}' section")
         try:

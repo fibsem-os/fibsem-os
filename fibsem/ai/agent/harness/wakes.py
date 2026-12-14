@@ -17,7 +17,7 @@ from fibsem.ai.agent import (
 from fibsem.ai.agent import handoff as handoff_mod
 from fibsem.ai.agent import watch as watch_mod
 from fibsem.ai.agent.harness.prompts import Loaded, _kind, defaults, turn_prompt
-from fibsem.ai.agent.harness.settings import ALARM, HARNESS_SERVER, log
+from fibsem.ai.agent.harness.settings import ALARM, HARNESS_SERVER, IDLE_KIND, log
 from fibsem.ai.agent.wake_lines import fibsem as fibsem_lines
 
 DEADLINE = "deadline"
@@ -302,7 +302,7 @@ class Idle:
         )
         self._ring(
             watch_mod.Wake(
-                ALARM, IDLE_LINE.format(minutes=self.after_s / 60), idle=True
+                IDLE_KIND, IDLE_LINE.format(minutes=self.after_s / 60), idle=True
             )
         )
 

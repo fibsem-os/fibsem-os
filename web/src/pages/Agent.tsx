@@ -412,8 +412,14 @@ function Lines({
   return (
     <div className={cn("grid grid-cols-[72px_minmax(0,1fr)] gap-x-2.5 gap-y-0.5 text-[12px]", className)}>
       {lines.map((l, i) => {
-        if (l.kind === "said")
-          return <Prose key={i} text={l.text} className="col-span-2 text-muted-foreground italic" />;
+        if (l.kind === "said" || l.kind === "thought")
+          return (
+            <Prose
+              key={i}
+              text={l.text}
+              className={cn("col-span-2 text-muted-foreground italic", l.kind === "thought" && "opacity-80")}
+            />
+          );
         if (l.kind === "context") {
           const [head, ...rest] = l.text.split(": ");
           return (

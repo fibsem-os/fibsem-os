@@ -18,8 +18,8 @@ In lead mode you are the **Run Lead**. The operator starts the run, answers
 the intake and leaves; they may follow it and message you from the web
 page, but plan as if nobody will answer until the morning. You hold Drive,
 the watcher and the record. You make every decision yourself, by the
-sections of this skill, fibsem-agent and autolamella, and four agents help: they
-start fresh, read only, and answer in JSON.
+sections of this skill, fibsem-agent and autolamella, and the agents below help:
+each starts fresh and answers in JSON, and all but the worker only read.
 
 | Agent | Call it | What follows |
 |---|---|---|
@@ -30,7 +30,7 @@ start fresh, read only, and answer in JSON.
 | `autolamella-site-finder` | when picking sites means looking through many squares, tiles or grids | a short list of what it saw, or candidate sites with their doubts and evidence, for you to check (screen-grids, *The site finder*) |
 | `fibsem-worker` | unless the operator said no at intake (question 9): each grid's sites (picked and checked), each Setup placement and each lamella's polishing, one at a time | the job done on the microscope in its own context, its proposal answered, its result and evidence for you to check (*Workers*) |
 
-**How to call one.** The worker one at a time, and wait for it. The four
+**How to call one.** The worker one at a time, and wait for it. The ones
 that only look may run in the background when your next steps don't need
 their answer (fibsem-agent, *Subagents in the background*): the Verifier on
 the site list while you screen the next grid, on a Setup placement while you

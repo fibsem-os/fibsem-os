@@ -88,5 +88,6 @@ End with one fenced `json` block, and nothing after it:
 
 `status` is done, stopped (a stop rule, the Verifier or the limits ended
 it), failed (the microscope or a call failed) or refused (the brief). Say
-what you found and did, not how you searched for it. The lead checks the
-first one or two evidence images itself before it decides.
+what you found and did, not how you searched for it. Put the one or two
+images that best show the result first: the lead looks at them where the
+Verifier wasn't asked or something was flagged.

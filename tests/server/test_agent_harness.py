@@ -420,7 +420,7 @@ def test_a_session_gone_still_is_woken_once_until_something_happens():
         idle.restart()
         await asyncio.sleep(0.3)
         assert len(rang) == 1 and rang[0].startswith("IDLE: no workflow is running")
-        assert rang[0].kind == harness_mod.ALARM
+        assert rang[0].kind == harness_mod.IDLE_KIND
         # The turn it woke ends: not said again.
         idle.restart()
         await asyncio.sleep(0.3)
@@ -1330,6 +1330,13 @@ def test_a_gap_or_a_restart_asks_the_agent_to_re_read():
     ):
         assert harness_mod.texts().reread_plan in Wakes().add([line])
     assert harness_mod.texts().reread_plan not in plain
+    # Carrying on past the step limit, or a session gone still, asks for no
+    # re-read: the plan is where the agent left it.
+    for line in (
+        watch_mod.Wake(harness_mod.CARRY_ON_KIND, harness_mod.CARRY_ON),
+        watch_mod.Wake(harness_mod.IDLE_KIND, "IDLE: ...", idle=True),
+    ):
+        assert harness_mod.texts().reread_plan not in Wakes().add([line])
 
 
 def test_lines_are_held_while_the_agent_is_off():

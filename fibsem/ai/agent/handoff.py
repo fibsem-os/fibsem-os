@@ -127,16 +127,9 @@ DUE = (
     "context is due. At this natural point, bring your plan up to date and call "
     "context_reset with a handoff note. If something you can't hand over is in "
     "flight, say why in one line and carry on; you'll be asked again at the "
-    "next natural point."
+    "next natural point. The CLI compacts the context on its own at {compact}, "
+    "with a generic summary."
 )
-DUE_FIRMLY = (
-    "Context: {used} tokens, above this session's ceiling of {ceiling}, and "
-    "you have been asked {asked} times. Call context_reset now, with a handoff "
-    "note, unless a mill or a move is running this moment. The CLI compacts "
-    "the context on its own at {compact}, with a generic summary."
-)
-# Asked this many times past the ceiling, the ask is firm.
-FIRM_AFTER = 3
 NO_NOTE = "None: no earlier context of this session wrote one."
 
 
@@ -375,7 +368,9 @@ def _step(step: Dict[str, Any]) -> str:
     return f'"{group}: {text}"' if group else f'"{text}"'
 
 
-def where_you_are(client) -> str:
+def where_you_are(
+    client, on_step: Optional[Callable[[Optional[str]], None]] = None
+) -> str:
     """The block the harness ends every wake with: the plan's steps done,
     the one it is on and the next (`/app/agent/plan`), the workflow while it
     runs (`/app/workflow/status`), and what waits on the operator: review
@@ -383,7 +378,8 @@ def where_you_are(client) -> str:
     sent, so the agent sees where it is in its plan at the end of every
     prompt, the place it attends to most. "" when there is nothing to say or
     no App Server; a read that fails is left out, not said: the wake's own
-    lines come first. Blocking."""
+    lines come first. *on_step* is told the step it is on (None for none)
+    when the plan could be read (`clock.TimeLine`). Blocking."""
     if client is None:
         return ""
     lines: List[str] = []
@@ -392,8 +388,10 @@ def where_you_are(client) -> str:
         # No answer at all: the other reads would only wait as long again.
         return ""
     steps = (plan or {}).get("steps") or []
+    open_steps = [step for step in steps if not step.get("done")]
+    if on_step is not None and isinstance(plan, dict):
+        on_step(_step(open_steps[0]) if open_steps else None)
     if steps:
-        open_steps = [step for step in steps if not step.get("done")]
         said = f"Plan: {len(steps) - len(open_steps)} of {len(steps)} steps done"
         if open_steps:
             said += f"; now {_step(open_steps[0])}"
@@ -528,13 +526,21 @@ class Handoff:
         # A size said of the earlier context is not this one's.
         self._lines = []
 
-    def recovered(self, why: str, skills: List[str], note: Optional[str]) -> None:
-        """A resume started a fresh context instead of reloading the last
-        conversation, *why*: its first turn rebuilds from the record and
-        *note*, the session's latest handoff note."""
+    def recovered(
+        self,
+        why: str,
+        skills: List[str],
+        note: Optional[str],
+        restarted: bool = False,
+    ) -> None:
+        """fibsem-agent started a fresh context itself, *why*: a resume that
+        can't reload the last conversation, or (*restarted*) the watchdog
+        restarting a CLI gone silent or ended. Its first turn rebuilds from
+        the record and *note*, the session's latest handoff note."""
         self.contexts += 1
         self.pending = None
-        self._prompt = self.words.handoff_recovered.format(
+        words = self.words.handoff_restarted if restarted else ""
+        self._prompt = (words or self.words.handoff_recovered).format(
             why=why,
             skills=", ".join(skills) or "none",
             note=(note or "").strip() or NO_NOTE,
@@ -587,8 +593,8 @@ def natural_point(kinds: Iterable[str]) -> bool:
 
 class Ceiling:
     """When the agent is told about its context's size: once past *suggest*,
-    and at every natural point past *ceiling*, more firmly after
-    `FIRM_AFTER`. A fresh context starts the count again."""
+    and at every natural point past *ceiling*, in the same words each time.
+    A fresh context starts again."""
 
     def __init__(
         self,
@@ -600,11 +606,9 @@ class Ceiling:
         self.ceiling = ceiling
         self.compact = compact
         self.suggested = False
-        self.asked = 0
 
     def fresh(self) -> None:
         self.suggested = False
-        self.asked = 0
 
     def line(self, used: Optional[int], kinds: Iterable[str]) -> Optional[str]:
         """What the wake says about the context, or None: only at a natural
@@ -612,12 +616,9 @@ class Ceiling:
         if not used or not natural_point(kinds):
             return None
         if self.ceiling and used >= self.ceiling:
-            self.asked += 1
-            words = DUE_FIRMLY if self.asked > FIRM_AFTER else DUE
-            return words.format(
+            return DUE.format(
                 used=usage.short(used),
                 ceiling=usage.short(self.ceiling),
-                asked=self.asked - 1,
                 compact=usage.short(self.compact) if self.compact else "its window",
             )
         if self.suggest and used >= self.suggest and not self.suggested:

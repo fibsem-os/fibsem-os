@@ -351,7 +351,7 @@ TOOLS: Tuple[ToolSpec, ...] = (
     ),
     ToolSpec(
         name="plan_get",
-        description="Your plan for this session, plan.md, which the operator reads on the Agent page and can edit: its sections (Brief, Playbook, Rules, Steps, Progress, What worked, Summary, or your playbook's headings), the sample from the Brief's Sample line, the Steps' boxes ({group, text, done}) and who changed it last. Read it before each step, and again after a PLAN EDITED line, a wake-up or a compaction. Empty until you write it. previous=true reads instead the newest plan an earlier session left on this experiment (session_id names one), read only, with the other sessions' ids under earlier: where a run you take over stood, its rules and its What worked; 404 no_plan when none did.",
+        description="Your plan for this session, plan.md, which the operator reads on the Agent page and can edit: its sections (Brief, Playbook, Rules, Steps, Progress, What worked, Summary, or your playbook's headings), the sample from the Brief's Sample line, the Steps' boxes ({group, text, done}) and who changed it last. Read it again after a PLAN EDITED line, a wake-up or a compaction. Empty until you write it. previous=true reads instead the newest plan an earlier session left on this experiment (session_id names one), read only, with the other sessions' ids under earlier: where a run you take over stood, its rules and its What worked; 404 no_plan when none did.",
         method="GET",
         path="/app/agent/plan",
         level="watch",

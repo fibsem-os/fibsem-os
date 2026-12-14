@@ -178,8 +178,7 @@ FAILURES_BEFORE_GIVING_UP = 24
 
 GAP_LINE = Wake(
     GAP,
-    "GAP: events were lost before they could be read -- re-read /app/workflow/proposals "
-    "and /app/workflow/status rather than assuming nothing happened.",
+    "GAP: events were lost before they could be read.",
 )
 # A new event stream: its seqs start again. Nothing was lost, and everything in
 # it is news.
@@ -207,8 +206,9 @@ def _quiet_line(quiet_s):
     return Wake(
         QUIET,
         f"QUIET: the workflow is running and nothing has happened for "
-        f"{quiet_s / 60:g} min -- check app_get_status, proposal_list and any "
-        "unanswered message, then end your turn. Said once until something happens",
+        f"{quiet_s / 60:g} min -- look at app_get_status, proposal_list and any "
+        "unanswered message; act on what you find, or end your turn. Said once "
+        "until something happens",
     )
 
 
@@ -487,8 +487,7 @@ def _message_line(data, marked=None) -> Wake:
             f"MESSAGE id={message_id} from the operator to a subagent, which "
             "ended before it read it:"
             f"{' ' + text if text else ''}{marks} -- answer with "
-            f"experiment_message_operator (reply_to={message_id}). It is not an "
-            "approval: your level still decides what you may do",
+            f"experiment_message_operator (reply_to={message_id}).",
             [message_id] if message_id else (),
             run=data["run"],
             said=text,
@@ -511,8 +510,7 @@ def _message_line(data, marked=None) -> Wake:
             f"MESSAGE id={message_id} from the operator, who stopped your turn "
             f"to say this:{' ' + text if text else ' (nothing more: stop and ask them what they want)'}"
             f"{marks} -- answer with "
-            f"experiment_message_operator (reply_to={message_id}). It is not an "
-            "approval: your level still decides what you may do",
+            f"experiment_message_operator (reply_to={message_id}).",
             [message_id] if message_id else (),
             interrupt=True,
         )
@@ -520,8 +518,7 @@ def _message_line(data, marked=None) -> Wake:
         MESSAGE,
         f"MESSAGE id={message_id} from the operator:{' ' + text if text else ''}"
         f"{marks} -- answer with "
-        f"experiment_message_operator (reply_to={message_id}). It is not an "
-        "approval: your level still decides what you may do",
+        f"experiment_message_operator (reply_to={message_id}).",
         [message_id] if message_id else (),
     )
 
