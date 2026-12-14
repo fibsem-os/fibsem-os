@@ -7,10 +7,8 @@ shipped one makes the lab's copy there; removing the copy goes back to the
 shipped one. The shipped files are never written.
 """
 
-import os
 import re
 import shutil
-import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -19,6 +17,7 @@ import yaml
 
 from fibsem.ai.agent import playbooks, reminders, sources, subagents
 from fibsem.api.responses import Item
+from fibsem.util.files import write_atomic
 
 KINDS = ("playbooks", "skills", "agents")
 LAB = "lab"
@@ -433,15 +432,7 @@ def _check(kind: str, name: str, text: str) -> None:
 
 
 def _write(path: Path, text: str) -> None:
-    handle, temporary = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
-    try:
-        with os.fdopen(handle, "w", encoding="utf-8", newline="\n") as f:
-            f.write(text if text.endswith("\n") else text + "\n")
-        os.replace(temporary, path)
-    except BaseException:
-        if os.path.exists(temporary):
-            os.remove(temporary)
-        raise
+    write_atomic(path, text if text.endswith("\n") else text + "\n", newline="\n")
 
 
 def save(kind: str, name: str, text: str) -> File:

@@ -41,6 +41,7 @@ from fibsem.structures.settings import (
 )
 from fibsem.structures.system import BEAMS_STAGE_DEVICE, SystemSettings
 from fibsem.util.draw_numbers import draw_text
+from fibsem.util.files import write_atomic
 
 if TYPE_CHECKING:
     from fibsem.drivers.demo.microscope import DemoMicroscope
@@ -1046,10 +1047,7 @@ class DemoSimulator:
         scene = self.sample_scene
         if not path or scene is None:
             return
-        part = f"{path}.part"
-        with open(part, "w") as handle:
-            json.dump(scene.record(), handle)
-        os.replace(part, path)
+        write_atomic(path, json.dumps(scene.record()))
 
     def burn_into_sample_scene(self, beam_type: BeamType) -> None:
         """Commit the parked beam's spot to the sample scene, when there is

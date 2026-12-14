@@ -57,6 +57,7 @@ from fibsem.api import discovery
 from fibsem.client.transport import ServerUnreachable, Transport
 from fibsem.server.gateway_secret import HEADER as SECRET_HEADER
 from fibsem.server.gateway_secret import take
+from fibsem.util.files import write_atomic
 
 logger = logging.getLogger(__name__)
 
@@ -993,12 +994,10 @@ def serve_for_gateway(argv: List[str], stop: threading.Event) -> int:
                 return
             time.sleep(0.05)
         discovery.DISCOVERY_DIR.mkdir(parents=True, exist_ok=True)
-        partial = DISCOVERY_FILE.with_name(DISCOVERY_FILE.name + ".partial")
-        with open(partial, "w") as f:
-            json.dump(
-                {"url": f"http://127.0.0.1:{port}", **discovery.this_process()}, f
-            )
-        partial.replace(DISCOVERY_FILE)
+        write_atomic(
+            DISCOVERY_FILE,
+            json.dumps({"url": f"http://127.0.0.1:{port}", **discovery.this_process()}),
+        )
         logger.info("The gateway's MCP listens on port %d", port)
 
     threading.Thread(target=say_where, name="mcp-served-where", daemon=True).start()

@@ -19,6 +19,8 @@ from typing import Dict, Iterable, List, Optional, Union
 
 import yaml
 
+from fibsem.util.files import write_atomic
+
 # Where the list is kept; tests and other setups point elsewhere with the
 # environment variable.
 ENV = "FIBSEM_EVALS_FOLDERS"
@@ -72,9 +74,7 @@ def read(path: Optional[Path] = None) -> List[str]:
 def _write(listed: List[str], path: Optional[Path] = None) -> None:
     path = path or list_file()
     path.parent.mkdir(parents=True, exist_ok=True)
-    temp = path.with_suffix(".tmp")
-    temp.write_text(yaml.safe_dump({KEY: listed}, sort_keys=False), encoding="utf-8")
-    temp.replace(path)
+    write_atomic(path, yaml.safe_dump({KEY: listed}, sort_keys=False))
 
 
 def add(folder: Union[Path, str], path: Optional[Path] = None) -> Path:
