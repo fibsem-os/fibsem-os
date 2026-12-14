@@ -7,6 +7,9 @@ on:
     branches: [claude/project-thread-6sq404-coverage]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   measure:
     runs-on: ubuntu-latest
@@ -30,6 +33,14 @@ jobs:
         --cov=fibsem --cov-context=test --cov-report= || true
     - name: Report
       run: python .github/scripts/coverage_redundancy.py .coverage coverage-redundancy
+    - name: Keep the report on its own branch, readable without the artifact store
+      run: |
+        mkdir -p /tmp/report && cp coverage-redundancy.md coverage-redundancy.json /tmp/report/
+        git config user.name "coverage-report" && git config user.email "coverage-report@users.noreply.github.com"
+        git checkout --orphan claude/project-thread-6sq404-coverage-report
+        git rm -rq --cached . && git clean -fdxq -e .coverage
+        cp /tmp/report/* . && git add coverage-redundancy.md coverage-redundancy.json
+        git commit -qm "Coverage redundancy report" && git push -f origin claude/project-thread-6sq404-coverage-report
     - uses: actions/upload-artifact@v7
       with:
         name: coverage-redundancy
