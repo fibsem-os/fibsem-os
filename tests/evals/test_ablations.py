@@ -41,9 +41,10 @@ def test_a_plain_run_writes_the_chain_unchanged_and_keeps_it_flat_too(
     assert set(record["files"]) == {"autolamella", "fibsem-agent"}
     assert record["mode"] == "files" and "name" not in record
     shipped = checkout / playbooks.PLAYBOOK_DIR / "autolamella.yaml"
-    assert yaml.safe_load((lab / "autolamella.yaml").read_text()) == yaml.safe_load(
-        shipped.read_text()
-    )
+    written = yaml.safe_load((lab / "autolamella.yaml").read_text())
+    # isolated: the only change, so the run loads no other playbook's skills
+    assert written.pop("session") == {"isolated": True}
+    assert written == yaml.safe_load(shipped.read_text())
     assert (keep / "autolamella.yaml").read_text() == (
         lab / "autolamella.yaml"
     ).read_text()
@@ -102,6 +103,47 @@ def test_an_ablation_loads_as_its_playbook_from_the_runs_lab(
     )
     _, lab, _ = _built(tmp_path, checkout, ablation)
     assert loaded(playbooks.load("autolamella", checkout, lab=lab))
+
+
+def test_a_run_loads_only_its_own_chain_not_the_playbooks_built_on_it(
+    tmp_path, checkout
+):
+    _, lab, _ = _built(tmp_path, checkout, ablations.Ablation(playbook="autolamella"))
+    loaded = harness_mod.session_names(
+        checkout, playbooks.load("autolamella", checkout, lab=lab)
+    )
+    assert "autolamella" in loaded.skills
+    assert "autolamella-correlative" not in loaded.skills
+    # unisolated, the same playbook also loads those built on it
+    shipped = harness_mod.session_names(
+        checkout, playbooks.load("autolamella", checkout)
+    )
+    assert "autolamella-correlative" in shipped.skills
+
+
+def test_an_ablation_on_the_base_takes_out_its_skills_and_rules(tmp_path, checkout):
+    ablation = ablations.load(
+        _file(
+            tmp_path,
+            "base-model",
+            playbook=playbooks.DEFAULT,
+            remove=["skills", "rules", "reminders"],
+        )
+    )
+    _, lab, _ = _built(tmp_path, checkout, ablation)
+    loaded = playbooks.load(playbooks.DEFAULT, checkout, lab=lab)
+    assert loaded.skills == [] and loaded.rules == [] and loaded.hooks == []
+    assert loaded.mcp == ["fibsem"] and "beam_acquire_image" in loaded.tools
+    assert harness_mod.session_names(checkout, loaded).skills == []
+
+
+def test_an_ablation_on_autolamella_keeps_the_base_skills(tmp_path, checkout):
+    ablation = ablations.load(
+        _file(tmp_path, "no-skills", playbook="autolamella", remove=["skills"])
+    )
+    _, lab, _ = _built(tmp_path, checkout, ablation)
+    loaded = playbooks.load("autolamella", checkout, lab=lab)
+    assert loaded.skills == ["fibsem-agent", "fibsem-microscope"]
 
 
 def test_set_merges_into_the_session_rather_than_replacing_it(tmp_path, checkout):

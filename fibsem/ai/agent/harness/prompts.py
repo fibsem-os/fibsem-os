@@ -125,7 +125,10 @@ def session_names(
     every playbook built on it, so the session can move on to one of them
     (autolamella to autolamella-correlative) without a restart. Else every
     playbook's of its instrument kind, as intake may set any of them. The lab's
-    own skills and subagents always, a lab copy of a shipped one replacing it."""
+    own skills and subagents always, a lab copy of a shipped one replacing it.
+    An isolated playbook's own only (`playbooks.SessionSettings.isolated`)."""
+    if playbook is not None and playbook.session.isolated:
+        return Loaded(playbook.all_skills(), playbook.all_agents())
     named = playbook is not None and playbook.name != playbooks.DEFAULT
     kind = _kind(playbook)
     found = [playbook] if named else []
@@ -205,15 +208,26 @@ def _reload_failed(error: BaseException) -> str:
     return handoff_mod.RELOAD_FAILED.format(why=why[:200] or type(error).__name__)
 
 
+# Said at the start of a session that loads no skills, whose start still
+# names them: an eval run of the bare model.
+NO_SKILLS = (
+    "This session has no skills: where these steps or your instructions "
+    "name a skill, go on without it."
+)
+
+
 def kickoff(
     resumed: bool = False,
     goal: Optional[str] = None,
     words: Optional[instruments.Texts] = None,
+    skills: bool = True,
 ) -> str:
     """The first turn: the skills, the level, and where things stand, and the
-    goal the operator gave, if any."""
+    goal the operator gave, if any. *skills* False: the session has none."""
     words = words or texts()
     prompt = words.resumed if resumed else words.start
+    if not skills:
+        prompt += "\n\n" + NO_SKILLS
     if goal:
         prompt += "\n\n" + words.goal.format(goal=goal)
     return prompt
