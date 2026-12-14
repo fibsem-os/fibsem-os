@@ -15,12 +15,12 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 import threading
 from pathlib import Path
 from typing import Any, Dict, Optional
 
 from fibsem.util import timestamps
+from fibsem.util.files import write_atomic
 
 logger = logging.getLogger(__name__)
 
@@ -91,8 +91,6 @@ class SlotRecord:
     def _write_unlocked(self, slot: Dict[str, Any]) -> None:
         try:
             self.path.parent.mkdir(parents=True, exist_ok=True)
-            partial = self.path.with_name(self.path.name + ".partial")
-            partial.write_text(json.dumps(slot, indent=2), encoding="utf-8")
-            os.replace(partial, self.path)
+            write_atomic(self.path, json.dumps(slot, indent=2))
         except OSError:
             logger.warning("The agent slot wasn't written down.", exc_info=True)

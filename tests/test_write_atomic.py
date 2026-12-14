@@ -1,6 +1,7 @@
 """A file written whole, or not at all."""
 
 import os
+from pathlib import Path
 
 import pytest
 
@@ -126,3 +127,46 @@ def test_a_mode_is_set_before_the_file_is_swapped_in(tmp_path):
 
     if os.name != "nt":
         assert path.stat().st_mode & 0o777 == 0o600
+
+
+def test_unix_line_ends_are_kept_when_asked(tmp_path):
+    path = tmp_path / "entry.md"
+
+    write_atomic(path, "one\ntwo\n", newline="\n")
+
+    assert path.read_bytes() == b"one\ntwo\n"
+
+
+def test_a_file_written_some_other_way_is_moved_into_place(tmp_path):
+    path = tmp_path / "thumbnail.png"
+    path.write_bytes(b"old")
+    staged = tmp_path / ".thumbnail-1.png"
+    staged.write_bytes(b"new")
+
+    files.replace_file(staged, path)
+
+    assert path.read_bytes() == b"new"
+    assert os.listdir(tmp_path) == ["thumbnail.png"]
+
+
+# Files that still call `os.replace` themselves, and why. A new save goes
+# through `write_atomic` or `replace_file`, which wait out a reader on Windows.
+OWN_REPLACE = {
+    "fibsem/util/files.py": "the one place that swaps",
+    "fibsem/util/app_log.py": "rolls a log over, gives up if it is open",
+    "fibsem/util/log_fields.py": "rolls a log over, gives up if it is open",
+    "fibsem/session_state.py": "moves an unreadable file aside",
+    "fibsem/server/pairing.py": "a key file, written 0600 from creation",
+    "fibsem/api/operator_token.py": "a key file, made only where none exists",
+}
+
+
+def test_saves_go_through_the_shared_swap():
+    root = Path(__file__).resolve().parents[1]
+    found = sorted(
+        str(path.relative_to(root)).replace(os.sep, "/")
+        for path in (root / "fibsem").rglob("*.py")
+        if "os.replace(" in path.read_text(encoding="utf-8")
+    )
+
+    assert set(found) <= set(OWN_REPLACE), set(found) - set(OWN_REPLACE)

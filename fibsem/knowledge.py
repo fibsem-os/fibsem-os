@@ -25,10 +25,8 @@ it was last ``checked`` and when it was ``resolved``. The App Server's routes,
 and so the agent's tools, read and write through these functions.
 """
 
-import os
 import re
 import shutil
-import tempfile
 import threading
 from dataclasses import dataclass, field
 from datetime import timedelta
@@ -38,6 +36,7 @@ from typing import Any, Dict, List, Optional, Sequence, Union
 import yaml
 
 from fibsem import paths
+from fibsem.util.files import write_atomic
 from fibsem.util.timestamps import now, now_iso, to_datetime
 
 INSTRUMENT = "instrument"
@@ -446,15 +445,7 @@ def _save(path: Path, meta: dict, text: str) -> None:
     """entry.md written whole, or not at all."""
     front = yaml.safe_dump(meta, sort_keys=False, allow_unicode=True)
     content = f"---\n{front}---\n{text.strip()}\n"
-    handle, temporary = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
-    try:
-        with os.fdopen(handle, "w", encoding="utf-8", newline="\n") as f:
-            f.write(content)
-        os.replace(temporary, path)
-    except BaseException:
-        if os.path.exists(temporary):
-            os.remove(temporary)
-        raise
+    write_atomic(path, content, newline="\n")
 
 
 def _meta(entry: Entry) -> dict:

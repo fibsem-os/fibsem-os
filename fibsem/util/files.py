@@ -28,6 +28,7 @@ def write_atomic(
     text: str,
     encoding: str = "utf-8",
     mode: Optional[int] = None,
+    newline: Optional[str] = None,
 ) -> None:
     """Write *text* to *path* so a reader, or a crash part way, never leaves
     half a file: it is written beside *path*, flushed to disk and swapped in.
@@ -36,20 +37,21 @@ def write_atomic(
     A plain ``open``, not ``mkstemp``: that makes the file 0600 and the swap
     keeps the mode, which on a PC shared between operator accounts would lock
     the next operator out. *mode* sets one where it matters, such as 0o600
-    for a file holding a token.
+    for a file holding a token. *newline* is ``open``'s: ``"\n"`` keeps
+    Unix line ends on Windows too.
     """
     path = Path(path)
     partial = path.with_name(
         f".{path.name}.{os.getpid()}.{threading.get_ident()}.partial"
     )
     try:
-        with open(partial, "w", encoding=encoding) as f:
+        with open(partial, "w", encoding=encoding, newline=newline) as f:
             f.write(text)
             f.flush()
             os.fsync(f.fileno())
         if mode is not None:
             os.chmod(partial, mode)
-        _replace(partial, path)
+        replace_file(partial, path)
     except BaseException:
         try:
             os.remove(partial)
@@ -58,7 +60,12 @@ def write_atomic(
         raise
 
 
-def _replace(partial: Path, path: Path) -> None:
+def replace_file(partial: Union[str, Path], path: Union[str, Path]) -> None:
+    """Move *partial*, written whole beside *path*, into its place: for a file
+    written some other way than `write_atomic` (bytes streamed in, an image a
+    library saved). On Windows the swap is tried again while another process
+    holds *path* open; a failure raises and leaves *partial* for the caller.
+    """
     started = time.monotonic()
     wait = REPLACE_WAIT_S
     tries = 0

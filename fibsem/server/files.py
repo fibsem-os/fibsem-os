@@ -22,6 +22,7 @@ from pypdf import PdfReader
 
 from fibsem.analysis.root import FileRefusal, resolve
 from fibsem.api.responses import Refusal, refused
+from fibsem.util.files import replace_file
 
 TEXT_SUFFIXES = (".yaml", ".yml", ".json", ".jsonl", ".log", ".md", ".csv", ".txt")
 # Read as the text on its pages (pypdf); figures and scanned pages carry none.
@@ -603,7 +604,7 @@ class Upload:
     def finish(self) -> Dict[str, Any]:
         """The file in place, as the files listing gives it."""
         self._file.close()
-        os.replace(self._partial, self.path)
+        replace_file(self._partial, self.path)
         return _entry(self.root, self.path)
 
     def cancel(self) -> None:

@@ -28,7 +28,6 @@ the transcript, not in the experiment (`agent_files`).
 """
 
 import logging
-import os
 import re
 from dataclasses import asdict, is_dataclass
 from datetime import datetime, timedelta
@@ -48,6 +47,7 @@ from fibsem.server.auth import (
     require_level,
 )
 from fibsem.server.bodies import PlanAppendBody, PlanBody, PlanSectionBody, PlanStepBody
+from fibsem.util.files import write_atomic
 
 logger = logging.getLogger(__name__)
 
@@ -353,9 +353,7 @@ class PlanStore:
             return
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
-            partial = path.with_name(path.name + ".partial")
-            partial.write_text(render(sections), encoding="utf-8")
-            os.replace(partial, path)
+            write_atomic(path, render(sections))
         except OSError:
             logger.warning("could not write the plan %s", path, exc_info=True)
 

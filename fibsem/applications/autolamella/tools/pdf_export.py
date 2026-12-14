@@ -22,6 +22,8 @@ import time
 from pathlib import Path
 from typing import List, Optional, Sequence, Union
 
+from fibsem.util.files import replace_file
+
 # A browser to use instead of looking for one: a facility's own, or a test's.
 BROWSER_ENV = "FIBSEM_PDF_BROWSER"
 TIMEOUT_S = 60.0
@@ -132,7 +134,8 @@ def html_to_pdf(
     finally:
         _stop(process)
         shutil.rmtree(profile, ignore_errors=True)
-    _replace(part, pdf_path)
+    # On Windows the browser's handle on the old PDF can outlive it a moment.
+    replace_file(part, pdf_path)
     return pdf_path
 
 
@@ -209,19 +212,6 @@ def _complete(path: Path) -> bool:
             return b"%%EOF" in f.read()
     except OSError:
         return False
-
-
-def _replace(part: Path, final: Path) -> None:
-    """Move the finished PDF into place. On Windows the browser's handle can
-    outlive it for a moment."""
-    for attempt in range(10):
-        try:
-            os.replace(part, final)
-            return
-        except PermissionError:
-            if attempt == 9:
-                raise
-            time.sleep(0.2)
 
 
 def _remove(path: Path) -> None:

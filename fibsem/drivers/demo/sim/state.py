@@ -19,6 +19,7 @@ from fibsem.drivers.demo.sim import faults as sim_faults
 from fibsem.drivers.demo.sim.scene import MilledRegion, SampleScene
 from fibsem.drivers.demo.sim.view import BeamCut
 from fibsem.structures.settings import FibsemStagePosition
+from fibsem.util.files import write_atomic
 
 logger = logging.getLogger(__name__)
 
@@ -177,10 +178,7 @@ def save(scene: SampleScene, path: str) -> None:
     """Write the sample's state to `path`, whole or not at all."""
     folder = os.path.dirname(os.path.abspath(path))
     os.makedirs(folder, exist_ok=True)
-    partial = f"{path}.part"
-    with open(partial, "w") as f:
-        json.dump(dump(scene), f)
-    os.replace(partial, path)
+    write_atomic(path, json.dumps(dump(scene)))
 
 
 def read(scene: SampleScene, path: str) -> Optional[dict]:
