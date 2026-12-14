@@ -8,15 +8,21 @@ where they go, or post. The bot token is never served or taken here; it is
 """
 
 import dataclasses
-from typing import Any, Dict
+from typing import Any, Dict, List
 
 import httpx
 from fastapi import APIRouter, Body, Depends, Request
 
 from fibsem.alerts import send_test
+from fibsem.alerts.rules import EVENTS
 from fibsem.alerts.service import TOKEN_ENV, slack_token
 from fibsem.alerts.slack import SlackError
-from fibsem.api.responses import NotificationSettings, NotificationTest, answer
+from fibsem.api.responses import (
+    NotificationEvent,
+    NotificationSettings,
+    NotificationTest,
+    answer,
+)
 from fibsem.config import (
     NotificationPreferences,
     load_user_preferences,
@@ -37,13 +43,32 @@ def _view() -> NotificationSettings:
         settings=load_user_preferences().install.notifications,
         token_set=bool(slack_token()),
         token_from=TOKEN_ENV,
+        events=[NotificationEvent(name, label) for name, label in EVENTS.items()],
     )
+
+
+def _events(value: Any) -> List[str]:
+    """The ticked events, each one fibsemOS posts; refuses anything else."""
+    if not isinstance(value, list) or not all(isinstance(e, str) for e in value):
+        raise refusal_error(422, "wrong_type", "'events' is a list of event names.")
+    unknown = [e for e in value if e not in EVENTS]
+    if unknown:
+        raise refusal_error(
+            422,
+            "unknown_event",
+            f"No event {unknown[0]!r}; the events are {', '.join(EVENTS)}.",
+        )
+    # Each once, in the order Settings lists them.
+    return [e for e in EVENTS if e in value]
 
 
 def _checked(body: Dict[str, Any]) -> Dict[str, Any]:
     """The fields of *body*, each the type its setting is; refuses anything else."""
     changes = {}
     for key, value in body.items():
+        if key == "events":
+            changes[key] = _events(value)
+            continue
         kind = _TYPES.get(_FIELDS.get(key, ""))
         if kind is None:
             raise refusal_error(422, "unknown_field", f"No setting {key!r}.")
@@ -68,7 +93,8 @@ def build_notifications_router() -> APIRouter:
 
     @router.get("", response_model=NotificationSettings)
     def get_notifications():
-        """This instrument's settings, and whether the token is set."""
+        """This instrument's settings, whether the token is set, and the
+        events that can be ticked."""
         return answer(_view())
 
     @router.put("", response_model=NotificationSettings)

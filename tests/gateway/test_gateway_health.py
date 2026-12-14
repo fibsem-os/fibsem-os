@@ -185,8 +185,10 @@ def test_a_call_running_long_is_slow_then_not_answering_but_a_mill_is_not():
     move = {"call": "move_absolute", "since": now - 200}
     assert h.microscope_health(_stage(running=[move]), now)[0] == h.SLOW
     move["since"] = now - 700
+    assert h.microscope_health(_stage(running=[move]), now)[0] == h.SLOW
+    move["since"] = now - 1300
     status, detail = h.microscope_health(_stage(running=[move]), now)
-    assert status == h.NOT_ANSWERING and "stage.move_absolute" in detail
+    assert status == h.NOT_ANSWERING and "stage.move_absolute is stuck" in detail
     mill = {"call": "run", "since": now - 3600, "long": True}
     answer = {"connected": True, "services": {"milling": {"running": [mill]}}}
     assert h.microscope_health(answer, now)[0] == h.OK
@@ -245,3 +247,62 @@ def test_a_microscope_another_program_is_also_connected_to_is_shared():
     app.answers["/microscope/health"] = (200, {**HEALTHY, "halted": "door open"})
     w.check_microscope()
     assert w.state().microscope.status == h.HALTED
+
+
+def test_each_change_of_status_is_told_once():
+    w, app, _, _, _ = watch()
+    app.answers["/microscope/health"] = (200, HEALTHY)
+    told = []
+    w.on_change.append(lambda *change: told.append(change))
+    w.check_app()
+    w.check_microscope()
+    w.check_microscope()
+    app.answers["/microscope/health"] = h.Unreachable("timed out")
+    w.check_microscope()
+    w.check_microscope()
+    assert [(piece, now) for piece, _, now, _ in told] == [
+        ("app", h.OK),
+        ("microscope", h.OK),
+        ("microscope", h.NOT_ANSWERING),
+    ]
+
+
+def test_the_gateway_says_on_slack_when_the_microscope_stops_and_answers_again(
+    tmp_path, monkeypatch
+):
+    from fibsem.gateway import gateway as g
+
+    posted = []
+
+    class Now:
+        def __init__(self, target, args, **kw):
+            self.run = lambda: target(*args)
+
+        def start(self):
+            self.run()
+
+    monkeypatch.setattr(g, "post_event", posted.append)
+    monkeypatch.setattr(g.threading, "Thread", Now)
+    w, app, _, _, _ = watch()
+    app.answers["/microscope/health"] = (200, HEALTHY)
+    g.Gateway(
+        home=tmp_path,
+        app_registry=lambda: {},
+        last=lambda: None,
+        recent=lambda: [],
+        new_folder=lambda: str(tmp_path),
+        configurations=lambda: [],
+        discovery=lambda: None,
+        health=w,
+    )
+    w.check_app()
+    w.check_microscope()
+    app.answers["/microscope/health"] = h.Unreachable("timed out")
+    w.check_microscope()
+    app.answers["/microscope/health"] = (200, HEALTHY)
+    w.check_microscope()
+    assert [a.headline for a in posted] == [
+        "The microscope isn't answering",
+        "The microscope answers again",
+    ]
+    assert {a.kind for a in posted} == {"microscope_not_answering"}

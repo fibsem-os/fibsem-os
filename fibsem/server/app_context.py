@@ -26,6 +26,7 @@ from fibsem.api.responses import (
     ImagePayload,
     ItemDetail,
     ItemStack,
+    Notified,
     Queue,
     QueueEntry,
     Refusal,
@@ -1077,6 +1078,16 @@ class AppContext:
         if not isinstance(result, Refusal):
             result["id"] = message_id
         return result
+
+    def notify_operator(
+        self, text: str, image: Optional[Callable[[], Optional[bytes]]] = None
+    ) -> Notified:
+        """Send the agent's notification to Slack through the session's
+        alerts (`fibsem.alerts.Alerts.notify`): where it went, or why not."""
+        alerts = getattr(self._session, "alerts", None)
+        if alerts is None:
+            return Notified(False, why="Slack notifications don't run here")
+        return alerts.notify(text, image)
 
     def _note(
         self, text: str, item_name: Optional[str], **fields: Any

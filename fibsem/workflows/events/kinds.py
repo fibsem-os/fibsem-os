@@ -147,6 +147,11 @@ AGENT_NOTE = _kind("agent_note", NOTES, "The agent's note.", legacy=True)
 AGENT_STOP = _kind("agent_stop", NOTES, "The agent stopped something.", legacy=True)
 AGENT_REFUSED = _kind("agent_refused", NOTES, "A call refused.", legacy=True)
 AGENT_CALLED = _kind("agent_called", NOTES, "The agent called the App Server.")
+AGENT_NOTIFIED = _kind(
+    "agent_notified",
+    NOTES,
+    "The agent's notification to Slack: what it said, and where it went or why not.",
+)
 WORKFLOW_STOP = _kind("workflow_stop", NOTES, "A stop.", legacy=True)
 
 # --- the agent and its session -----------------------------------------------------

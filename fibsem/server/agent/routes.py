@@ -8,7 +8,9 @@ from fastapi import FastAPI
 from fibsem.ai.agent.files import AgentFiles
 from fibsem.server.agent.call_names import build_call_names_router
 from fibsem.server.agent.handoff import build_agent_handoff_router
+from fibsem.server.agent.notify import build_agent_notify_router
 from fibsem.server.agent.plan import PlanStore, build_agent_plan_router
+from fibsem.server.agent.record import cited_evidence
 from fibsem.server.agent.requests import RequestStore, build_request_router
 from fibsem.server.agent.review import (
     build_agent_review_router,
@@ -57,6 +59,14 @@ def mount_agent_routes(
     app.include_router(build_request_router(app.state.requests))
     # The agent's own report of its session: model, goal, budget, spend.
     app.include_router(build_agent_session_router(emit, app_context.set_agent_session))
+    # Its notification to the operator, on Slack: the one way its words go there.
+    app.include_router(
+        build_agent_notify_router(
+            app_context.notify_operator,
+            emit,
+            lambda request: cited_evidence(app_context, request),
+        )
+    )
     # Where each session's plan and transcript go: its own folder, linked
     # both ways to the experiment it works on.
     app.state.agent_files = AgentFiles(

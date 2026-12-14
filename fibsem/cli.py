@@ -660,6 +660,14 @@ def cmd_notify(args) -> int:
         print(
             f"Slack notifications: {state}. Channel: {channel}. {alerts.service.TOKEN_ENV}: {token}."
         )
+        agent = "yes" if settings.agent else "no"
+        ticked = [
+            label
+            for name, label in alerts.rules.EVENTS.items()
+            if name in settings.events
+        ]
+        print(f"The agent may notify: {agent}.")
+        print(f"Tell me when: {'; '.join(ticked) if ticked else 'nothing'}.")
         return 0
     channel_id = alerts.send_test(settings)
 

@@ -61,6 +61,7 @@ LEAD_ONLY = frozenset(
         "review_close",
         "experiment_add_note",
         "experiment_message_operator",
+        "notify_operator",
         "request_create",
         "request_withdraw",
         "knowledge_write",

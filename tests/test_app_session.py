@@ -337,8 +337,9 @@ def test_who_can_answer_is_what_is_attached_and_the_agent_at_drive(fake_hosting)
     """A window attaches the operator; the agent can answer while the App
     Server serves it at Drive and it is listening. Nobody, with neither: a
     supervised question still waits, for someone to come back."""
+    from fibsem import liveness
     from fibsem.acting import AGENT, OPERATOR
-    from fibsem.server.access.levels import AGENT_LISTENING_S, AgentLevel
+    from fibsem.server.access.levels import AgentLevel
 
     session = AppSession()
     assert session.deciders() == ()
@@ -355,7 +356,7 @@ def test_who_can_answer_is_what_is_attached_and_the_agent_at_drive(fake_hosting)
     assert session.deciders() == (), "at Drive, but never heard: nobody listening"
     session.app_server.seen = 3.0
     assert session.deciders() == (AGENT,)
-    session.app_server.seen = AGENT_LISTENING_S + 1
+    session.app_server.seen = liveness.lost_s() + 1
     assert session.deciders() == (), "gone quiet: it waits for the agent to return"
     session.app_server.seen = 3.0
     session.stop_app_server()

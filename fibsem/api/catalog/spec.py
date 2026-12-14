@@ -315,6 +315,7 @@ GROUP_TITLES: Dict[str, str] = {
     "proposal": "Proposal",
     "request": "Request",
     "knowledge": "Knowledge",
+    "notify": "Notify",
 }
 
 # Watch tools that write a record (a note, a request) rather than only read.
@@ -322,6 +323,7 @@ _WRITES_AT_WATCH = frozenset(
     {
         "experiment_add_note",
         "experiment_message_operator",
+        "notify_operator",  # a post to Slack, on the record
         "knowledge_write",  # the microscope's knowledge base, not the experiment
         "server_report_session",  # the agent's own session, on the record
         "plan_set_section",  # the session's plan.md, in its own folder
@@ -385,6 +387,7 @@ NEAR_FOCUS = (
 # Titles the name, read out, gets wrong.
 _TITLES: Dict[str, str] = {
     "beam_auto_brightness_contrast": "Beam: Auto brightness and contrast",
+    "notify_operator": "Notify the operator",
 }
 
 

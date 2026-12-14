@@ -7,6 +7,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
+from fibsem import liveness
 from fibsem.ai.agent import (
     aside,
     mirror,
@@ -19,14 +20,15 @@ from fibsem.ai.agent.harness.settings import (
     IDLE_GRACE_S,
     STEP_ENDED,
     TRANSCRIPT_TEXT,
-    TURN_QUIET_S,
     log,
 )
 from fibsem.ai.agent.harness.show import _origin, _short, _show
 from fibsem.ai.agent.harness.watcher import TurnEnd
 
 # A turn's end when the CLI went idle without answering its prompt, or sent
-# nothing for `TURN_QUIET_S`: the run carries on, waiting for the next wake.
+# nothing until it was stuck (`fibsem.liveness.stuck_s`, with no call running:
+# a backstop for a CLI that doesn't say when it is idle): the run carries on,
+# waiting for the next wake.
 IDLE_UNANSWERED = "idle_unanswered"
 QUIET_TOO_LONG = "quiet_too_long"
 
@@ -251,7 +253,7 @@ class SdkAgent:
     def _wait_s(self) -> float:
         """How long a turn waits for the CLI's next message: not long once
         the CLI says it is idle."""
-        return IDLE_GRACE_S if self.cli_state == "idle" else TURN_QUIET_S
+        return IDLE_GRACE_S if self.cli_state == "idle" else liveness.stuck_s()
 
     def _own_turn_ended(self, result) -> None:
         """A turn the CLI started itself ended: its spend is known."""
@@ -336,8 +338,8 @@ class SdkAgent:
             self._states_missing_told = True
             log.warning(
                 "The CLI doesn't say when it is idle (an older version?): a "
-                "turn it never answers ends only after %.0f min with nothing.",
-                TURN_QUIET_S / 60,
+                "turn it never answers ends only once it is %s.",
+                liveness.stuck_words(),
             )
         end.error = error
         # The context first: while the CLI is asked, the turn's tokens are
@@ -370,7 +372,7 @@ class SdkAgent:
 
     def _unanswered(self) -> TurnEnd:
         """No result will come for the turn: the CLI is idle, or has sent
-        nothing for `TURN_QUIET_S`."""
+        nothing until it was stuck."""
         if self.cli_state == "idle":
             log.warning(
                 "The CLI is idle and never answered the turn; it ends, and "
@@ -378,9 +380,8 @@ class SdkAgent:
             )
             return TurnEnd(subtype=IDLE_UNANSWERED)
         log.warning(
-            "The CLI sent nothing for %.0f min (%s); the turn ends, and the "
-            "next wake starts a new one.",
-            TURN_QUIET_S / 60,
+            "The CLI is %s (%s); the turn ends, and the next wake starts a new one.",
+            liveness.stuck_words(),
             self.cli_state or "no state said",
         )
         return TurnEnd(subtype=QUIET_TOO_LONG)

@@ -55,6 +55,7 @@ SILENT = frozenset(
         "agent_called",
         "agent_messages_read",
         "agent_note",
+        "agent_notified",
         "agent_refused",
         "agent_sample_set",
         "agent_session_budget",

@@ -359,7 +359,7 @@ def test_a_turn_the_idle_cli_never_answers_ends(runs, monkeypatch):
 def test_a_running_cli_is_waited_for_until_it_is_quiet_too_long(runs, monkeypatch):
     pytest.importorskip("claude_agent_sdk")
     monkeypatch.setattr(harness_mod.sdk_agent, "IDLE_GRACE_S", 0.05)
-    monkeypatch.setattr(harness_mod.sdk_agent, "TURN_QUIET_S", 0.3)
+    monkeypatch.setattr(harness_mod.sdk_agent.liveness, "stuck_s", lambda: 0.3)
     agent, cli = _agent(runs)
     cli.turns.append([_state("running")])
     start = time.monotonic()
@@ -374,7 +374,7 @@ def test_a_quiet_turn_with_a_call_running_waits_for_the_call(runs, monkeypatch):
     pytest.importorskip("claude_agent_sdk")
     from claude_agent_sdk import AssistantMessage, ToolUseBlock
 
-    monkeypatch.setattr(harness_mod.sdk_agent, "TURN_QUIET_S", 0.05)
+    monkeypatch.setattr(harness_mod.sdk_agent.liveness, "stuck_s", lambda: 0.05)
     agent, cli = _agent(runs)
     cli.turns.append(
         [AssistantMessage([ToolUseBlock("c1", "Bash", {"command": "sleep"})], "opus")]
@@ -396,7 +396,7 @@ def test_without_states_a_held_turn_of_the_clis_is_taken_as_this_ones(
     # A CLI that never says its state: once it is quiet too long, the turn
     # of its own that ended last is the one that took the prompt.
     pytest.importorskip("claude_agent_sdk")
-    monkeypatch.setattr(harness_mod.sdk_agent, "TURN_QUIET_S", 0.05)
+    monkeypatch.setattr(harness_mod.sdk_agent.liveness, "stuck_s", lambda: 0.05)
     agent, cli = _agent(runs)
     own = []
     agent.on_own_turn = own.append

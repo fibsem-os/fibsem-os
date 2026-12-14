@@ -19,6 +19,7 @@ import time
 from dataclasses import dataclass, field, replace
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
+from fibsem import liveness
 from fibsem.api.discovery import read_discovery_file
 from fibsem.api.operator_token import read_operator_token
 from fibsem.drivers import sharing
@@ -70,10 +71,10 @@ APP_TIMEOUT_S = 5.0
 STARTING_MAX_S = 180.0
 MICROSCOPE_TIMEOUT_S = 5.0
 # A call on a device (not a long command, which may run for minutes) running
-# longer than these: slow, then not answering. A call waiting on a lock another
-# holds counts too, hence the long second limit.
+# longer than this is slow; once it is stuck (`fibsem.liveness.stuck_s`), not
+# answering. A call waiting on a lock another holds counts too, hence the long
+# second limit.
 CALL_SLOW_S = 120.0
-CALL_HUNG_S = 600.0
 # A driver error with no success after it, this recent: a fault.
 ERROR_RECENT_S = 30 * 60.0
 
@@ -156,8 +157,11 @@ def _calls(answer: Dict[str, Any], now: float) -> Tuple[str, Optional[str]]:
             age = now - float(call.get("since") or now)
             if longest is None or age > longest[0]:
                 longest = (age, f"{name}.{call.get('call')}")
-    if longest is not None and longest[0] > CALL_HUNG_S:
-        return NOT_ANSWERING, f"{longest[1]} has run for {_ago(longest[0])}."
+    if longest is not None and longest[0] > liveness.stuck_s():
+        return (
+            NOT_ANSWERING,
+            f"{longest[1]} is stuck: it has run for {_ago(longest[0])}.",
+        )
     for name, heard in parts:
         at = heard.get("last_error_at")
         ok = heard.get("last_ok")
@@ -220,6 +224,9 @@ class HealthWatch:
         # The gateway's run (pid, since) whose App Server has answered.
         self._answered: Optional[Tuple[Any, Any]] = None
         self._closed = threading.Event()
+        # Told of each change of status, outside the lock: (piece, from, to,
+        # detail), the piece ``app`` or ``microscope``.
+        self.on_change: List[Callable[[str, str, str, Any], None]] = []
 
     # -- reading -----------------------------------------------------------
 
@@ -249,7 +256,8 @@ class HealthWatch:
                     since=since,
                 ),
             )
-            if status != was.status:
+            changed = status != was.status
+            if changed:
                 log = (
                     logger.info if status in (OK, STOPPED, STARTING) else logger.warning
                 )
@@ -262,6 +270,12 @@ class HealthWatch:
                         "detail": detail,
                     }
                 )
+        if changed:
+            for told in list(self.on_change):
+                try:
+                    told(which.strip("_"), was.status, status, detail)
+                except Exception:  # noqa: BLE001 - the watch never dies
+                    logger.exception("Telling of a health change failed")
 
     def _found(self) -> Optional[dict]:
         try:

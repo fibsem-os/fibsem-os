@@ -10,7 +10,8 @@ the level and writes the slot down. The token goes once, in that answer, to
 the Hub, which keeps it in memory only.
 
 The Hub renews the slot every ``lease_s / 3``. While it does, or within
-``grace_s`` of the last renewal, the session keeps the slot and its level.
+``grace_s`` of the last renewal (lost, `fibsem.liveness`), the session keeps
+the slot and its level.
 After that the gateway sets Watch, unpairs the token and frees the slot.
 The same session can come back (``rejoin``) with that token: it gets a new
 one and the level it last ran at, unless the computer changed the level since,
@@ -28,7 +29,7 @@ import time
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, Optional
 
-from fibsem import config
+from fibsem import liveness
 from fibsem.gateway import slot as slot_mod
 from fibsem.gateway.gateway import GatewayRefused
 from fibsem.gateway.host import call_host
@@ -38,13 +39,11 @@ from fibsem.util import timestamps
 
 logger = logging.getLogger(__name__)
 
-__all__ = ["HUB", "LEASE_S", "GRACE_S", "HubAgents"]
+__all__ = ["HUB", "LEASE_S", "HubAgents"]
 
 HUB = "hub"
 # The Hub renews every third of this.
 LEASE_S = 30.0
-# The default for ``install.gateway.hub_agent_grace_s``.
-GRACE_S = 120.0
 # While a hub agent holds the slot, the App Server's level is read this often.
 LEVEL_READ_S = 5.0
 MAX_SESSION_ID = 128
@@ -62,13 +61,6 @@ NOT_READY = "not_ready"
 
 def _hash(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
-
-
-def _grace_from_preferences() -> float:
-    try:
-        return float(config.load_user_preferences().install.gateway.hub_agent_grace_s)
-    except Exception:  # noqa: BLE001 - an unreadable file is the default
-        return GRACE_S
 
 
 @dataclass
@@ -109,7 +101,7 @@ class HubAgents:
     ) -> None:
         self._agent = agent
         self._tokens = tokens
-        self._grace = grace_s or _grace_from_preferences
+        self._grace = grace_s or liveness.lost_s
         self._clock = clock
         self._lock = threading.Lock()
         self._held: Optional[_Held] = None
@@ -121,7 +113,7 @@ class HubAgents:
         try:
             return max(LEASE_S, float(self._grace()))
         except (TypeError, ValueError):
-            return GRACE_S
+            return liveness.LOST_MIN * 60
 
     def _forget_old(self) -> None:
         """A hub slot written down before this gateway started: its session
@@ -343,7 +335,7 @@ class HubAgents:
                 self._end(
                     held,
                     LOST_SLOT,
-                    f"not renewed for {self.grace_s / 60:.0f} min",
+                    liveness.lost_words(self.grace_s),
                     "The Hub went quiet: the instrument is at Watch.",
                 )
                 held.lapsed = True

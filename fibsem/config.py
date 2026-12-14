@@ -503,9 +503,6 @@ class GatewayPreferences:
     # Agents on this computer find it by gateway.json, whatever the port; a second
     # computer's SSH forward names it.
     port: int = 8010
-    # How long an agent a paired Hub runs keeps the slot and its level after
-    # the Hub's last renewal (fibsem.gateway.hub_agent); then Watch.
-    hub_agent_grace_s: float = 120.0
     # What a paired Hub may do to this computer's agent from its own Agent page
     # (fibsem.gateway.hub_remote): "off" for reads only; else it may message,
     # answer and stop the agent, and raise its level as far as this one
@@ -524,10 +521,38 @@ class GatewayPreferences:
 
 
 @dataclass
+class LivenessPreferences:
+    """When a part has gone (``fibsem.liveness``): lost after ``lost_min``
+    with no answer, stuck after ``stuck_min`` with nothing moving."""
+
+    lost_min: float = 5.0
+    stuck_min: float = 20.0
+
+
+# Retired ``gateway.hub_agent_grace_s`` and its old default: a file that set
+# another value, and has no ``liveness`` yet, keeps it as ``lost_min``.
+_OLD_GRACE = ("hub_agent_grace_s", 120.0)
+
+
+def _liveness(d: dict, gateway: dict) -> "LivenessPreferences":
+    """The liveness section, made from an older file's Hub grace the first
+    time it is read when that was changed from its default."""
+    if not d:
+        key, default = _OLD_GRACE
+        try:
+            grace = float(gateway.get(key, default))
+        except (TypeError, ValueError):
+            grace = default
+        if grace != default:
+            d = {"lost_min": grace / 60}
+    return _sub_from_dict(LivenessPreferences, d)
+
+
+@dataclass
 class NotificationPreferences:
     """Messages to Slack for someone away from this instrument
-    (``fibsem.alerts``): what needs an answer, the agent's messages, what
-    failed and, when asked for, a finished run.
+    (``fibsem.alerts``): what the agent sends with its notify tool, and the
+    events ticked in ``events``.
 
     Off unless enabled and the ``FIBSEM_SLACK_TOKEN`` environment variable is
     set; the token is never stored here. A section that can't be read is these
@@ -539,16 +564,45 @@ class NotificationPreferences:
     # which survives a rename. The ID wins when both are set.
     channel: str = ""
     channel_id: str = ""
-    # How long an ask waits for someone at the computer before anyone is told.
+    # How long a run waits on an answer before anyone is told.
     wait_minutes: float = 5.0
-    answers: bool = True
-    messages: bool = True
-    failures: bool = True
-    run_finished: bool = False
+    # The agent may notify (its notify_operator tool).
+    agent: bool = True
+    # The events that post, by name (`fibsem.alerts.rules.EVENTS`); none by
+    # default. Retired: ``answers``, ``messages``, ``failures`` and
+    # ``run_finished``, which an older file's events are made from.
+    events: List[str] = field(default_factory=list)
     images: bool = False
     # The web app's address as the reader reaches it, for the Open button;
     # empty sends no button.
     link: str = ""
+
+
+# The events an older notifications section's switches stood for, each with
+# the switch's old default: a file with no ``events`` gets these.
+_OLD_NOTIFICATIONS = {
+    "failures": (True, ("run_failed", "run_stalled", "agent_action_failed")),
+    "run_finished": (False, ("run_finished",)),
+    "answers": (True, ("run_waiting",)),
+}
+
+
+def _notifications(d: dict) -> "NotificationPreferences":
+    """The notifications section, with an older one's switches turned into
+    ``events`` the first time it is read."""
+    d = dict(d)
+    if d and "events" not in d:
+        d["events"] = [
+            event
+            for key, (default, events) in _OLD_NOTIFICATIONS.items()
+            if d.get(key, default)
+            for event in events
+        ]
+    found = _sub_from_dict(NotificationPreferences, d)
+    if not isinstance(found.events, list):
+        found.events = []
+    found.events = [str(e) for e in found.events if isinstance(e, str)]
+    return found
 
 
 @dataclass
@@ -569,6 +623,7 @@ class InstallPreferences:
     notifications: NotificationPreferences = field(
         default_factory=NotificationPreferences
     )
+    liveness: LivenessPreferences = field(default_factory=LivenessPreferences)
     # The folder of each driver's vendor library on this computer, by driver name
     # (``fibsem.vendor_libraries``).
     vendor_libraries: Dict[str, str] = field(default_factory=dict)
@@ -582,8 +637,8 @@ class InstallPreferences:
 # agent_server_enabled, napari_overview_tab, overview_canvas_tab,
 # proposer_reviewer_workflow_enabled, coincidence_milling_enabled, connection_chip),
 # `display.toasts_enabled`, `experiment.last_experiment_path`,
-# `reporting.crash_reporting_enabled`, `reporting.sentry_dsn`, `app_server.devices`
-# and `hooks`.
+# `reporting.crash_reporting_enabled`, `reporting.sentry_dsn`, `app_server.devices`,
+# `gateway.hub_agent_grace_s` (now `liveness.lost_min`) and `hooks`.
 _OLD_SECTIONS = {
     "display": {
         "sound_enabled": "qt",
@@ -657,11 +712,13 @@ class UserPreferences:
         app_server.update(sections["install"].pop("app_server", None) or {})
         notifications = sections["install"].pop("notifications", None) or {}
         gateway = sections["install"].pop("gateway", None) or {}
+        liveness = sections["install"].pop("liveness", None) or {}
         sections["install"].pop("hub", None)  # once here; now in hub.yaml
         install = _sub_from_dict(InstallPreferences, sections["install"])
         install.app_server = _sub_from_dict(AppServerPreferences, app_server)
         install.gateway = _sub_from_dict(GatewayPreferences, gateway)
-        install.notifications = _sub_from_dict(NotificationPreferences, notifications)
+        install.notifications = _notifications(notifications)
+        install.liveness = _liveness(liveness, gateway)
         return cls(
             shared=_sub_from_dict(SharedPreferences, sections["shared"]),
             qt=_sub_from_dict(QtPreferences, sections["qt"]),

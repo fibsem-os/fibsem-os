@@ -18,7 +18,7 @@ from typing import Any, Callable, Dict, List, Optional
 
 import httpx
 
-from fibsem.alerts.rules import Alert
+from fibsem.alerts.rules import AGENT, Alert
 
 logger = logging.getLogger(__name__)
 
@@ -52,14 +52,22 @@ def _cut(text: str, limit: int = SECTION_LIMIT) -> str:
 def blocks(
     alert: Alert, link: str = "", file_id: Optional[str] = None
 ) -> List[Dict[str, Any]]:
-    """The message: headline, its lines, the picture, where it happened, and a
-    button to the page it is answered on."""
-    out: List[Dict[str, Any]] = [
+    """The message: who it is from, the headline, its lines, the picture,
+    where it happened, and a button to the page it is answered on."""
+    out: List[Dict[str, Any]] = []
+    if alert.sender:
+        out.append(
+            {
+                "type": "context",
+                "elements": [{"type": "mrkdwn", "text": _cut(escape(alert.sender))}],
+            }
+        )
+    out.append(
         {
             "type": "section",
             "text": {"type": "mrkdwn", "text": _cut(f"*{escape(alert.headline)}*")},
         }
-    ]
+    )
     if alert.lines:
         text = "\n".join(escape(line) for line in alert.lines)
         out.append({"type": "section", "text": {"type": "mrkdwn", "text": _cut(text)}})
@@ -93,6 +101,13 @@ def blocks(
             }
         )
     return out
+
+
+def notice_text(alert: Alert) -> str:
+    """The message's plain text, for a phone's notification: who it is from,
+    then the headline, or the agent's own words when it is the agent's."""
+    said = alert.lines[0] if alert.kind == AGENT and alert.lines else alert.headline
+    return _cut(escape(f"{alert.sender}: {said}" if alert.sender else said))
 
 
 class SlackChannel:
@@ -147,7 +162,7 @@ class SlackChannel:
             json={
                 "channel": self._channel,
                 # What a phone's notification and a screen reader show.
-                "text": alert.headline,
+                "text": notice_text(alert),
                 "blocks": blocks(alert, self._link, file_id),
                 "unfurl_links": False,
             },

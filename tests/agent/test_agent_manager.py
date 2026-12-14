@@ -111,11 +111,13 @@ def test_a_new_session_has_its_own_folder_with_its_record(make):
     [("0", "stopped"), ("2", "its budget is spent"), ("fatal", "can't answer")],
 )
 def test_an_agent_that_ends_for_good_is_not_restarted(make, plan, why):
-    mgr, env = make(plan)
+    told = []
+    mgr, env = make(plan, gave_up=lambda *a: told.append(a))
     agent = start(mgr, env)
     until(lambda: agent.state == "ended", mgr)
     assert why in agent.ended
     assert len(runs(agent)) == 1
+    assert told == [], "an end it reported itself is its own record's"
 
 
 def test_an_agent_whose_app_went_away_resumes_the_same_session_once_it_answers(make):
@@ -182,10 +184,14 @@ def test_a_restart_budget_frees_up_after_an_hour(tmp_path):
 
 
 def test_a_crash_is_resumed_once_an_hour(make):
-    mgr, env = make("crash,crash,wait")
+    told = []
+    mgr, env = make(
+        "crash,crash,wait", gave_up=lambda microscope, sid: told.append(microscope)
+    )
     agent = start(mgr, env)
     until(lambda: agent.state == "ended", mgr)
     assert agent.ended == "restarts used up"
+    assert told == ["arctis-1"], "told once its restarts are used up"
     assert len(runs(agent)) == 2
     assert "exit_code" not in runs(agent)[1], "a crash records nothing"
 
