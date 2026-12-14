@@ -18,13 +18,14 @@ side effects on the directory it opens, and it touches no Qt.
 from __future__ import annotations
 
 import bisect
+import json
 import logging
 import math
 import re
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path, PurePosixPath, PureWindowsPath
-from typing import Any, Dict, Iterator, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from fibsem.util.timestamps import wall_time_of
 from fibsem.workflows.events import kinds as event_kinds
@@ -37,15 +38,13 @@ from fibsem.workflows.proposals import kind_label
 
 logger = logging.getLogger(__name__)
 
-LOGFILE_NAME = "logfile.log"
-
-# `2026-09-13 20:02:40,521 — root — DEBUG — get:748 — {...}`
-_HEADER = re.compile(
-    r"^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2},\d{3}) — (.*?) — ([A-Z]+) — (.*?):(\d+) — (.*)$"
-)
-
-
+# The experiment's JSON log, as `fibsem.server.log_tail` names it (the domain
+# may not import the server).
+JSON_LOG_FILENAME = "logfile.jsonl"
 _BEAM_LABEL = {"ELECTRON": "SEM", "ION": "FIB"}
+
+# The log lines a replay shows.
+_MESSAGE_LEVELS = ("WARNING", "ERROR", "CRITICAL")
 
 # The steps that end a task's context.
 _TASK_ENDS = {"FINISHED", "FAILED", "CANCELLED", "SKIPPED"}
@@ -79,46 +78,6 @@ class EventKind:
         EDIT,
         MESSAGE,
     )
-
-
-# ── reading the log ──────────────────────────────────────────────────────────
-
-
-@dataclass
-class LogRecord:
-    """One line of the log that has the standard header."""
-
-    time: datetime
-    level: str
-    function: str
-    message: str
-
-
-def _decode(raw: bytes) -> str:
-    # The field separator is an em dash, so the encoding decides whether a line
-    # parses at all: older Windows installs wrote cp1252.
-    try:
-        return raw.decode("utf-8")
-    except UnicodeDecodeError:
-        return raw.decode("cp1252", errors="replace")
-
-
-def read_log_records(path: Path) -> Iterator[LogRecord]:
-    """Every line of *path* with the standard header, in file order.
-
-    Lines without a header (the rest of a traceback, a multi-line message) are
-    skipped: nothing replayed is carried on them.
-    """
-    text = _decode(Path(path).read_bytes())
-    for line in text.splitlines():
-        m = _HEADER.match(line)
-        if m is None:
-            continue
-        try:
-            time = datetime.strptime(m.group(1), "%Y-%m-%d %H:%M:%S,%f")
-        except ValueError:
-            continue
-        yield LogRecord(time, m.group(3), m.group(4), m.group(6))
 
 
 # ── resolving where an image went ────────────────────────────────────────────
@@ -1111,13 +1070,43 @@ def _spot_events(burn: Dict[str, Any], burned: int) -> List[ReplayEvent]:
     return events
 
 
+def _log_messages(path: Path, start: datetime) -> List[ReplayEvent]:
+    """The warnings and errors in the JSON log at *path* from *start* on; none
+    when the experiment has no JSON log."""
+    messages: List[ReplayEvent] = []
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            for raw in f:
+                try:
+                    line = json.loads(raw)
+                except ValueError:
+                    continue  # a line cut short
+                level = line.get("level") if isinstance(line, dict) else None
+                if level not in _MESSAGE_LEVELS:
+                    continue
+                time = wall_time_of(line.get("ts"))
+                if time is None or time < start:
+                    continue
+                messages.append(
+                    ReplayEvent(
+                        time,
+                        EventKind.MESSAGE,
+                        f"{level.title()}: {line.get('msg', '')}",
+                        data={"level": level},
+                    )
+                )
+    except OSError:
+        pass
+    return messages
+
+
 def _load_from_events(root: Path) -> ExperimentReplay:
     """The timeline from ``events.jsonl``.
 
     Each event names its lamella or grid and task, so nothing is inferred from
     order; an image names the file it was saved to. Warnings and errors are
-    human messages and stay in the log, so they are read from there, for the
-    span the events cover.
+    human messages and stay in the log, so they are read from its JSON twin,
+    for the span the events cover.
 
     A stage move is one row however many moves it was made of, and shows where
     it ended; a position read is only the stage track. An edit to a lamella's
@@ -1355,18 +1344,8 @@ def _load_from_events(root: Path) -> ExperimentReplay:
         events.extend(_spot_events(burn, burned))
 
     start = min((e.time for e in events), default=None)
-    logfile = root / LOGFILE_NAME
-    if start is not None and logfile.is_file():
-        for line in read_log_records(logfile):
-            if line.level in ("WARNING", "ERROR", "CRITICAL") and line.time >= start:
-                events.append(
-                    ReplayEvent(
-                        line.time,
-                        EventKind.MESSAGE,
-                        f"{line.level.title()}: {line.message}",
-                        data={"level": line.level},
-                    )
-                )
+    if start is not None:
+        events.extend(_log_messages(root / JSON_LOG_FILENAME, start))
 
     # The files the stream did not record -- an FM image saved outside the
     # acquisition functions -- are still found, and placed by their own

@@ -17,7 +17,6 @@ from fibsem.applications.autolamella.tools.replay import (
     EventKind,
     load_replay,
     proposal_marks,
-    read_log_records,
 )
 from fibsem.milling.base import FibsemMillingStage
 from fibsem.workflows.events.recording import (
@@ -152,32 +151,23 @@ def test_events_are_in_time_order(recorded):
 # ── the reader's own decisions ───────────────────────────────────────────────
 
 
-def _line(time: datetime, function: str, message: str, level: str = "DEBUG") -> str:
-    stamp = time.strftime("%Y-%m-%d %H:%M:%S,") + f"{time.microsecond // 1000:03d}"
-    return f"{stamp} — root — {level} — {function}:1 — {message}\n"
+def _log(*lines) -> str:
+    """JSON log lines: (time, level, message)."""
+    import json
 
-
-T0 = datetime(2026, 9, 13, 20, 0, 0)
-
-
-def test_a_cp1252_log_is_read(tmp_path):
-    """Older Windows installs wrote the log in cp1252; the em-dash separator decides."""
-    root = tmp_path / "exp"
-    root.mkdir()
-    (root / "logfile.log").write_bytes(
-        _line(T0, "run", "Point fit failed", level="ERROR").encode("cp1252")
+    return "".join(
+        json.dumps({"ts": t, "level": level, "msg": msg}) + "\n"
+        for t, level, msg in lines
     )
-    assert [r.message for r in read_log_records(root / "logfile.log")] == [
-        "Point fit failed"
-    ]
 
 
 def test_a_directory_without_events_cannot_be_replayed(tmp_path):
     with pytest.raises(FileNotFoundError):
         load_replay(tmp_path)
     # A log alone is not a record to replay from.
-    (tmp_path / "logfile.log").write_text(
-        _line(T0, "run", "Point fit failed", level="ERROR"), encoding="utf-8"
+    (tmp_path / "logfile.jsonl").write_text(
+        _log(("2026-09-13T20:00:00.000+10:00", "ERROR", "Point fit failed")),
+        encoding="utf-8",
     )
     with pytest.raises(FileNotFoundError):
         load_replay(tmp_path)
@@ -361,9 +351,13 @@ def test_a_failed_task_ends_its_context(tmp_path):
             task="Mill",
         ),
     )
-    (tmp_path / "logfile.log").write_text(
-        _line(datetime(2026, 9, 21, 14, 0, 30), "mill", "drift high", "WARNING")
-        + _line(datetime(2026, 9, 21, 14, 2), "move", "limit reached", "WARNING"),
+    (tmp_path / "logfile.jsonl").write_text(
+        _log(
+            ("2026-09-21T14:00:30.000+10:00", "WARNING", "drift high"),
+            ("2026-09-21T14:00:40.000+10:00", "INFO", "not a message"),
+            ("2026-09-21T14:02:00.000+10:00", "WARNING", "limit reached"),
+        )
+        + '{"ts": "2026-09-21T14:03',  # a line cut short
         encoding="utf-8",
     )
     started, during, failed, after = load_replay(tmp_path).events

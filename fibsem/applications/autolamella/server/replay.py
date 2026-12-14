@@ -19,7 +19,6 @@ from fibsem.api.responses import (
     refused,
 )
 from fibsem.applications.autolamella.tools.replay import (
-    LOGFILE_NAME,
     EventKind,
     ExperimentReplay,
     ReplayEvent,
@@ -32,6 +31,7 @@ NOTHING_TO_REPLAY = (
     "This experiment has no events.jsonl to replay: it was recorded before the "
     "event stream."
 )
+from fibsem.server.log_tail import JSON_LOG_FILENAME
 from fibsem.structures.settings import FibsemStagePosition
 from fibsem.workflows.events.recording import EVENTS_FILENAME
 
@@ -49,7 +49,7 @@ class ReplayReader:
 
     def _load(self, root: Path) -> Tuple[ExperimentReplay, List[ReplayRow]]:
         key: Tuple[Any, ...] = (str(root),)
-        for name in (EVENTS_FILENAME, LOGFILE_NAME):
+        for name in (EVENTS_FILENAME, JSON_LOG_FILENAME):
             try:
                 stat = (root / name).stat()
                 key += (name, stat.st_mtime_ns, stat.st_size)
