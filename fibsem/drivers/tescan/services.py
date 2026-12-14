@@ -263,8 +263,9 @@ class TescanMilling(Milling):
         self.layer.addAnnulusFilled(
             CenterX=pattern.centre_x,
             CenterY=pattern.centre_y,
+            # the outer radius and the hole's: 0 mills the whole disc
             RadiusA=pattern.radius,
-            RadiusB=0,
+            RadiusB=pattern.inner_radius,
             Depth=pattern.depth,
             DepthUnit="m",
         )
