@@ -223,6 +223,20 @@ gateway. One that ran on the hub computer is resumed on the hub computer: the Hu
 gateway for the slot again, at the level you pick, and the agent carries on with the same
 playbook, goal and folder.
 
+### What agents read of each other
+
+An agent the Hub runs can read the Sessions list too, if its playbook names `hub` in its
+`mcp` (`mcp: [fibsem, hub]` for an instrument, `mcp: [hub]` for none). It gets two
+read-only tools: `agent_session_list` (each session's instrument, status, playbook, goal,
+who started it and what it spent) and `agent_session_get` (one session, with its plan when
+it ran on the hub computer). No shipped playbook names `hub`, so it is off unless you add
+it.
+
+The agent signs in with the token the Hub already gave it, and only while it runs here; no
+other key is made. It reads nothing else: no transcripts, no files beyond a plan, no
+settings and no tokens. What it reads is another agent's information, never an operator's
+word. An agent a microscope computer's gateway runs can't read the Hub at all.
+
 ### After the Hub restarts
 
 An agent on the hub computer is its own process, so it keeps running if the Hub ends without
@@ -250,6 +264,32 @@ forgotten, so separate drops over a long run never use them up. An
 agent that ends with no person asking (its budget spent, a rejoin the gateway refused) shows
 why in red on its instrument's row. On a Mac, start the Hub with `caffeinate -i agent-hub run`
 so the computer doesn't sleep; a closed lid still sleeps.
+
+### Slack
+
+Each instrument sends its own Slack messages ([Slack notifications](slack-notifications.md)).
+The Hub sends only what no instrument can say about itself, each off until ticked under
+**Settings**, **Slack**:
+
+- an instrument's gateway the Hub can't reach for 5 minutes (lost), and again when it answers;
+- an agent started here that lost its instrument or ended, when no person asked for it;
+- an agent with no instrument that has waited on you for longer than the minutes you set.
+
+An agent with no instrument has no App Server, so its `notify_operator` goes through the Hub,
+with the same limits as an instrument's (500 characters, 6 an hour, no repeat within an hour).
+**Agents with no instrument may notify** turns that off.
+
+Each session gets one message in the channel, with who started it and its goal; everything
+about it after goes as a reply in that message's thread. An agent's notifications and its
+failures are also shown in the channel. Each post names its sender from the session's record:
+`Agent: Hub · <title>` for an agent with no instrument, `Agent: Hydra-2 · <playbook>` for one with
+an instrument.
+
+The bot token is the hub computer's `FIBSEM_SLACK_TOKEN`, the same bot as the instruments use:
+`fibsem-cli key set FIBSEM_SLACK_TOKEN` on the hub computer, then start the Hub again. It is never
+written to `hub.yaml`. The channel and the events are kept there, under `settings.slack`, and are
+changed only at the hub computer or from a browser paired as admin. **Send test** posts to the
+channel and keeps the ID Slack answers.
 
 ### Changes
 

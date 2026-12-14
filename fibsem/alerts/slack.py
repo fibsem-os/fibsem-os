@@ -14,7 +14,7 @@ from __future__ import annotations
 import json
 import logging
 import time
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import httpx
 
@@ -156,17 +156,34 @@ class SlackChannel:
         self._call("files.completeUploadExternal", data=complete)
         return ticket["file_id"]
 
-    def _post(self, alert: Alert, file_id: Optional[str] = None) -> Dict[str, Any]:
-        return self._call(
-            "chat.postMessage",
-            json={
-                "channel": self._channel,
-                # What a phone's notification and a screen reader show.
-                "text": notice_text(alert),
-                "blocks": blocks(alert, self._link, file_id),
-                "unfurl_links": False,
-            },
-        )
+    def _post(
+        self,
+        alert: Alert,
+        file_id: Optional[str] = None,
+        thread: str = "",
+        broadcast: bool = False,
+    ) -> Dict[str, Any]:
+        body: Dict[str, Any] = {
+            "channel": self._channel,
+            # What a phone's notification and a screen reader show.
+            "text": notice_text(alert),
+            "blocks": blocks(alert, self._link, file_id),
+            "unfurl_links": False,
+        }
+        if thread:
+            body["thread_ts"] = thread
+            if broadcast:
+                body["reply_broadcast"] = True
+        return self._call("chat.postMessage", json=body)
+
+    def post(
+        self, alert: Alert, thread: str = "", broadcast: bool = False
+    ) -> Tuple[str, str]:
+        """Post *alert* with no picture, as a reply in *thread* when one is
+        given (also shown in the channel with *broadcast*): the channel's ID
+        and the message's own ``ts``, which names its thread."""
+        posted = self._post(alert, thread=thread, broadcast=broadcast)
+        return str(posted["channel"]), str(posted.get("ts") or "")
 
     def send(self, alert: Alert, image: Optional[bytes] = None) -> str:
         if image:

@@ -19,6 +19,7 @@ from fibsem.ai.agent.manager import (
     read_json,
     write_json,
 )
+from fibsem.api.responses import Notified
 from fibsem.gateway.gateway import GatewayRefused
 from fibsem.hub import agents as hub_agents
 from fibsem.hub import sessions as hub_sessions
@@ -55,7 +56,8 @@ record = {"session_id": session_id, "goal": "Read the papers", "playbook": "plai
 keep(record)
 with open(os.environ["SEEN"], "a") as out:
     out.write(json.dumps({"args": args, "token": os.environ.get("FIBSEM_HOST_TOKEN"),
-                          "key": os.environ.get("ANTHROPIC_API_KEY")}) + "\\n")
+                          "key": os.environ.get("ANTHROPIC_API_KEY"),
+                          "hub_url": os.environ.get("FIBSEM_HUB_URL")}) + "\\n")
 while not os.path.exists(stop):
     time.sleep(0.02)
 record["runs"][-1].update(ended=time.time(), exit_code=0, reason="stopped")
@@ -566,3 +568,99 @@ def test_the_history_is_read_without_the_kinds_left_out(tmp_path):
     assert [e["what"] for e in found["events"]] == ["Saved the connector notes"]
     assert found["more"] is False
     assert len(history.read(10)["events"]) == 3
+
+
+def test_a_sessions_notify_operator_goes_to_the_hubs_slack(made):
+    """An agent with no instrument has no App Server: its notify_operator is
+    the Hub's to send, with what its session was started with, and it is on
+    its record either way."""
+    told = []
+
+    def notify(session_id, text):
+        told.append((session_id, text, made.agents.about(session_id)["goal"]))
+        return Notified(True, to="#lab-agents")
+
+    made.agents.servers.notify = notify
+    client = _client(made)
+    one = _go(made, "One")["session_id"]
+    agent = {"Authorization": f"Bearer {_started(made)['token']}"}
+    assert client.get(f"{AT}/{one}/capabilities", headers=agent).json()["notify"]
+    answer = client.post(
+        f"{AT}/{one}/app/agent/notify", json={"text": "Done."}, headers=agent
+    )
+    assert answer.status_code == 200
+    assert answer.json() == {"sent": True, "to": "#lab-agents", "why": ""}
+    assert told == [(one, "Done.", "One")]
+    events = client.get(f"{AT}/{one}/app/events?since=0", headers=agent).json()
+    assert "agent_notified" in json.dumps(events)
+
+
+def test_with_no_slack_the_notification_says_why(made):
+    client = _client(made)
+    one = _go(made, "One")["session_id"]
+    agent = {"Authorization": f"Bearer {_started(made)['token']}"}
+    answer = client.post(
+        f"{AT}/{one}/app/agent/notify", json={"text": "Done."}, headers=agent
+    )
+    assert answer.json()["sent"] is False
+    assert answer.json()["why"] == "the Hub sends no Slack notifications"
+
+
+def test_an_end_nobody_asked_for_is_told_and_one_asked_for_too(made):
+    ended = []
+    made.agents.on_ended = lambda row, lost: ended.append((row["asked"], lost))
+    row = _go(made, "One")
+    _started(made)
+    made.agents.end(row["session_id"], "pat")
+    assert ended == [(True, False)]
+
+
+def test_an_agent_whose_playbook_names_hub_reads_the_other_sessions(made, monkeypatch):
+    """Its own token lets it read the list and a session's plan, and nothing
+    else of the Hub's; an agent whose playbook doesn't name hub is refused,
+    and a token no agent here holds too."""
+    monkeypatch.setattr(hub_agents, "names_hub", lambda playbook: True)
+    client = _client(made)
+    one = _go(made, "Read the papers")["session_id"]
+    seen = _started(made)
+    assert seen["hub_url"] == HUB_URL
+    agent = {"Authorization": f"Bearer {seen['token']}"}
+    assert made.agents.caller(seen["token"]) == (one, True)
+    listed = client.get("/hub/agent-sessions", headers=agent)
+    assert listed.status_code == 200
+    (row,) = listed.json()["sessions"]
+    assert row["session_id"] == one and row["goal"] == "Read the papers"
+    assert "settings" not in row and "runs" not in row
+    plan = find_folder(one, made.root) / "agent" / f"plan-{one}.md"
+    plan.parent.mkdir(exist_ok=True)
+    plan.write_text("## Brief\nRead them.\n")
+    got = client.get(f"/hub/agent-sessions/{one}", headers=agent).json()
+    assert got["plan"] == "## Brief\nRead them.\n"
+    missing = client.get("/hub/agent-sessions/nope", headers=agent)
+    assert missing.status_code == 404
+    # The Hub's own routes stay the operator's.
+    assert client.get("/hub/sessions", headers=agent).status_code == 401
+    assert client.get("/hub/agent-sessions").status_code == 401
+    wrong = {"Authorization": "Bearer not-a-token"}
+    assert client.get("/hub/agent-sessions", headers=wrong).status_code == 401
+    # The operator is not an agent: the page has its own route.
+    assert client.get("/hub/agent-sessions", headers=OPERATOR).status_code == 401
+
+
+def test_an_agent_whose_playbook_doesnt_name_hub_is_refused(made):
+    client = _client(made)
+    _go(made, "One")
+    seen = _started(made)
+    assert seen["hub_url"] is None
+    agent = {"Authorization": f"Bearer {seen['token']}"}
+    refused = client.get("/hub/agent-sessions", headers=agent)
+    assert refused.status_code == 403
+    assert refused.json()["detail"]["error_type"] == "not_granted"
+
+
+def test_an_ended_agents_token_reads_nothing(made, monkeypatch):
+    monkeypatch.setattr(hub_agents, "names_hub", lambda playbook: True)
+    one = _go(made, "One")["session_id"]
+    token = _started(made)["token"]
+    made.agents.end(one, "pat")
+    _wait(lambda: made.agents.caller(token) is None, "the token let go")

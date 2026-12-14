@@ -142,6 +142,8 @@ from fibsem.ai.agent.harness.settings import (
     FATAL_ERRORS,
     HANDOFF_TOOL,
     HARNESS_SERVER,
+    HUB_SERVER,
+    HUB_URL_ENV,
     MAX_BUFFER_SIZE,
     NO_CODE,
     PERMISSION_MODE,
