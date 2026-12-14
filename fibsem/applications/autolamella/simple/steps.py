@@ -14,7 +14,7 @@ import os
 from dataclasses import asdict, dataclass
 from typing import AbstractSet, Any, Dict, List, Optional, Sequence, Set, Tuple
 
-from fibsem.applications.autolamella.simple.shape import (
+from fibsem.applications.autolamella.simple.settings import (
     MILL,
     PLACE,
     POLISH,

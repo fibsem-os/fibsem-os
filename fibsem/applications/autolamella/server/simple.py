@@ -1,6 +1,6 @@
-"""Simple mode over the App Server: the lamella as one shape, and the guided run.
+"""Simple mode over the App Server: the lamella as one object, and the guided run.
 
-What the web page's steps read and do. The shape is written to the lamella's
+What the web page's steps read and do. The settings are written to the lamella's
 task configs where the session edits the experiment; a step starts an ordinary
 run of the protocol's tasks, as the Run button would.
 """
@@ -15,19 +15,19 @@ from typing import TYPE_CHECKING, Any, Dict, List, Optional, Union
 from fibsem.api.responses import Refusal, no_experiment, refused
 from fibsem.applications.autolamella.run_edits import lamella_edit_refusal
 from fibsem.applications.autolamella.simple import steps
-from fibsem.applications.autolamella.simple.shape import (
+from fibsem.applications.autolamella.simple.settings import (
     MILL,
     PLACE,
     POLISH,
-    LamellaShape,
+    LamellaSettings,
+    copy_with_settings,
     is_customised,
     lamella_point,
-    move_shape,
-    read_shape,
-    shape_stages,
-    shaped_copy,
-    supports_shape,
-    write_shape,
+    move_lamella,
+    read_settings,
+    settings_stages,
+    supports_settings,
+    write_settings,
 )
 from fibsem.applications.autolamella.task_outputs import (
     lamella_images,
@@ -44,7 +44,7 @@ from fibsem.workflows.task_configs import save_experiment
 
 logger = logging.getLogger(__name__)
 
-# A handle on the lamella: the shape field it changes, which way grows it (+1
+# A handle on the lamella: the settings field it changes, which way grows it (+1
 # right or up), and how much the field changes per metre dragged.
 HANDLES = {
     "left": ("width", -1, 2.0),
@@ -77,12 +77,12 @@ def _number(name: str, value: Any) -> float:
     return float(value)
 
 
-def _shape_of(values: Dict[str, Any], start: LamellaShape) -> LamellaShape:
+def _settings_of(values: Dict[str, Any], start: LamellaSettings) -> LamellaSettings:
     """*start* with the given fields replaced, kept above the smallest sizes."""
-    out = LamellaShape(**start.as_dict())
+    out = LamellaSettings(**start.as_dict())
     for name, value in values.items():
         if name not in out.as_dict():
-            raise ValueError(f"a lamella shape has no {name}")
+            raise ValueError(f"lamella settings have no {name}")
         if isinstance(getattr(out, name), bool):
             if not isinstance(value, bool):
                 raise ValueError(f"{name} must be true or false")
@@ -112,17 +112,17 @@ def _corners(rect, centre, pixel) -> List[List[float]]:
     return out
 
 
-def outlines(configs, shape: LamellaShape, base, image) -> Dict[str, Any]:
-    """Where the stages *shape* would write sit on *image*, in its pixels: one
+def outlines(configs, settings: LamellaSettings, base, image) -> Dict[str, Any]:
+    """Where the stages *settings* would write sit on *image*, in its pixels: one
     entry per enabled stage, in milling order, with the handles that resize the
     lamella as one."""
     pixel = float(image.metadata.pixel_size.x)
     height, width = image.data.shape[:2]
     centre = (width / 2, height / 2)
-    shaped = shaped_copy(configs, shape, base)
+    configured = copy_with_settings(configs, settings, base)
     stages = []
     # Coloured by the stage's place, so turning one off keeps the others' colours.
-    for i, stage in enumerate(shape_stages(shaped)):
+    for i, stage in enumerate(settings_stages(configured)):
         if not stage.enabled:
             continue
         rects = [r for r in stage.pattern.define() if hasattr(r, "width")]
@@ -133,12 +133,15 @@ def outlines(configs, shape: LamellaShape, base, image) -> Dict[str, Any]:
                 "polygons": [_corners(r, centre, pixel) for r in rects],
             }
         )
-    x, y = lamella_point(shaped)
-    first = shape_stages(shaped)[0].pattern
-    reach = (first.spacing / 2 + first.upper_trench_height, shape.rough_thickness / 2)
+    x, y = lamella_point(configured)
+    first = settings_stages(configured)[0].pattern
+    reach = (
+        first.spacing / 2 + first.upper_trench_height,
+        settings.rough_thickness / 2,
+    )
     where = {
-        "left": (x - shape.width / 2, y),
-        "right": (x + shape.width / 2, y),
+        "left": (x - settings.width / 2, y),
+        "right": (x + settings.width / 2, y),
         "top": (x, y + reach[0]),
         "bottom": (x, y - reach[0]),
         "band_top": (x, y + reach[1]),
@@ -201,7 +204,7 @@ class SimpleMode:
         return self._simple_approvals.load(self._experiment)
 
     def simple_state(self) -> Union[Dict[str, Any], Refusal]:
-        """The protocol's shape and steps, and every lamella's place in them."""
+        """The protocol's settings and steps, and every lamella's place in them."""
         experiment = self._experiment
         if experiment is None or experiment.task_protocol is None:
             return no_experiment()
@@ -209,10 +212,10 @@ class SimpleMode:
         base = protocol.task_config
         phases = steps.workflow_phases(experiment)
         approvals = self._approvals()
-        default = read_shape(base)
+        default = read_settings(base)
         lamellae = []
         for lamella in experiment.positions:
-            shape = read_shape(lamella.task_config)
+            settings = read_settings(lamella.task_config)
             lamellae.append(
                 {
                     "name": lamella.name,
@@ -222,7 +225,7 @@ class SimpleMode:
                     "skipped": lamella.id in approvals.skipped,
                     "customised": default is not None
                     and is_customised(lamella.task_config, base),
-                    "shape": shape.as_dict() if shape else None,
+                    "settings": settings.as_dict() if settings else None,
                     "placement": steps.placement_chip(
                         lamella, phases, approvals.approved, approvals.skipped
                     ).as_dict(),
@@ -239,8 +242,8 @@ class SimpleMode:
             )
         return {
             "protocol": getattr(protocol, "name", "") or "",
-            "supported": supports_shape(base),
-            "shape": default.as_dict() if default else None,
+            "supported": supports_settings(base),
+            "settings": default.as_dict() if default else None,
             "phases": phases,
             "running": self._running,
             "lamellae": lamellae,
@@ -249,8 +252,8 @@ class SimpleMode:
     def simple_site(
         self, item_name: str, values: Optional[Dict[str, Any]] = None
     ) -> Union[Dict[str, Any], Refusal]:
-        """The lamella's shape drawn on its last FIB image; with *values*, the
-        shape they would make, saving nothing."""
+        """The lamella's settings drawn on its last FIB image; with *values*, the
+        settings they would make, saving nothing."""
         experiment = self._experiment
         lamella, why = find_item(experiment, item_name)
         if why is not None:
@@ -258,18 +261,18 @@ class SimpleMode:
         if experiment.task_protocol is None:
             return no_experiment()
         base = experiment.task_protocol.task_config
-        shape = read_shape(lamella.task_config)
-        if shape is None:
+        settings = read_settings(lamella.task_config)
+        if settings is None:
             return refused("invalid", "This lamella has no rough and polishing trench.")
         try:
-            shape = _shape_of(values or {}, shape)
+            settings = _settings_of(values or {}, settings)
         except (TypeError, ValueError) as error:
             return refused("invalid", str(error))
         filename, image = _fib_image(lamella)
-        answer = {"shape": shape.as_dict(), "image": None, "outlines": None}
+        answer = {"settings": settings.as_dict(), "image": None, "outlines": None}
         if image is not None:
             answer["image"] = filename
-            answer["outlines"] = outlines(lamella.task_config, shape, base, image)
+            answer["outlines"] = outlines(lamella.task_config, settings, base, image)
         return answer
 
     # -- editing ----------------------------------------------------------
@@ -305,42 +308,42 @@ class SimpleMode:
         self._agent_call(apply)
         return self.simple_site(item_name)
 
-    def set_simple_shape(
+    def set_simple_settings(
         self, item_name: str, values: Dict[str, Any], dx: float = 0.0, dy: float = 0.0
     ) -> Union[Dict[str, Any], Refusal]:
-        """Write the lamella's shape (and move it by *dx*, *dy* metres on its
+        """Write the lamella's settings (and move it by *dx*, *dy* metres on its
         image); its approval is taken back, since what was approved changed."""
         experiment = self._experiment
         lamella, why = find_item(experiment, item_name)
         if why is not None:
             return why
-        start = read_shape(lamella.task_config)
+        start = read_settings(lamella.task_config)
         if start is None:
             return refused("invalid", "This lamella has no rough and polishing trench.")
         try:
-            shape = _shape_of(values, start)
+            settings = _settings_of(values, start)
             dx, dy = _number("dx", dx), _number("dy", dy)
         except (TypeError, ValueError) as error:
             return refused("invalid", str(error))
         currents = self._ion_currents()
 
         def edit(experiment, lamella):
-            write_shape(
+            write_settings(
                 lamella.task_config,
-                shape,
+                settings,
                 experiment.task_protocol.task_config,
                 currents,
             )
             if dx or dy:
-                move_shape(lamella.task_config, dx, dy)
+                move_lamella(lamella.task_config, dx, dy)
             self._approvals().clear(lamella.id)
 
-        return self._simple_edit(item_name, edit, "edit the lamella's shape")
+        return self._simple_edit(item_name, edit, "edit the lamella's settings")
 
     def set_simple_default(
         self, values: Dict[str, Any]
     ) -> Union[Dict[str, Any], Refusal]:
-        """Write the protocol's shape: new lamellae, and those not placed and
+        """Write the protocol's settings: new lamellae, and those not placed and
         not customised, follow it."""
         experiment = self._experiment
         if experiment is None or experiment.task_protocol is None:
@@ -348,11 +351,11 @@ class SimpleMode:
         if self._running:
             return refused("task_running", "Change the default when the run ends.")
         base = experiment.task_protocol.task_config
-        start = read_shape(base)
+        start = read_settings(base)
         if start is None:
             return refused("invalid", "The protocol has no rough and polishing trench.")
         try:
-            shape = _shape_of(values, start)
+            settings = _settings_of(values, start)
         except (TypeError, ValueError) as error:
             return refused("invalid", str(error))
 
@@ -366,9 +369,9 @@ class SimpleMode:
                 if steps.stage_of(lam, phases) == steps.NEW
                 and not is_customised(lam.task_config, base)
             ]
-            write_shape(base, shape, base, currents)
+            write_settings(base, settings, base, currents)
             for lamella in follow:
-                write_shape(lamella.task_config, shape, base, currents)
+                write_settings(lamella.task_config, settings, base, currents)
             save_experiment(experiment, "simple default", save_protocol=True)
             self._session.changed.emit(
                 CONFIG, {"level": "protocol", "simple": "default"}

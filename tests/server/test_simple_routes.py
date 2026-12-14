@@ -1,5 +1,5 @@
 """Simple mode's /app/simple routes over a real experiment with the shipped
-protocol: the state each lamella reads as, its shape drawn on its FIB image,
+protocol: the state each lamella reads as, its settings drawn on its FIB image,
 the edits the operator makes, and the agent at Watch kept out of them."""
 
 import copy
@@ -11,7 +11,10 @@ from psygnal.containers import EventedDict
 
 import fibsem.applications.autolamella as autolamella
 from fibsem.applications.autolamella.server import AutoLamellaAppContext
-from fibsem.applications.autolamella.simple.shape import read_shape, shape_stages
+from fibsem.applications.autolamella.simple.settings import (
+    read_settings,
+    settings_stages,
+)
 from fibsem.applications.autolamella.structures import (
     AutoLamellaTaskProtocol,
     Experiment,
@@ -69,8 +72,8 @@ def client(microscope, host):
 def test_state_lists_each_lamella_waiting_to_be_placed(client, host):
     state = client.get("/app/simple").json()
     assert state["supported"] is True
-    assert state["shape"]["width"] == pytest.approx(
-        read_shape(host.experiment.task_protocol.task_config).width
+    assert state["settings"]["width"] == pytest.approx(
+        read_settings(host.experiment.task_protocol.task_config).width
     )
     assert [lam["stage"] for lam in state["lamellae"]] == ["new", "new"]
     assert state["lamellae"][0]["placement"]["word"] == "Waiting"
@@ -78,7 +81,7 @@ def test_state_lists_each_lamella_waiting_to_be_placed(client, host):
     assert "simple_mode" in client.get("/capabilities").json()["parts"]
 
 
-def test_site_draws_the_shape_in_the_image_s_pixels(client, host):
+def test_site_draws_the_settings_in_the_image_s_pixels(client, host):
     name = host.experiment.positions[0].name
     site = client.get(f"/app/simple/items/{name}").json()
     drawn = site["outlines"]
@@ -86,31 +89,31 @@ def test_site_draws_the_shape_in_the_image_s_pixels(client, host):
     assert drawn["stages"] and all(s["polygons"] for s in drawn["stages"])
     handles = {h["name"]: h["at"] for h in drawn["handles"]}
     across = (handles["right"][0] - handles["left"][0]) * drawn["pixel_size"]
-    assert across == pytest.approx(site["shape"]["width"])
+    assert across == pytest.approx(site["settings"]["width"])
 
 
-def test_a_lamella_with_no_image_has_its_shape_and_no_outlines(client, host):
+def test_a_lamella_with_no_image_has_its_settings_and_no_outlines(client, host):
     name = host.experiment.positions[1].name
     site = client.get(f"/app/simple/items/{name}").json()
-    assert site["outlines"] is None and site["shape"]["width"] > 0
+    assert site["outlines"] is None and site["settings"]["width"] > 0
 
 
 def test_preview_saves_nothing_and_put_writes_the_task_configs(client, host):
     lamella = host.experiment.positions[0]
-    width = read_shape(lamella.task_config).width
+    width = read_settings(lamella.task_config).width
     path = f"/app/simple/items/{lamella.name}"
     preview = client.post(f"{path}/preview", json={"values": {"width": width * 2}})
-    assert preview.json()["shape"]["width"] == pytest.approx(width * 2)
-    assert read_shape(lamella.task_config).width == pytest.approx(width)
+    assert preview.json()["settings"]["width"] == pytest.approx(width * 2)
+    assert read_settings(lamella.task_config).width == pytest.approx(width)
 
-    done = client.put(f"{path}/shape", json={"values": {"width": width * 2}})
+    done = client.put(f"{path}/settings", json={"values": {"width": width * 2}})
     assert done.status_code == 200, done.text
-    assert read_shape(lamella.task_config).width == pytest.approx(width * 2)
+    assert read_settings(lamella.task_config).width == pytest.approx(width * 2)
 
 
-def test_a_shape_field_it_does_not_have_is_refused(client, host):
+def test_a_settings_field_it_does_not_have_is_refused(client, host):
     name = host.experiment.positions[0].name
-    answer = client.put(f"/app/simple/items/{name}/shape", json={"values": {"x": 1}})
+    answer = client.put(f"/app/simple/items/{name}/settings", json={"values": {"x": 1}})
     assert answer.status_code == 422
 
 
@@ -125,11 +128,11 @@ def test_approve_then_skip_is_kept_beside_the_experiment(client, host):
     assert client.post(path, json={"decision": "mill"}).status_code == 422
 
 
-def test_the_default_shape_reaches_lamellae_not_yet_placed(client, host):
-    width = client.get("/app/simple").json()["shape"]["width"]
-    client.put("/app/simple/shape", json={"values": {"width": width + 2e-6}})
+def test_the_default_settings_reaches_lamellae_not_yet_placed(client, host):
+    width = client.get("/app/simple").json()["settings"]["width"]
+    client.put("/app/simple/settings", json={"values": {"width": width + 2e-6}})
     for lamella in host.experiment.positions:
-        assert read_shape(lamella.task_config).width == pytest.approx(width + 2e-6)
+        assert read_settings(lamella.task_config).width == pytest.approx(width + 2e-6)
 
 
 def test_the_agent_at_watch_reads_but_does_not_act(client, host):
@@ -152,7 +155,7 @@ def test_milling_with_nothing_approved_is_refused(client):
 def test_a_negative_depth_is_refused(client, host):
     name = host.experiment.positions[0].name
     answer = client.put(
-        f"/app/simple/items/{name}/shape", json={"values": {"rough_depth": -1e-6}}
+        f"/app/simple/items/{name}/settings", json={"values": {"rough_depth": -1e-6}}
     )
     assert answer.status_code == 422
 
@@ -165,17 +168,17 @@ def test_later_rough_passes_take_the_fib_current_one_step_down(
     choices = sorted(microscope.beams[BeamType.ION].parameters["current"].choices)
     lamella = host.experiment.positions[0]
     rough = choices[-2]
-    path = f"/app/simple/items/{lamella.name}/shape"
+    path = f"/app/simple/items/{lamella.name}/settings"
     assert (
         client.put(path, json={"values": {"rough_current": rough}}).status_code == 200
     )
-    stages = shape_stages(lamella.task_config)
+    stages = settings_stages(lamella.task_config)
     assert stages[0].milling.milling_current == pytest.approx(rough)
     assert stages[1].milling.milling_current == pytest.approx(choices[-3])
 
 
 def test_a_value_that_is_not_a_finite_number_is_refused(client, host):
-    path = f"/app/simple/items/{host.experiment.positions[0].name}/shape"
+    path = f"/app/simple/items/{host.experiment.positions[0].name}/settings"
     for body in ('{"values": {"width": NaN}}', '{"values": {"fiducial": "false"}}'):
         answer = client.put(
             path, content=body, headers={"Content-Type": "application/json"}
