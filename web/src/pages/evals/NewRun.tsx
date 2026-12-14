@@ -5,6 +5,9 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { clock } from "@/lib/format";
 import { ACCENT_COLOR } from "@/lib/tokens";
 import { cn } from "@/lib/utils";
+import { Popup } from "@/components/ui/popup";
+import { Choice } from "@/pages/Events";
+import { ChevronDown } from "lucide-react";
 import { useSets } from "./cases/Sets";
 import { Bar, SELECT, call, enc } from "./ui";
 
@@ -74,7 +77,7 @@ function Field({
 }
 
 const INPUT =
-  "w-full rounded border border-input bg-background px-2 py-1 text-[13px] text-foreground placeholder:text-muted-foreground";
+  "w-full rounded border border-input bg-background px-2 py-1.5 text-[13px] text-foreground placeholder:text-muted-foreground";
 
 export function NewRun({ open, close }: { open: boolean; close: () => void }) {
   const client = useQueryClient();
@@ -126,10 +129,7 @@ export function NewRun({ open, close }: { open: boolean; close: () => void }) {
   return (
     <Dialog open={open} onOpenChange={(o) => !o && close()}>
       {open && (
-        <DialogContent
-          title="New run"
-          className="w-[min(760px,calc(100vw-32px))]"
-        >
+        <DialogContent title="New run">
           {confirming && p ? (
             <Confirm
               plan={p}
@@ -140,13 +140,13 @@ export function NewRun({ open, close }: { open: boolean; close: () => void }) {
               error={start.error?.message}
             />
           ) : (
-            <div className="flex flex-col gap-4 p-4 text-[13px]">
-              <div className="grid grid-cols-[2fr_1fr_1fr_2fr] gap-3">
+            <div className="flex flex-col gap-6 p-6 text-[13px]">
+              <div className="grid grid-cols-3 gap-x-5 gap-y-4">
                 <Field label="Cases">
                   <select
                     value={ask.set}
                     onChange={(e) => change({ set: e.target.value })}
-                    className={SELECT}
+                    className={cn(SELECT, "w-full py-1.5")}
                   >
                     {(sets.data?.sets ?? []).map((s) => (
                       <option key={s.name} value={s.name}>
@@ -154,6 +154,26 @@ export function NewRun({ open, close }: { open: boolean; close: () => void }) {
                       </option>
                     ))}
                   </select>
+                </Field>
+                <Field label="Models">
+                  <Pick
+                    label="Models"
+                    options={launches.data?.models ?? ["opus", "sonnet"]}
+                    chosen={ask.models}
+                    toggle={(m) => change({ models: flip(ask.models, m) })}
+                  />
+                </Field>
+                <Field label="Ablations">
+                  <Pick
+                    label="Ablations"
+                    options={(ablations.data?.ablations ?? []).map(
+                      (a) => a.name,
+                    )}
+                    chosen={ask.ablations}
+                    toggle={(a) =>
+                      change({ ablations: flip(ask.ablations, a) })
+                    }
+                  />
                 </Field>
                 <Field label="Repeats">
                   <input
@@ -191,15 +211,7 @@ export function NewRun({ open, close }: { open: boolean; close: () => void }) {
                   />
                 </Field>
               </div>
-              <Matrix
-                models={launches.data?.models ?? ["opus", "sonnet"]}
-                ablations={(ablations.data?.ablations ?? []).map((a) => a.name)}
-                ask={ask}
-                plan={p}
-                toggle={(part, name) =>
-                  change({ [part]: flip(ask[part], name) })
-                }
-              />
+              <Matrix ask={ask} plan={p} />
               <div className="flex items-center gap-1.5">
                 <span className="min-w-0 flex-1 truncate text-[12px] text-muted-foreground">
                   {why ? (
@@ -209,7 +221,7 @@ export function NewRun({ open, close }: { open: boolean; close: () => void }) {
                       {p.runs} runs, at most {money(p.most_usd)} · into {p.out}
                     </>
                   ) : (
-                    "Click a model and an ablation to add them"
+                    "Pick models and ablations"
                   )}
                 </span>
                 <Button variant="ghost" onClick={close}>
@@ -236,86 +248,104 @@ export function NewRun({ open, close }: { open: boolean; close: () => void }) {
   );
 }
 
-/** Models down the side, ablations across the top: a click on either adds
- * or takes out its whole row or column, and each cell that runs says its
- * runs and the most it can spend. */
-function Matrix({
-  models,
-  ablations,
-  ask,
-  plan: p,
+/** A setting that takes several of its options: the chosen ones on the
+ * button, the options with a tick in its panel. */
+function Pick({
+  label,
+  options,
+  chosen,
   toggle,
 }: {
-  models: string[];
-  ablations: string[];
-  ask: Ask;
-  plan?: Plan;
-  toggle: (part: "models" | "ablations", name: string) => void;
+  label: string;
+  options: string[];
+  chosen: string[];
+  toggle: (name: string) => void;
 }) {
-  const cells = ask.models.length * ask.ablations.length;
-  const head = (on: boolean) =>
-    cn(
-      "cursor-pointer rounded border-0 bg-transparent px-2 py-1 text-[13px] hover:bg-accent",
-      on ? "text-foreground" : "text-muted-foreground",
-    );
   return (
-    <table className="w-full table-fixed border-collapse text-[13px]">
-      <thead>
-        <tr>
-          <th className="w-24" />
-          {ablations.map((a) => (
-            <th key={a} className="pb-1 text-center font-normal">
-              <button
-                className={head(ask.ablations.includes(a))}
-                aria-pressed={ask.ablations.includes(a)}
-                onClick={() => toggle("ablations", a)}
-              >
-                {a}
-              </button>
-            </th>
+    <Popup
+      label={label}
+      side="below"
+      className="top-[calc(100%+4px)] bottom-auto w-full min-w-48"
+      trigger={(open, flipOpen) => (
+        <button
+          className={cn(
+            SELECT,
+            "flex w-full items-center gap-1 py-1.5 text-left",
+          )}
+          aria-haspopup="menu"
+          aria-expanded={open}
+          onClick={flipOpen}
+        >
+          <span
+            className={cn(
+              "min-w-0 flex-1 truncate",
+              !chosen.length && "text-muted-foreground",
+            )}
+          >
+            {chosen.length ? chosen.join(", ") : "None"}
+          </span>
+          <ChevronDown size={14} className="text-muted-foreground" />
+        </button>
+      )}
+    >
+      {() => (
+        <div role="menu" className="flex flex-col">
+          {options.map((o) => (
+            <Choice
+              key={o}
+              on={chosen.includes(o)}
+              label={o}
+              toggle={() => toggle(o)}
+            />
           ))}
-        </tr>
-      </thead>
-      <tbody>
-        {models.map((m) => (
-          <tr key={m}>
-            <th className="pr-2 text-left font-normal">
-              <button
-                className={head(ask.models.includes(m))}
-                aria-pressed={ask.models.includes(m)}
-                onClick={() => toggle("models", m)}
-              >
-                {m}
-              </button>
-            </th>
-            {ablations.map((a) => {
-              const on = ask.models.includes(m) && ask.ablations.includes(a);
-              return (
-                <td key={a} className="p-0.5">
-                  <div
-                    className={cn(
-                      "flex h-11 flex-col items-center justify-center rounded border text-[12px] tabular-nums",
-                      on
-                        ? "border-primary/60 bg-primary/10 text-foreground"
-                        : "border-border text-muted-foreground/50",
-                    )}
-                  >
-                    {on && p && cells ? (
-                      <>
-                        <span>{p.runs / cells} runs</span>
-                        <span className="text-muted-foreground">
-                          {money(p.most_usd / cells)}
-                        </span>
-                      </>
-                    ) : null}
-                  </div>
-                </td>
-              );
-            })}
+        </div>
+      )}
+    </Popup>
+  );
+}
+
+/** What the settings run, read only: the chosen models down the side, the
+ * chosen ablations across the top, and in each cell its runs and the most
+ * it can spend. */
+function Matrix({ ask, plan: p }: { ask: Ask; plan?: Plan }) {
+  const cells = ask.models.length * ask.ablations.length;
+  if (!cells) return null;
+  return (
+    <Field label="What runs">
+      <table className="w-full table-fixed border-collapse text-[13px]">
+        <thead>
+          <tr className="text-[12px] text-muted-foreground">
+            <th className="w-24" />
+            {ask.ablations.map((a) => (
+              <th key={a} className="truncate px-2 pb-1 text-left font-normal">
+                {a}
+              </th>
+            ))}
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {ask.models.map((m) => (
+            <tr key={m} className="border-t border-border">
+              <th className="py-3 pr-2 text-left font-normal text-muted-foreground">
+                {m}
+              </th>
+              {ask.ablations.map((a) => (
+                <td key={a} className="px-2 py-3 tabular-nums">
+                  {p ? (
+                    <>
+                      {p.runs / cells} runs{" "}
+                      <span className="text-muted-foreground">
+                        · {money(p.most_usd / cells)}
+                      </span>
+                    </>
+                  ) : null}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </Field>
   );
 }
 
@@ -339,7 +369,7 @@ function Confirm({
     ? ask.ablations.join(", ")
     : "the base playbook";
   return (
-    <div className="flex flex-col gap-3 p-4 text-[13px]">
+    <div className="flex flex-col gap-4 p-6 text-[13px]">
       <p className="m-0 text-foreground">
         Start {p.runs} runs? They can spend at most {money(p.most_usd)} on this
         computer's API key.
