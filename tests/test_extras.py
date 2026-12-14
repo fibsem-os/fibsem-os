@@ -9,11 +9,12 @@ install without the extras, which is what CI's build matrix is.
 """
 
 import ast
+import functools
 import importlib.metadata
 import subprocess
 import sys
 from pathlib import Path
-from typing import List
+from typing import List, Tuple
 
 import pytest
 
@@ -50,15 +51,20 @@ def _in_a_home(rel: str) -> bool:
     )
 
 
-def _module_level_imports(rel: str) -> List[str]:
-    tree = ast.parse((FIBSEM / rel).read_text(encoding="utf-8"))
+@functools.lru_cache(maxsize=None)
+def _source(rel: str) -> str:
+    return (FIBSEM / rel).read_text(encoding="utf-8")
+
+
+@functools.lru_cache(maxsize=None)
+def _module_level_imports(rel: str) -> Tuple[str, ...]:
     names = []
-    for node in tree.body:
+    for node in ast.parse(_source(rel)).body:
         if isinstance(node, ast.Import):
             names.extend(alias.name for alias in node.names)
         elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
             names.append(node.module)
-    return names
+    return tuple(names)
 
 
 MODULES = _modules()
@@ -71,6 +77,9 @@ def test_an_extras_packages_are_imported_only_in_its_home(extra):
         f"fibsem/{rel}: {name}"
         for rel in MODULES
         if not rel.startswith(folders)
+        # Parsing every module takes a Windows runner half a minute; an import of a
+        # package has to name it, so only the files that do are parsed.
+        if any(package in _source(rel) for package in packages)
         for name in _module_level_imports(rel)
         if name.split(".")[0] in packages
     ]
