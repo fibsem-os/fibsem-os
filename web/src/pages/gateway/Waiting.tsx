@@ -29,10 +29,7 @@ function usePeerAsks(): PeerAsk[] {
 
 /** How many things wait for someone at this computer: the role question,
  * pairing asks and an agent asking to connect. */
-export function useWaitingCount(
-  role: RoleState | null | undefined,
-  agentAsk: ConnectAsk | null,
-): number {
+export function useWaitingCount(role: RoleState | null | undefined, agentAsk: ConnectAsk | null): number {
   const peers = usePeerAsks();
   return (role?.role === null ? 1 : 0) + peers.length + (agentAsk ? 1 : 0);
 }
@@ -46,29 +43,18 @@ function PeerAskCard({ ask }: { ask: PeerAsk }) {
       api(`/gateway/peers/asks/${ask}/${allow ? "allow" : "deny"}`, {
         method: "POST",
       }),
-    onSuccess: () =>
-      client.invalidateQueries({ queryKey: ["gateway/peers/asks"] }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ["gateway/peers/asks"] }),
   });
   return (
     <Card className="flex flex-col gap-2">
-      <CardTitle>
-        {ask.name} asks to pair with this computer's Device Server
-      </CardTitle>
+      <CardTitle>{ask.name} asks to pair with this computer's Device Server</CardTitle>
       <p className="m-0 text-[13px]">
-        From {ask.origin}. Allowing lets that computer use the devices this computer serves,
-        and start and stop its Device Server. It is listed in Pairing, where
-        Unpair ends both.
+        From {ask.origin}. Allowing lets that computer use the devices this computer serves, and start and stop its
+        Device Server. It is listed in Pairing, where Unpair ends both.
       </p>
-      {answer.error && (
-        <p className="m-0 text-[13px] text-destructive">
-          {(answer.error as Error).message}
-        </p>
-      )}
+      {answer.error && <p className="m-0 text-[13px] text-destructive">{(answer.error as Error).message}</p>}
       <div className="flex justify-end gap-2.5">
-        <Button
-          disabled={answer.isPending}
-          onClick={() => answer.mutate({ ask: ask.ask, allow: false })}
-        >
+        <Button disabled={answer.isPending} onClick={() => answer.mutate({ ask: ask.ask, allow: false })}>
           Deny
         </Button>
         <Button
@@ -95,13 +81,7 @@ export function Count({ n }: { n: number }) {
 
 /** Everything that waits for someone at this computer, in one list: the
  * role question, pairing asks and an agent asking to connect. */
-export function Waiting({
-  role,
-  agentAsk,
-}: {
-  role: RoleState | null | undefined;
-  agentAsk: ConnectAsk | null;
-}) {
+export function Waiting({ role, agentAsk }: { role: RoleState | null | undefined; agentAsk: ConnectAsk | null }) {
   const peers = usePeerAsks();
   const n = useWaitingCount(role, agentAsk);
   return (
@@ -127,17 +107,10 @@ const RECENT = 6;
 
 /** The newest lines of the history: starts and stops, what was allowed or
  * changed, and what the gateway noticed itself. */
-export function RecentEvents({
-  apps,
-  showAll,
-}: {
-  apps: { key: string; name: string }[];
-  showAll: () => void;
-}) {
+export function RecentEvents({ apps, showAll }: { apps: { key: string; name: string }[]; showAll: () => void }) {
   const history = useQuery({
     queryKey: ["gateway/history", "recent"],
-    queryFn: () =>
-      api<{ switches: Switch[] }>(`/gateway/history?limit=${RECENT}`),
+    queryFn: () => api<{ switches: Switch[] }>(`/gateway/history?limit=${RECENT}`),
     refetchInterval: 5000,
   });
   const lines = history.data?.switches ?? [];
@@ -153,15 +126,9 @@ export function RecentEvents({
         </button>
       </h2>
       <Card className="flex flex-col gap-0 py-1">
-        {history.error && (
-          <p className="m-0 py-2 text-[13px] text-destructive">
-            {(history.error as Error).message}
-          </p>
-        )}
+        {history.error && <p className="m-0 py-2 text-[13px] text-destructive">{(history.error as Error).message}</p>}
         {!history.error && lines.length === 0 && (
-          <p className="m-0 py-2 text-[13px] text-muted-foreground">
-            Nothing yet.
-          </p>
+          <p className="m-0 py-2 text-[13px] text-muted-foreground">Nothing yet.</p>
         )}
         {lines.map((s, i) => (
           <div
@@ -171,27 +138,17 @@ export function RecentEvents({
               i > 0 && "border-t border-border",
             )}
           >
-            <span
-              className="text-muted-foreground tabular-nums"
-              title={fmt.when(s.at)}
-            >
-              {fmt.day(s.at) === "Today"
-                ? fmt.clock(s.at, true)
-                : fmt.day(s.at)}
+            <span className="text-muted-foreground tabular-nums" title={fmt.when(s.at)}>
+              {fmt.day(s.at) === "Today" ? fmt.clock(s.at, true) : fmt.day(s.at)}
             </span>
             <span
               className={cn(
                 "min-w-0 break-words",
-                lineKind(s) === "agent" &&
-                  "text-[var(--fibsem-agent-mark-color)]",
-                s.result.startsWith("refused") &&
-                  "text-[var(--fibsem-semantic-warning-color)]",
+                lineKind(s) === "agent" && "text-[var(--fibsem-agent-mark-color)]",
+                s.result.startsWith("refused") && "text-[var(--fibsem-semantic-warning-color)]",
               )}
             >
-              {lineWords(
-                s,
-                apps.find((a) => a.key === s.app)?.name ?? s.app ?? "the app",
-              )}
+              {lineWords(s, apps.find((a) => a.key === s.app)?.name ?? s.app ?? "the app")}
             </span>
           </div>
         ))}

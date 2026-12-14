@@ -270,15 +270,7 @@ export function plain(text: string): string {
 /** Text a person or the agent wrote (a message, an answer, a brief, a note), as
  * the Markdown they wrote it in. Text the app writes itself stays plain. A
  * `fold`ed text longer than a few lines shows its start with More. */
-export function Prose({
-  text,
-  fold = false,
-  className,
-}: {
-  text: string;
-  fold?: boolean;
-  className?: string;
-}) {
+export function Prose({ text, fold = false, className }: { text: string; fold?: boolean; className?: string }) {
   const [all, setAll] = useState(false);
   const long = fold && (text.length > 280 || text.split("\n").length > 6);
   return (

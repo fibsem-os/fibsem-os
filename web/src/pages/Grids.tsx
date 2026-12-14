@@ -139,7 +139,15 @@ function Overview({ grid, filename, onOpen }: { grid: string; filename: string; 
                 const colour = p.is_failure ? ERROR_COLOR : OK_COLOR;
                 return (
                   <g key={p.item_name}>
-                    <circle cx={p.x} cy={p.y} r={r} fill="none" stroke="black" strokeOpacity={0.8} strokeWidth={r * 0.7} />
+                    <circle
+                      cx={p.x}
+                      cy={p.y}
+                      r={r}
+                      fill="none"
+                      stroke="black"
+                      strokeOpacity={0.8}
+                      strokeWidth={r * 0.7}
+                    />
                     <circle cx={p.x} cy={p.y} r={r} fill="none" stroke={colour} strokeWidth={r * 0.35} />
                     <text
                       x={p.x + r * 1.6}
@@ -187,12 +195,7 @@ function GridPanel({ name, go }: { name: string; go: Go }) {
       </div>
       {detail.error && <ErrorLine error={detail.error} />}
       {overviews.length > 1 && (
-        <Tabs
-          label="Overview"
-          items={overviews.map(([label]) => label)}
-          value={shown?.[0] ?? ""}
-          onChange={setKind}
-        />
+        <Tabs label="Overview" items={overviews.map(([label]) => label)} value={shown?.[0] ?? ""} onChange={setKind} />
       )}
       {overview ? (
         <Overview grid={name} filename={overview} onOpen={path ? () => setViewing(paths.indexOf(path)) : undefined} />
@@ -207,7 +210,9 @@ function GridPanel({ name, go }: { name: string; go: Go }) {
               d.tasks.map((t, i) => (
                 <div key={i} className="flex items-center gap-2 text-[13px]">
                   <span className="min-w-0 flex-1 truncate">{t.name}</span>
-                  <span className={cn("text-[12px]", RUN_COLOUR[t.status] ?? "text-muted-foreground")}>{t.status === "Cancelled" ? "Stopped" : t.status}</span>
+                  <span className={cn("text-[12px]", RUN_COLOUR[t.status] ?? "text-muted-foreground")}>
+                    {t.status === "Cancelled" ? "Stopped" : t.status}
+                  </span>
                 </div>
               ))
             ) : (

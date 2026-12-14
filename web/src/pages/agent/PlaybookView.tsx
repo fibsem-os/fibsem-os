@@ -189,7 +189,10 @@ function Overview({
               <p className="m-0 flex flex-wrap gap-x-1.5">
                 {about.skills.map((skill, i) => (
                   <span key={skill}>
-                    <Link onClick={() => onDetail({ kind: "skills", name: skill })} title={descriptions[skill] ?? undefined}>
+                    <Link
+                      onClick={() => onDetail({ kind: "skills", name: skill })}
+                      title={descriptions[skill] ?? undefined}
+                    >
                       {skill}
                     </Link>
                     {i < about.skills!.length - 1 && <span className="text-muted-foreground"> ·</span>}
@@ -222,7 +225,9 @@ function Overview({
                           <span className="block text-muted-foreground">{readWhen(when)}</span>
                         ) : null}
                       </span>
-                      <span className="text-[12px] text-muted-foreground">{STATE[state?.state ?? ""] ?? "Not yet"}</span>
+                      <span className="text-[12px] text-muted-foreground">
+                        {STATE[state?.state ?? ""] ?? "Not yet"}
+                      </span>
                     </li>
                   );
                 })}
@@ -258,7 +263,9 @@ function Overview({
               <span className="text-muted-foreground">{hook.label}</span>
               <span>
                 {hook.say}
-                {from.get(hook.say) && <span className="text-[12px] text-muted-foreground"> · {from.get(hook.say)}</span>}
+                {from.get(hook.say) && (
+                  <span className="text-[12px] text-muted-foreground"> · {from.get(hook.say)}</span>
+                )}
               </span>
             </p>
           ))}
@@ -382,7 +389,9 @@ function DetailView({
       {description && <p className="m-0">{oneLine(description)}</p>}
       {tools.length > 0 && (
         <div>
-          <h4 className="m-0 mb-1 text-[12px] font-semibold text-muted-foreground">Tools it may use · {tools.length}</h4>
+          <h4 className="m-0 mb-1 text-[12px] font-semibold text-muted-foreground">
+            Tools it may use · {tools.length}
+          </h4>
           <p className="m-0 font-mono text-[12px] break-words text-muted-foreground">
             {tools.map((t) => t.split("__").pop()).join(", ")}
           </p>

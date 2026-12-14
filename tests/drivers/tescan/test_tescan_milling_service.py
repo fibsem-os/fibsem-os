@@ -173,6 +173,21 @@ def test_milling_makes_the_same_drawbeam_calls(connect, imaging_preset):
     assert activated(fake) == old["activated"] == [MILL_PRESET, restored]
 
 
+@pytest.mark.parametrize("thickness, inner", [(1e-6, 1e-6), (2e-6, 0.0)])
+def test_a_circle_with_a_thickness_draws_an_annulus(connect, thickness, inner):
+    """RadiusB is the hole: a thickness of the radius or more mills the disc."""
+    microscope, fake = connect()
+    microscope.milling.setup(_recipe(hfw=80e-6))
+    fake.log.clear()
+    circle = FibsemCircleSettings(
+        radius=2e-6, depth=1e-6, centre_x=0, centre_y=0, thickness=thickness
+    )
+    microscope.milling.draw([circle])
+    (kwargs,) = [k for p, _, k in fake.log if p == "Layer.addAnnulusFilled"]
+    assert kwargs["RadiusA"] == pytest.approx(2e-6)
+    assert kwargs["RadiusB"] == pytest.approx(inner)
+
+
 def test_the_service_puts_the_field_of_view_back(connect):
     microscope, fake = connect()
     fake.FIB.Optics.viewfield = 0.15  # mm

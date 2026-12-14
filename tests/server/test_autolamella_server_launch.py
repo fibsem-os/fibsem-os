@@ -50,7 +50,8 @@ def test_a_new_experiment_is_served_and_the_operator_hands_over(
     try:
         found = serving(discovery)
         operator_token = load_operator_token(discovery.parent / "operator-token.json")
-        with httpx.Client(base_url=found["url"]) as client:
+        # Not httpx's 5 s default: a loaded CI runner can take longer to answer.
+        with httpx.Client(base_url=found["url"], timeout=30) as client:
             agent = {"Authorization": f"Bearer {AGENT_TOKEN}"}
             operator = {"Authorization": f"Bearer {operator_token}"}
             capabilities = client.get("/capabilities", headers=agent).json()

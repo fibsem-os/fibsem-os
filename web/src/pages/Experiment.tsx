@@ -73,7 +73,12 @@ function Metadata() {
         rows={[
           ["Name", open.name],
           ["Sample", open.sample || "–"],
-          ["App", [caps.data?.app_name, caps.data?.fibsem?.version && `fibsemOS ${caps.data.fibsem.version}`].filter(Boolean).join(" · ") || "–"],
+          [
+            "App",
+            [caps.data?.app_name, caps.data?.fibsem?.version && `fibsemOS ${caps.data.fibsem.version}`]
+              .filter(Boolean)
+              .join(" · ") || "–",
+          ],
           ["Created", fmt.when(entry?.created_at) || "–"],
           ["Created with", entry?.software_version ? `fibsemOS ${entry.software_version}` : "–"],
           ["Microscope", microscope || "–"],
@@ -137,11 +142,13 @@ export function FilePreview({ entry, images }: { entry: FileEntry; images: strin
           <Markdown text={read.data.text} doc />
           {read.data.truncated && <p className="m-0 text-muted-foreground">…</p>}
         </div>
-      ) : read.data?.text != null && (
-        <pre className="m-0 max-h-[60vh] overflow-auto rounded bg-background p-3 text-[12px] whitespace-pre-wrap">
-          {read.data.text}
-          {read.data.truncated && "\n…"}
-        </pre>
+      ) : (
+        read.data?.text != null && (
+          <pre className="m-0 max-h-[60vh] overflow-auto rounded bg-background p-3 text-[12px] whitespace-pre-wrap">
+            {read.data.text}
+            {read.data.truncated && "\n…"}
+          </pre>
+        )
       )}
     </div>
   );
@@ -166,20 +173,21 @@ function Files() {
     <Card className="flex min-w-0 flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
         <nav aria-label="Folder" className="flex min-w-0 flex-1 flex-wrap items-center gap-1 text-[13px]">
-          {[["Experiment", ""] as const, ...parts.map((part, i) => [part, parts.slice(0, i + 1).join("/")] as const)].map(
-            ([name, to], i, all) => (
-              <span key={to} className="flex items-center gap-1">
-                {i > 0 && <ChevronRight size={12} className="text-muted-foreground" />}
-                {i === all.length - 1 ? (
-                  <span className="font-semibold">{name}</span>
-                ) : (
-                  <button className="cursor-pointer border-0 bg-transparent p-0 text-link" onClick={() => go(to)}>
-                    {name}
-                  </button>
-                )}
-              </span>
-            ),
-          )}
+          {[
+            ["Experiment", ""] as const,
+            ...parts.map((part, i) => [part, parts.slice(0, i + 1).join("/")] as const),
+          ].map(([name, to], i, all) => (
+            <span key={to} className="flex items-center gap-1">
+              {i > 0 && <ChevronRight size={12} className="text-muted-foreground" />}
+              {i === all.length - 1 ? (
+                <span className="font-semibold">{name}</span>
+              ) : (
+                <button className="cursor-pointer border-0 bg-transparent p-0 text-link" onClick={() => go(to)}>
+                  {name}
+                </button>
+              )}
+            </span>
+          ))}
         </nav>
         <input
           aria-label="Filter files"
@@ -206,7 +214,10 @@ function Files() {
               return (
                 <tr
                   key={e.path}
-                  className={cn("cursor-pointer border-t border-border hover:bg-accent", picked?.path === e.path && "bg-accent")}
+                  className={cn(
+                    "cursor-pointer border-t border-border hover:bg-accent",
+                    picked?.path === e.path && "bg-accent",
+                  )}
                   onClick={() => (e.kind === "folder" ? go(e.path) : setPicked(e))}
                 >
                   <td className="py-1.5 pr-2">
@@ -249,8 +260,7 @@ export function ExperimentPage() {
   const { status, open } = useOpenExperiment();
   const caps = useQuery({ queryKey: ["capabilities"], queryFn: () => api<Capabilities>("/capabilities") });
   const [view, setView] = useState<"files" | "replay">(() => (param("view") === "replay" ? "replay" : "files"));
-  if (status.data && !open)
-    return <div className="p-5 text-muted-foreground">No experiment is open.</div>;
+  if (status.data && !open) return <div className="p-5 text-muted-foreground">No experiment is open.</div>;
   const replay = caps.data?.parts?.includes("replay");
   const shown = replay ? view : "files";
   return (

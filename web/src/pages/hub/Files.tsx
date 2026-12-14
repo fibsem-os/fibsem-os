@@ -148,7 +148,8 @@ function Branch({
   toggle: (path: string) => void;
   open: (file: FileRow) => void;
 }) {
-  const row = "flex w-full cursor-pointer items-center gap-1.5 rounded border-0 bg-transparent py-1 pr-2 text-left text-[13px] hover:bg-accent";
+  const row =
+    "flex w-full cursor-pointer items-center gap-1.5 rounded border-0 bg-transparent py-1 pr-2 text-left text-[13px] hover:bg-accent";
   const indent = { paddingLeft: 8 + depth * 14 };
   return (
     <>

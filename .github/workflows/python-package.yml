@@ -50,11 +50,15 @@ jobs:
         # platforms. The account gets about 20 concurrent hosted jobs, so the full
         # matrix runs nightly on main and on every push to a release branch.
         #
-        # A draft runs Linux only. Windows is the slowest leg (about 20 minutes) and
-        # drafts are pushed many times; it runs once the pull request is ready.
+        # A draft runs Linux only. Windows is the slowest leg and drafts are pushed
+        # many times; it runs once the pull request is ready.
+        #
+        # On a pull request Windows is split over two runners (shard 1/2 and 2/2,
+        # see FIBSEM_TEST_SHARD in tests/conftest.py): alone it took about 20
+        # minutes, the longest job by far. Nightly it runs whole.
         os: [ubuntu-latest]
         python-version: ${{ fromJSON(github.event_name == 'pull_request' && '["3.10"]' || '["3.10", "3.11", "3.12", "3.13"]') }}
-        include: ${{ fromJSON(github.event_name == 'pull_request' && (github.event.pull_request.draft && '[]' || '[{"os":"windows-latest","python-version":"3.10"}]') || '[{"os":"windows-latest","python-version":"3.10"}, {"os":"windows-latest","python-version":"3.13"}]') }}
+        include: ${{ fromJSON(github.event_name == 'pull_request' && (github.event.pull_request.draft && '[]' || '[{"os":"windows-latest","python-version":"3.10","shard":"1/2"}, {"os":"windows-latest","python-version":"3.10","shard":"2/2"}]') || '[{"os":"windows-latest","python-version":"3.10"}, {"os":"windows-latest","python-version":"3.13"}]') }}
 
     steps:
     - uses: actions/checkout@v7
@@ -83,11 +87,12 @@ jobs:
         # the install step above would silently skip the entry point tests and
         # leave the build green -- the exact silent breakage they exist to catch.
         FIBSEM_REQUIRE_PLUGIN_FIXTURE: "1"
-        # The per-test time budget (tests/conftest.py) is off on Windows when the
-        # slow tests run too. Beside them on four workers an ordinary test there
-        # takes four to seven times as long as on Linux, and goes over the budget
-        # on load alone. Pull requests still hold every leg to it.
-        FIBSEM_TEST_TIME_BUDGET_S: ${{ (github.event_name != 'pull_request' && matrix.os == 'windows-latest') && '0' || '30' }}
+        # The per-test time budget (tests/conftest.py) is off on Windows. Runner
+        # speed there varies so much that ordinary tests went over it on load
+        # alone: it caused about half the Windows failures on pull requests and
+        # found no bug. Linux holds every test to it.
+        FIBSEM_TEST_TIME_BUDGET_S: ${{ matrix.os == 'windows-latest' && '0' || '30' }}
+        FIBSEM_TEST_SHARD: ${{ matrix.shard }}
       # Tests marked `slow` (simulated alignment and FM acquisition, 15 to 120 s each)
       # run once on a pull request, in the slow-tests job below, beside this one
       # rather than inside it; the nightly and release runs keep them on every leg.
@@ -487,6 +492,9 @@ jobs:
     - run: pip install .
     - run: python scripts/web_theme.py
     - run: bun install --frozen-lockfile
+      working-directory: web
+    - name: Formatting (bun run format in web/ fixes it)
+      run: bun run check
       working-directory: web
     - run: bun run types
       working-directory: web

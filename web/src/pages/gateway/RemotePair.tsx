@@ -2,11 +2,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
-import {
-  type DeviceServerState,
-  type GatewayState,
-  useErrorClearsWhen,
-} from "@/pages/Gateway";
+import { type DeviceServerState, type GatewayState, useErrorClearsWhen } from "@/pages/Gateway";
 
 /** How long an ask waits at the device computer (`peers.ASK_LAPSE_S`). */
 const ASK_LAPSE_S = 600;
@@ -46,22 +42,18 @@ export function useLeft(askedAt: number | null | undefined): number | null {
  * Pair asks the Device Server itself, through its tunnel or on the lab
  * network; Start and Stop go through its computer's gateway, so only an
  * entry with a tunnel, paired by Allow, has them. */
-export function RemoteActions({
-  s,
-  changed,
-}: {
-  s: DeviceServerState;
-  changed: () => void;
-}) {
+export function RemoteActions({ s, changed }: { s: DeviceServerState; changed: () => void }) {
   const act = usePairAct(s, changed);
-  const error = act.error && (
-    <span className="text-xs text-destructive">{(act.error as Error).message}</span>
-  );
+  const error = act.error && <span className="text-xs text-destructive">{(act.error as Error).message}</span>;
   if (needsPair(s))
     return (
       <span className="flex flex-col items-end gap-1">
         {s.pairing === "asking" ? (
-          <Button className="w-20 justify-center" disabled={act.isPending} onClick={() => act.mutate({ what: "pair/cancel" })}>
+          <Button
+            className="w-20 justify-center"
+            disabled={act.isPending}
+            onClick={() => act.mutate({ what: "pair/cancel" })}
+          >
             Cancel
           </Button>
         ) : (
@@ -82,7 +74,7 @@ export function RemoteActions({
   return (
     <span className="flex flex-col items-end gap-1">
       <Button
-            className="w-20 justify-center"
+        className="w-20 justify-center"
         variant={up ? "danger" : "default"}
         disabled={act.isPending}
         onClick={() => act.mutate({ what: up ? "stop" : "start" })}
@@ -96,22 +88,13 @@ export function RemoteActions({
 
 /** Pair with the code `--pair` shows at the device computer: the fallback
  * when nobody can Allow there. Pairs the devices only. */
-export function CodeForm({
-  s,
-  changed,
-  done,
-}: {
-  s: DeviceServerState;
-  changed: () => void;
-  done: () => void;
-}) {
+export function CodeForm({ s, changed, done }: { s: DeviceServerState; changed: () => void; done: () => void }) {
   const [code, setCode] = useState("");
   const act = usePairAct(s, changed);
   return (
     <div className="flex flex-col gap-1.5 py-1.5 text-[13px]">
       <span className="text-muted-foreground">
-        Run the Device Server with --pair at the device computer, and type the
-        code it shows.
+        Run the Device Server with --pair at the device computer, and type the code it shows.
       </span>
       <span className="flex flex-wrap items-center gap-2">
         <label htmlFor={`code-${keyOf(s)}`}>Code</label>
@@ -131,9 +114,7 @@ export function CodeForm({
         </Button>
         <Button onClick={done}>Cancel</Button>
       </span>
-      {act.error && (
-        <span className="text-xs text-destructive">{(act.error as Error).message}</span>
-      )}
+      {act.error && <span className="text-xs text-destructive">{(act.error as Error).message}</span>}
     </div>
   );
 }
