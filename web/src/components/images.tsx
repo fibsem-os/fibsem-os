@@ -66,8 +66,13 @@ export function metaLine(path: string, summary: Record<string, unknown> | undefi
 }
 
 function planeLine(fm: StackFacts, z: number | null) {
-  if (z == null) return `Max projection of ${fm.z_planes} ${fm.z_planes === 1 ? "plane" : "planes"}${fm.z_step != null ? ` · ${fmt.length(fm.z_step)} step` : ""}`;
-  const from = fm.z_positions ? Math.abs(fm.z_positions[z] - fm.z_positions[0]) : fm.z_step != null ? z * fm.z_step : null;
+  if (z == null)
+    return `Max projection of ${fm.z_planes} ${fm.z_planes === 1 ? "plane" : "planes"}${fm.z_step != null ? ` · ${fmt.length(fm.z_step)} step` : ""}`;
+  const from = fm.z_positions
+    ? Math.abs(fm.z_positions[z] - fm.z_positions[0])
+    : fm.z_step != null
+      ? z * fm.z_step
+      : null;
   return `Plane ${z + 1} of ${fm.z_planes}${z > 0 && from != null ? ` · ${fmt.length(from)} from plane 1` : ""}`;
 }
 
@@ -89,12 +94,19 @@ export function Legend({ fm, view, setView }: { fm: StackFacts; view?: StackView
             <>
               <span className="inline-block size-2.5 rounded-sm" style={{ background: c.color }} />
               {c.name}
-              {c.excitation_wavelength != null && <span className="text-muted-foreground">{c.excitation_wavelength} nm</span>}
+              {c.excitation_wavelength != null && (
+                <span className="text-muted-foreground">{c.excitation_wavelength} nm</span>
+              )}
             </>
           );
           return pick ? (
             <label key={c.name} className="flex cursor-pointer items-center gap-1.5">
-              <input type="checkbox" className="m-0 accent-[var(--primary)]" checked={shown(c.name)} onChange={() => toggle(c.name)} />
+              <input
+                type="checkbox"
+                className="m-0 accent-[var(--primary)]"
+                checked={shown(c.name)}
+                onChange={() => toggle(c.name)}
+              />
               {label}
             </label>
           ) : (
@@ -114,7 +126,9 @@ function Planes({ fm, view, setView }: { fm: StackFacts; view: StackView; setVie
   const z = view.z ?? fm.channels.find((c) => c.sharpest_plane != null)?.sharpest_plane ?? 0;
   // How sharp each plane is in the channels shown, 1 the sharpest of them.
   const shown = fm.channels.filter((c) => c.sharpness && (!view.channels || view.channels.includes(c.name)));
-  const sharpness = Array.from({ length: fm.z_planes }, (_, i) => Math.max(0, ...shown.map((c) => c.sharpness![i] ?? 0)));
+  const sharpness = Array.from({ length: fm.z_planes }, (_, i) =>
+    Math.max(0, ...shown.map((c) => c.sharpness![i] ?? 0)),
+  );
   const go = (i: number) => setView({ ...view, z: Math.max(0, Math.min(fm.z_planes - 1, i)) });
   return (
     <div className="flex flex-col gap-2">
@@ -173,10 +187,18 @@ export function Thumb({ path, onOpen }: { path: string; onOpen: () => void }) {
         onClick={onOpen}
         title={path.split("/").pop()}
       >
-        {p && <img className="block size-full object-contain" alt={kind} src={`data:image/jpeg;base64,${p.image_b64_jpeg}`} />}
+        {p && (
+          <img
+            className="block size-full object-contain"
+            alt={kind}
+            src={`data:image/jpeg;base64,${p.image_b64_jpeg}`}
+          />
+        )}
         {read.error && <span className="text-[12px] text-muted-foreground">Not readable</span>}
       </button>
-      <figcaption className="text-[12px] text-muted-foreground">{metaLine(path, read.data?.summary) || `${kind} Image`}</figcaption>
+      <figcaption className="text-[12px] text-muted-foreground">
+        {metaLine(path, read.data?.summary) || `${kind} Image`}
+      </figcaption>
     </figure>
   );
 }
@@ -370,8 +392,7 @@ export function ImageViewer({
       if (editor.choosing != null) editor.judge(editor.choosing, said);
       else if (editor.selected != null) editor.rate(editor.selected, said);
       else editor.setVerdict(editor.verdict === said ? undefined : said);
-    }
-    else if (marking && (e.key === "Delete" || e.key === "Backspace") && editor.selected != null)
+    } else if (marking && (e.key === "Delete" || e.key === "Backspace") && editor.selected != null)
       editor.remove(editor.selected);
     else if (gl && imageKeys.current?.(e)) {
       // the image's own: zoom, tools, planes
@@ -411,78 +432,84 @@ export function ImageViewer({
     return () => removeEventListener("keydown", listener, true);
   }, [inline, open]);
   const body = (
-        <div
-          ref={keys}
-          tabIndex={-1}
-          className={cn(
-            "grid min-h-0 gap-4 outline-none",
-            marking ? "md:grid-cols-[minmax(0,1fr)_320px]" : "md:grid-cols-[minmax(0,1fr)_240px]",
-          )}
-        >
-          <div className="flex min-w-0 flex-col self-start">
-            {markable && <MarkToolbar editor={editor} marking={marking} mark={mark} label={review?.markLabel} />}
-            {gl && path && read.data ? (
-              <LayerImage
-                key={path}
-                path={path}
-                read={read.data}
-                marking={marking}
-                marks={marks}
-                keys={imageKeys}
-                onNoWebGL={() => setGl(false)}
-                onVisible={(names) => setShownChannels(fm && names.length < fm.channels.length ? names : null)}
-                onPlane={editor.setPlane}
-                planeTo={editor.goTo}
-                plane={reply?.plane ?? shown?.plane}
-              />
-            ) : gl ? (
-              <div className="flex min-h-[300px] items-center justify-center bg-black text-[13px] text-muted-foreground">
-                {read.error ? read.error.message : "Reading…"}
-              </div>
-            ) : (
-              <JpegImage read={read} name={name} marking={marking} marks={marks} />
-            )}
+    <div
+      ref={keys}
+      tabIndex={-1}
+      className={cn(
+        "grid min-h-0 gap-4 outline-none",
+        marking ? "md:grid-cols-[minmax(0,1fr)_320px]" : "md:grid-cols-[minmax(0,1fr)_240px]",
+      )}
+    >
+      <div className="flex min-w-0 flex-col self-start">
+        {markable && <MarkToolbar editor={editor} marking={marking} mark={mark} label={review?.markLabel} />}
+        {gl && path && read.data ? (
+          <LayerImage
+            key={path}
+            path={path}
+            read={read.data}
+            marking={marking}
+            marks={marks}
+            keys={imageKeys}
+            onNoWebGL={() => setGl(false)}
+            onVisible={(names) => setShownChannels(fm && names.length < fm.channels.length ? names : null)}
+            onPlane={editor.setPlane}
+            planeTo={editor.goTo}
+            plane={reply?.plane ?? shown?.plane}
+          />
+        ) : gl ? (
+          <div className="flex min-h-[300px] items-center justify-center bg-black text-[13px] text-muted-foreground">
+            {read.error ? read.error.message : "Reading…"}
           </div>
-          <div className="flex min-h-0 flex-col gap-3 overflow-y-auto px-4 pb-4 md:max-h-[calc(84vh-60px)] md:pt-2 md:pl-0">
-            {!gl && fm && <Legend fm={fm} view={view} setView={setView} />}
-            {!gl && stack && !marking && <Planes fm={stack} view={view} setView={setView} />}
-            {review && path && review.panel({ editor, path, channels: fm ? (channels ?? fm.channels.map((c) => c.name)) : null })}
-            {!review && marking && path && (
-              <MarkPanel
-                editor={editor}
-                image={path}
-                pixelSize={pixelSize}
-                channels={fm ? (channels ?? fm.channels.map((c) => c.name)) : null}
-                answers={reply?.answers}
-                picks={reply?.marks}
-                // back to the chat, where the message shows with its marks
-                onSent={onClose}
-              />
-            )}
-            <div className="flex flex-col gap-0.5 text-[12px] text-muted-foreground">
-              <span className="break-all">{path}</span>
-              {size && <span className="tabular-nums">{size}</span>}
-            </div>
-            {paths.length > 1 && (
-              <div className="mt-auto flex items-center gap-2">
-                <Button onClick={() => step(-1)} aria-label="Previous image">
-                  <ChevronLeft size={14} />
-                </Button>
-                <span className="flex-1 text-center text-[12px] text-muted-foreground tabular-nums">
-                  {index + 1} of {paths.length}
-                </span>
-                <Button onClick={() => step(1)} aria-label="Next image">
-                  <ChevronRight size={14} />
-                </Button>
-              </div>
-            )}
-          </div>
+        ) : (
+          <JpegImage read={read} name={name} marking={marking} marks={marks} />
+        )}
+      </div>
+      <div className="flex min-h-0 flex-col gap-3 overflow-y-auto px-4 pb-4 md:max-h-[calc(84vh-60px)] md:pt-2 md:pl-0">
+        {!gl && fm && <Legend fm={fm} view={view} setView={setView} />}
+        {!gl && stack && !marking && <Planes fm={stack} view={view} setView={setView} />}
+        {review &&
+          path &&
+          review.panel({ editor, path, channels: fm ? (channels ?? fm.channels.map((c) => c.name)) : null })}
+        {!review && marking && path && (
+          <MarkPanel
+            editor={editor}
+            image={path}
+            pixelSize={pixelSize}
+            channels={fm ? (channels ?? fm.channels.map((c) => c.name)) : null}
+            answers={reply?.answers}
+            picks={reply?.marks}
+            // back to the chat, where the message shows with its marks
+            onSent={onClose}
+          />
+        )}
+        <div className="flex flex-col gap-0.5 text-[12px] text-muted-foreground">
+          <span className="break-all">{path}</span>
+          {size && <span className="tabular-nums">{size}</span>}
         </div>
+        {paths.length > 1 && (
+          <div className="mt-auto flex items-center gap-2">
+            <Button onClick={() => step(-1)} aria-label="Previous image">
+              <ChevronLeft size={14} />
+            </Button>
+            <span className="flex-1 text-center text-[12px] text-muted-foreground tabular-nums">
+              {index + 1} of {paths.length}
+            </span>
+            <Button onClick={() => step(1)} aria-label="Next image">
+              <ChevronRight size={14} />
+            </Button>
+          </div>
+        )}
+      </div>
+    </div>
   );
   if (inline) return body;
   return (
     <Dialog open={at != null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent title={review?.title ?? name} className="w-[min(1280px,calc(100vw-32px))]" onEscapeKeyDown={escape}>
+      <DialogContent
+        title={review?.title ?? name}
+        className="w-[min(1280px,calc(100vw-32px))]"
+        onEscapeKeyDown={escape}
+      >
         {body}
       </DialogContent>
     </Dialog>

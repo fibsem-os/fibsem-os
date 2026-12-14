@@ -7,14 +7,10 @@ import { Search } from "lucide-react";
 export async function call<T>(path: string, body?: unknown): Promise<T> {
   const response = await fetch(path, {
     method: body === undefined ? "GET" : "POST",
-    headers:
-      body === undefined ? undefined : { "Content-Type": "application/json" },
+    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-  if (!response.ok)
-    throw new Error(
-      (await response.json().catch(() => null))?.detail ?? response.statusText,
-    );
+  if (!response.ok) throw new Error((await response.json().catch(() => null))?.detail ?? response.statusText);
   return response.json();
 }
 
@@ -28,8 +24,7 @@ export async function callText(path: string): Promise<string> {
 export const enc = encodeURIComponent;
 
 /** The look of every dropdown on the evals pages. */
-export const SELECT =
-  "rounded border border-input bg-accent px-2 py-1 text-[13px] text-foreground";
+export const SELECT = "rounded border border-input bg-accent px-2 py-1 text-[13px] text-foreground";
 
 export function SearchBox({
   value,
@@ -71,12 +66,7 @@ export function Filter({
   set: (value: string) => void;
 }) {
   return (
-    <select
-      aria-label={label}
-      value={value}
-      onChange={(e) => set(e.target.value)}
-      className={SELECT}
-    >
+    <select aria-label={label} value={value} onChange={(e) => set(e.target.value)} className={SELECT}>
       <option value="">{label}: all</option>
       {options.map((o) => (
         <option key={o} value={o}>
@@ -88,13 +78,7 @@ export function Filter({
 }
 
 /** A horizontal bar filled to *fraction* (0 to 1). */
-export function Bar({
-  fraction,
-  colour,
-}: {
-  fraction: number;
-  colour: string;
-}) {
+export function Bar({ fraction, colour }: { fraction: number; colour: string }) {
   return (
     <span className="h-3 flex-1 rounded-sm bg-accent">
       <span
@@ -108,18 +92,10 @@ export function Bar({
   );
 }
 
-export const percent = (value: number | null | undefined) =>
-  value == null ? "–" : `${Math.round(value * 100)}%`;
+export const percent = (value: number | null | undefined) => (value == null ? "–" : `${Math.round(value * 100)}%`);
 
-export const fraction = (part: number, whole: number) =>
-  whole ? `${part}/${whole}` : "–";
+export const fraction = (part: number, whole: number) => (whole ? `${part}/${whole}` : "–");
 
 export function Dot({ colour, title }: { colour: string; title: string }) {
-  return (
-    <span
-      title={title}
-      className="inline-block h-2 w-2 shrink-0 rounded-full"
-      style={{ background: colour }}
-    />
-  );
+  return <span title={title} className="inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: colour }} />;
 }

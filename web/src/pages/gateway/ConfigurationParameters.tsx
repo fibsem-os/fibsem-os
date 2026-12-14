@@ -30,7 +30,10 @@ const FIELDS: Record<string, Shown> = {
   "electron.detector_type": { label: "Detector" },
   "electron.detector_mode": {
     label: "Mode",
-    words: (v) => String(v ?? "").replace(/(?<=[a-z])(?=[A-Z])/g, " ").replace(/ [A-Z]/g, (c) => c.toLowerCase()),
+    words: (v) =>
+      String(v ?? "")
+        .replace(/(?<=[a-z])(?=[A-Z])/g, " ")
+        .replace(/ [A-Z]/g, (c) => c.toLowerCase()),
   },
   "ion.voltage": { label: "Voltage", unit: "kV", scale: 1e3, words: (v) => fmt.voltage(v as number) },
   "ion.current": { label: "Current", unit: "pA", scale: 1e-12, words: (v) => fmt.current(v as number) },
@@ -237,7 +240,9 @@ function Box({
     <span
       className={cn(FIELD, "flex items-center gap-1 py-0 pr-2 pl-0", bad && "border-destructive")}
       title={
-        outside && limits ? `${(limits.min ?? 0) / scale} to ${(limits.max ?? 0) / scale}${unit ? ` ${unit}` : ""}` : undefined
+        outside && limits
+          ? `${(limits.min ?? 0) / scale} to ${(limits.max ?? 0) / scale}${unit ? ` ${unit}` : ""}`
+          : undefined
       }
     >
       <input

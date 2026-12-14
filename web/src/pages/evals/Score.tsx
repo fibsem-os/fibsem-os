@@ -42,10 +42,7 @@ function SessionList({ pick }: { pick: (id: string) => void }) {
   const [text, setText] = useState("");
   const all = sessions.data?.sessions ?? [];
   const shown = all.filter((s) =>
-    [s.experiment.name, s.playbook, s.goal, s.id, s.started ?? ""]
-      .join(" ")
-      .toLowerCase()
-      .includes(text.toLowerCase()),
+    [s.experiment.name, s.playbook, s.goal, s.id, s.started ?? ""].join(" ").toLowerCase().includes(text.toLowerCase()),
   );
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-3 text-[13px]">
@@ -58,8 +55,8 @@ function SessionList({ pick }: { pick: (id: string) => void }) {
       {sessions.error && <p className="m-0 text-destructive">{String(sessions.error)}</p>}
       {sessions.data && all.length === 0 && (
         <p className="m-0 text-muted-foreground">
-          No agent sessions here. To score a copy from another computer, add its sessions
-          folder and its experiments folder under Folders.
+          No agent sessions here. To score a copy from another computer, add its sessions folder and its experiments
+          folder under Folders.
         </p>
       )}
       {shown.length > 0 && (
@@ -82,19 +79,19 @@ function SessionList({ pick }: { pick: (id: string) => void }) {
                 onClick={() => pick(s.id)}
               >
                 <td className="py-1.5 pr-3 whitespace-nowrap">{when(s.started)}</td>
-                <td className="py-1.5 pr-3">{s.experiment.name || <span className="text-muted-foreground">None</span>}
+                <td className="py-1.5 pr-3">
+                  {s.experiment.name || <span className="text-muted-foreground">None</span>}
                   {s.experiment.name && !s.experiment.path && (
                     <span className="text-muted-foreground"> · not found: add its folder under Folders</span>
-                  )}</td>
+                  )}
+                </td>
                 <td className="py-1.5 pr-3">{s.playbook}</td>
                 <td className="max-w-[420px] truncate py-1.5 pr-3 text-muted-foreground">
                   {s.running ? "Running · " : ""}
                   {s.goal}
                 </td>
                 <td className="py-1.5 pr-3 text-right">{s.scored}</td>
-                <td className={cn("py-1.5 pr-3 text-right", !s.to_score && "text-muted-foreground")}>
-                  {s.to_score}
-                </td>
+                <td className={cn("py-1.5 pr-3 text-right", !s.to_score && "text-muted-foreground")}>{s.to_score}</td>
               </tr>
             ))}
           </tbody>
@@ -138,9 +135,7 @@ function ScoreSession({ id, back }: { id: string; back: () => void }) {
         <span className="flex-1 truncate text-muted-foreground">
           {data && [when(data.started), data.playbook].filter(Boolean).join(" · ")}
         </span>
-        {data?.running && (
-          <span className="text-muted-foreground">Still running: score it on its Agent page.</span>
-        )}
+        {data?.running && <span className="text-muted-foreground">Still running: score it on its Agent page.</span>}
       </div>
       {opened.error && <p className="m-0 px-4 py-3 text-[13px] text-destructive">{String(opened.error)}</p>}
       {data && (

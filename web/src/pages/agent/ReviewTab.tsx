@@ -26,7 +26,10 @@ const toScore = (i: ReviewItem) => !!i.score && !i.answer && !i.closed;
 const shows = (i: ReviewItem, show: Show) => show === "all" || (show === "to_score" ? toScore(i) : i.state === show);
 
 // A small dot says what an item wants: orange waits on the operator, grey asks for a look.
-const DOT: Partial<Record<ReviewItem["state"], string>> = { waiting: "var(--fibsem-warn-color)", to_check: "var(--fibsem-text-muted-color)" };
+const DOT: Partial<Record<ReviewItem["state"], string>> = {
+  waiting: "var(--fibsem-warn-color)",
+  to_check: "var(--fibsem-text-muted-color)",
+};
 
 /** GET /app/agent/review, read again on any news about the agent. */
 export function useReview() {
@@ -51,7 +54,12 @@ function Picture({ path }: { path: string }) {
 function Row({ item, selected, onOpen }: { item: ReviewItem; selected: boolean; onOpen: () => void }) {
   const shown = item.images.slice(0, 2);
   const choice = item.answer?.choice;
-  const line = [item.about, item.score, SAYS[item.state], choice && `${choice}${item.answer?.note ? `: “${item.answer.note}”` : ""}`]
+  const line = [
+    item.about,
+    item.score,
+    SAYS[item.state],
+    choice && `${choice}${item.answer?.note ? `: “${item.answer.note}”` : ""}`,
+  ]
     .filter(Boolean)
     .join(" · ");
   return (
@@ -92,15 +100,7 @@ function Plain({ item, onClose }: { item: ReviewItem; onClose: () => void }) {
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent title={item.title} className="w-[min(480px,calc(100vw-32px))]">
         <div className="px-4 pb-4">
-          <Answer
-            item={item}
-            editor={editor}
-            path=""
-            channels={null}
-            onDone={onClose}
-            send={send}
-            onFail={onFail}
-          />
+          <Answer item={item} editor={editor} path="" channels={null} onDone={onClose} send={send} onFail={onFail} />
         </div>
       </DialogContent>
     </Dialog>

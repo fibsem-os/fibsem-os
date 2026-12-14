@@ -49,12 +49,7 @@ const PROGRESS = new Set([
 
 // What an item's news makes stale: its record, its History and its thumbnail,
 // the experiment's lists, and a grid's overviews and markers.
-const RECORDS = new Set([
-  "app/experiment",
-  "app/experiment/task_history",
-  "app/experiment/grids",
-  "grid markers",
-]);
+const RECORDS = new Set(["app/experiment", "app/experiment/task_history", "app/experiment/grids", "grid markers"]);
 
 function stale(query: Query, items: Set<string>, records: boolean, grids: boolean): boolean {
   const [root, second, third] = query.queryKey as unknown[];

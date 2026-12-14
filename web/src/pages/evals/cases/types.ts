@@ -140,5 +140,4 @@ export const NEW = ORANGE_COLOR;
 
 export const casePath = (id: string) => `/evals/cases/${enc(id)}`;
 
-export const imageUrl = (id: string, path: string) =>
-  `${casePath(id)}/image.png?path=${enc(path)}`;
+export const imageUrl = (id: string, path: string) => `${casePath(id)}/image.png?path=${enc(path)}`;

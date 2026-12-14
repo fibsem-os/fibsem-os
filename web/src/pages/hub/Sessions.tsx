@@ -50,9 +50,7 @@ function Runs({ runs }: { runs: Run[] }) {
             {at ? "Resumed" : "Started"}
             {run.ended ? ` · ${run.reason || "ended"}` : " · running"}
           </span>
-          <span className="text-right tabular-nums">
-            {run.spent_usd != null ? `$${run.spent_usd.toFixed(2)}` : ""}
-          </span>
+          <span className="text-right tabular-nums">{run.spent_usd != null ? `$${run.spent_usd.toFixed(2)}` : ""}</span>
         </Fragment>
       ))}
     </div>
@@ -145,8 +143,7 @@ function SessionRow({ session, canResume }: { session: HubSession; canResume: bo
   if (session.output && said.shown === "warn")
     rows.push(["Last output", <span className="font-mono text-xs">{session.output}</span>]);
   if (session.cannot_resume) rows.push(["Can't resume", session.cannot_resume]);
-  if (session.session_id)
-    rows.push(["Session", <span className="font-mono text-xs">{session.session_id}</span>]);
+  if (session.session_id) rows.push(["Session", <span className="font-mono text-xs">{session.session_id}</span>]);
   const Chevron = open ? ChevronDown : ChevronRight;
   return (
     <>
@@ -191,9 +188,7 @@ function SessionRow({ session, canResume }: { session: HubSession; canResume: bo
           <Facts className="[&_dd]:text-left" rows={rows} />
           {!resuming && (page || canResume) && (
             <div className="flex justify-end gap-2">
-              {page && (
-                <Button onClick={() => location.assign(page)}>Open</Button>
-              )}
+              {page && <Button onClick={() => location.assign(page)}>Open</Button>}
               {canResume && <Button onClick={() => setResuming(true)}>Resume…</Button>}
             </div>
           )}
@@ -241,14 +236,12 @@ export function HubSessions({ instruments }: { instruments: Instrument[] }) {
     (s) =>
       !off.includes(`in:${listedUnder(s)}`) &&
       !off.includes(status(s).shown === "off" ? ENDED : RUNNING) &&
-      (!words ||
-        [s.title, s.goal, s.session_id, s.playbook].some((text) => text?.toLowerCase().includes(words))),
+      (!words || [s.title, s.goal, s.session_id, s.playbook].some((text) => text?.toLowerCase().includes(words))),
   );
   // An instrument that has an agent now takes no other until that one ends.
   const busy = (name: string) => !!instruments.find((i) => i.name === name)?.agent;
   const spent: Record<string, number> = {};
-  for (const s of shown)
-    if (s.spent_usd != null) spent[listedUnder(s)] = (spent[listedUnder(s)] ?? 0) + s.spent_usd;
+  for (const s of shown) if (s.spent_usd != null) spent[listedUnder(s)] = (spent[listedUnder(s)] ?? 0) + s.spent_usd;
   const total = Object.values(spent).reduce((sum, usd) => sum + usd, 0);
   const days: [string, HubSession[]][] = [];
   for (const s of shown) {
@@ -319,9 +312,7 @@ export function HubSessions({ instruments }: { instruments: Instrument[] }) {
           )}
         </Popup>
       </div>
-      {sessions.error && (
-        <p className="m-0 text-[13px] text-destructive">{(sessions.error as Error).message}</p>
-      )}
+      {sessions.error && <p className="m-0 text-[13px] text-destructive">{(sessions.error as Error).message}</p>}
       {!!data?.unread.length && (
         <p
           className="m-0 text-[13px] text-muted-foreground"
@@ -370,10 +361,7 @@ export function HubSessions({ instruments }: { instruments: Instrument[] }) {
                 <SessionRow
                   session={s}
                   canResume={
-                    stopped(s) &&
-                    !!s.session_id &&
-                    !s.cannot_resume &&
-                    (s.instrument === null || !busy(s.instrument))
+                    stopped(s) && !!s.session_id && !s.cannot_resume && (s.instrument === null || !busy(s.instrument))
                   }
                 />
               </ReachedProvider>
