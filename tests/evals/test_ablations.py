@@ -211,6 +211,7 @@ def test_an_ablation_is_found_by_name_and_kept_with_its_run(tmp_path, checkout):
         ({"playbook": "autolamella", "set": {"session": {"speed": 2}}}, "no session"),
         ({"playbook": "autolamella", "remove": "skills"}, "list of names"),
         ({"playbook": "autolamella", "remove": {"reminders": None}}, "or is all"),
+        ({"playbook": "fibsem-agent", "remove": ["mcp"]}, "a session needs it"),
     ],
 )
 def test_a_bad_file_says_why(tmp_path, data, said):
@@ -304,3 +305,31 @@ def test_the_tab_routes_list_read_offer_and_save(tmp_path, checkout):
     assert renamed.status_code == 200
     assert not (home / f"no-verifier{ablations.SUFFIX}").exists()
     assert (home / f"no-verifier-2{ablations.SUFFIX}").is_file()
+
+
+def test_a_first_save_makes_the_ablations_folder_and_delete_takes_one_out(
+    tmp_path, checkout
+):
+    cases = tmp_path / "evals" / "cases"
+    cases.mkdir(parents=True)
+    folders.add(cases)
+    client = TestClient(build_app(None, None))
+
+    saved = client.post(
+        "/evals/ablations/save",
+        json={"name": "full", "was": "", "data": {"playbook": "autolamella"}},
+    )
+    assert saved.status_code == 200
+    made = tmp_path / "evals" / "ablations"
+    assert (made / f"full{ablations.SUFFIX}").is_file()
+    assert made.resolve() in folders.Folders().all()
+
+    assert client.delete("/evals/ablations/full").status_code == 200
+    assert not (made / f"full{ablations.SUFFIX}").exists()
+    assert client.delete("/evals/ablations/full").status_code == 404
+
+
+def test_the_base_offers_no_part_a_session_needs(checkout):
+    offered = ablations.options(playbooks.DEFAULT, checkout)["fields"]
+    assert "skills" in offered and "rules" in offered
+    assert not {"instrument", "mcp", "session"} & set(offered)

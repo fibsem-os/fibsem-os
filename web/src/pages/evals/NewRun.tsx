@@ -23,6 +23,7 @@ interface Ask {
   ablations: string[];
   repeats: number;
   budget_usd: number;
+  jobs: number;
   label: string;
 }
 
@@ -66,13 +67,15 @@ const money = (usd: number) => `$${usd.toFixed(usd < 10 ? 2 : 0)}`;
 /** A labelled block of the dialog. */
 function Field({
   label,
+  wide,
   children,
 }: {
   label: string;
+  wide?: boolean;
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-1">
+    <div className={cn("flex flex-col gap-1", wide && "col-span-2")}>
       <span className="text-[12px] text-muted-foreground">{label}</span>
       {children}
     </div>
@@ -100,6 +103,7 @@ export function NewRun({ open, close }: { open: boolean; close: () => void }) {
     ablations: [],
     repeats: 0,
     budget_usd: 0,
+    jobs: 0,
     label: "",
   });
   const [confirming, setConfirming] = useState(false);
@@ -144,8 +148,8 @@ export function NewRun({ open, close }: { open: boolean; close: () => void }) {
             />
           ) : (
             <div className="flex flex-col gap-6 p-6 text-[13px]">
-              <div className="grid grid-cols-3 gap-x-5 gap-y-4">
-                <Field label="Cases">
+              <div className="grid grid-cols-4 gap-x-5 gap-y-4">
+                <Field label="Cases" wide>
                   <select
                     value={ask.set}
                     onChange={(e) => change({ set: e.target.value })}
@@ -188,6 +192,17 @@ export function NewRun({ open, close }: { open: boolean; close: () => void }) {
                     onChange={(e) =>
                       change({ repeats: Number(e.target.value) })
                     }
+                    className={INPUT}
+                  />
+                </Field>
+                <Field label="At once">
+                  <input
+                    type="number"
+                    min={1}
+                    max={8}
+                    value={ask.jobs || ""}
+                    placeholder="1"
+                    onChange={(e) => change({ jobs: Number(e.target.value) })}
                     className={INPUT}
                   />
                 </Field>
@@ -382,7 +397,8 @@ function Confirm({
       </p>
       <p className="m-0 text-[12px] text-muted-foreground">
         {p.cases} cases from {ask.set}, on {ask.models.map(short).join(" and ")}{" "}
-        with {columns}, {ask.repeats || 3} repeats each.
+        with {columns}, {ask.repeats || 3} repeats each, {ask.jobs || 1} at
+        once.
       </p>
       {error && <p className="m-0 text-[12px] text-destructive">{error}</p>}
       <div className="flex justify-end gap-1.5 pt-1">

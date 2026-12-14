@@ -99,6 +99,20 @@ def remove(folder: Union[Path, str], path: Optional[Path] = None) -> None:
     _write(kept, path)
 
 
+def named(name: str, listed: "Folders") -> Path:
+    """The listed folder called *name*; with none, one made beside the first
+    listed folder and added to the saved list, so a first save needs no setup."""
+    found = listed.all()
+    for root in found:
+        if root.name == name:
+            return root
+    if not found:
+        raise FolderError(f"no folders listed: add one under Folders for {name}")
+    made = found[0].parent / name
+    made.mkdir(exist_ok=True)
+    return add(made, listed.path)
+
+
 class Folders:
     """The folders a server reads: the saved list, read again on each call,
     then those given for this session only."""

@@ -98,3 +98,12 @@ def test_the_routes(evals):
     gone = client.post("/evals/sets/s1/remove", json={"case": "a"}).json()
     assert gone["sets"][0]["cases"] == []
     assert client.post("/evals/sets/nope/add", json={"case": "a"}).status_code == 409
+
+
+def test_a_new_set_without_a_folder_makes_the_sets_folder(evals):
+    cases, sets = evals
+    folders.remove(sets)
+    client = TestClient(build_app(None, None))
+    made = client.post("/evals/sets/new", json={"name": "s2"})
+    assert made.status_code == 200
+    assert (cases.parent / "sets" / "s2.set.yaml").is_file()
