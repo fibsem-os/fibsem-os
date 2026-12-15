@@ -1104,26 +1104,32 @@ function since(iso: string | null | undefined): string | null {
   return minutes < 60 ? `${minutes} m` : `${Math.floor(minutes / 60)} h ${minutes % 60} m`;
 }
 
-/** One line of an overview card: its label, a dot and a few words, cut to
- * the card's width, and what sits on its right. */
+/** One line of an overview card, in the card's columns so each lines up
+ * with the line above: its label, a dot and a word or two, more in muted
+ * words cut to the card's width, and what sits on its right. */
 function OverviewRow({
   label,
   colour,
-  children,
+  main,
+  more,
   right,
+  mainClass,
 }: {
   label: string;
   colour: Colour;
-  children: ReactNode;
+  main: string;
+  more?: string | null;
   right?: string | null;
+  mainClass?: string;
 }) {
   return (
-    <span className="grid grid-cols-[84px_minmax(0,1fr)_auto] items-center gap-2.5 px-4 py-1 text-[13px]">
+    <span className="contents text-[13px]">
       <span className="text-muted-foreground">{label}</span>
-      <span className="flex min-w-0 items-center gap-2">
+      <span className={cn("flex items-center gap-2 whitespace-nowrap", mainClass)}>
         <Dot colour={colour} />
-        <span className="truncate">{children}</span>
+        {main}
       </span>
+      <span className="truncate text-muted-foreground">{more}</span>
       <span className="text-xs text-muted-foreground">{right}</span>
     </span>
   );
@@ -1138,53 +1144,43 @@ function OverviewCard({ instrument: i, onHubPc }: { instrument: Instrument; onHu
   const experiment = i.gateway?.experiment?.split(/[\\/]/).filter(Boolean).pop();
   const agent = onHubPc ?? i.agent;
   const state = onHubPc?.state ?? i.agent?.state;
-  const goal = agent?.goal ? plain(agent.goal) : null;
+  const muted = "text-muted-foreground";
   return (
-    <>
-      <span className="flex items-center gap-2 px-4 pt-3 pb-1.5 text-[15px] font-semibold">
+    <span className="grid grid-cols-[84px_auto_minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-2 px-4 pt-3 pb-3.5">
+      <span className="col-span-4 flex items-center gap-2 pb-0.5 text-[15px] font-semibold">
         <Dot colour={colour(i)} />
         {i.name}
       </span>
       {!usable ? (
-        <OverviewRow label="Gateway" colour="off">
-          <span className="text-muted-foreground" title={i.why ?? undefined}>
-            {instrumentLine(i, onHubPc)}
-          </span>
-        </OverviewRow>
+        <span className="contents" title={i.why ?? undefined}>
+          <OverviewRow label="Gateway" colour="off" main={instrumentLine(i, onHubPc)} mainClass={muted} />
+        </span>
       ) : (
         <>
-          <OverviewRow label="Microscope" colour={microscope.colour}>
-            <span className={cn(microscope.colour === "bad" && "text-[var(--fibsem-error-color)]")}>
-              {microscope.words}
-            </span>
-          </OverviewRow>
-          <OverviewRow label="App" colour={running ? ((i.health?.app?.status ?? "") in UNWELL ? "bad" : "ok") : "off"}>
-            {running ? (
-              <>
-                {i.gateway?.app ?? "App running"}
-                {experiment && <span className="text-muted-foreground"> · {experiment}</span>}
-              </>
-            ) : (
-              <span className="text-muted-foreground">Not running</span>
-            )}
-          </OverviewRow>
+          <OverviewRow
+            label="Microscope"
+            colour={microscope.colour}
+            main={microscope.words}
+            mainClass={microscope.colour === "bad" ? "text-[var(--fibsem-error-color)]" : undefined}
+          />
+          <OverviewRow
+            label="App"
+            colour={running ? ((i.health?.app?.status ?? "") in UNWELL ? "bad" : "ok") : "off"}
+            main={running ? (i.gateway?.app ?? "Running") : "Not running"}
+            mainClass={running ? undefined : muted}
+            more={running ? experiment : null}
+          />
           <OverviewRow
             label="Agent"
             colour={!agent ? "off" : state === "away" ? "warn" : state === "waiting" ? "hold" : "ok"}
+            main={!agent ? "None" : state === "away" ? "Link down" : state === "waiting" ? "Paused" : "Running"}
+            mainClass={agent ? undefined : muted}
+            more={agent?.goal ? plain(agent.goal) : null}
             right={agent ? since(onHubPc?.started) : null}
-          >
-            {agent ? (
-              <>
-                {state === "away" ? "Link down" : state === "waiting" ? "Paused" : "Running"}
-                {goal && <span className="text-muted-foreground"> · {goal}</span>}
-              </>
-            ) : (
-              <span className="text-muted-foreground">None</span>
-            )}
-          </OverviewRow>
+          />
         </>
       )}
-    </>
+    </span>
   );
 }
 
@@ -1209,7 +1205,7 @@ function HubOverview({
             type="button"
             onClick={() => open(i.name)}
             className={cn(
-              "flex cursor-pointer flex-col overflow-hidden rounded-lg border border-border bg-card p-0 pb-2.5 text-left text-inherit hover:border-foreground/40",
+              "flex cursor-pointer flex-col overflow-hidden rounded-lg border border-border bg-card p-0 text-left text-inherit hover:border-foreground/40",
               !(i.reachable && i.paired) && "opacity-60",
             )}
           >
