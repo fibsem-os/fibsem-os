@@ -19,8 +19,8 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence
 
-from fibsem.gateway.gateway import _tail
 from fibsem.hub.hub import TOKENS_DIR
+from fibsem.util import jsonl
 
 __all__ = ["AGENT", "APP", "HISTORY_FILE", "INSTRUMENT", "SETUP", "Event", "HubHistory"]
 
@@ -70,9 +70,7 @@ class HubHistory:
         line = Event(self._clock(), kind, what, who or "someone", instrument, ok)
         try:
             with self._lock:
-                self._file.parent.mkdir(parents=True, exist_ok=True)
-                with open(self._file, "a", encoding="utf-8") as f:
-                    f.write(json.dumps(asdict(line)) + "\n")
+                jsonl.append(self._file, [asdict(line)])
         except OSError:
             log.exception("The Hub's history was not written")
 
@@ -84,7 +82,7 @@ class HubHistory:
         left out, looked for among the latest ``HISTORY_MAX`` lines."""
         limit = max(1, min(int(limit), HISTORY_MAX))
         try:
-            lines = _tail(self._file, HISTORY_MAX if without else limit + 1)
+            lines = jsonl.tail(self._file, HISTORY_MAX if without else limit + 1)
         except OSError:
             return {"events": [], "more": False}
         events: List[Dict[str, Any]] = []

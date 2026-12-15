@@ -9,10 +9,11 @@ line it writes there to a session store as well. This one appends them to
 """
 
 import asyncio
-import json
 import logging
 from pathlib import Path
 from typing import Any, Dict, List, Optional
+
+from fibsem.util import jsonl
 
 log = logging.getLogger(__name__)
 
@@ -47,10 +48,7 @@ class TranscriptMirror:
 
     def _write(self, path: Path, entries: List[dict]) -> None:
         try:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            with open(path, "a", encoding="utf-8") as file:
-                for entry in entries:
-                    file.write(json.dumps(entry) + "\n")
+            jsonl.append(path, entries)
         except OSError as error:
             if not self._warned:
                 log.warning("Couldn't write %s: %s", path, error)
