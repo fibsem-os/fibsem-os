@@ -1028,6 +1028,9 @@ class FileRead:
     # text
     text: Optional[str] = None
     truncated: Optional[bool] = None
+    # a page of a long text file: where it starts, and where the next starts
+    offset: Optional[int] = None
+    next_offset: Optional[int] = None
     # an image: its metadata and its preview (`fibsem.server.files.read`)
     summary: Optional[Dict[str, Any]] = None
     preview: Optional[Dict[str, Any]] = None

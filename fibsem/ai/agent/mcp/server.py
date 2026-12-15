@@ -888,9 +888,11 @@ def build_mcp_server(
         channels=None,
         experiment=None,
         cells=None,
+        offset=None,
     ):
         """The file route's answer for *path*: (data, err). *cells* is true
-        (show the cells) or the cells' names (crop them)."""
+        (show the cells) or the cells' names (crop them); *offset* is a text
+        file's page."""
         if isinstance(cells, (list, tuple)):
             cells = ",".join(str(name) for name in cells)
         elif cells is not None:
@@ -903,6 +905,7 @@ def build_mcp_server(
             z=z,
             channels=",".join(channels) if channels else None,
             cells=cells,
+            offset=offset,
             experiment=experiment,
         )
 
@@ -911,10 +914,16 @@ def build_mcp_server(
         z: Optional[int] = None,
         channels: Optional[List[str]] = None,
         cells: Optional[bool] = None,
+        offset: Optional[int] = None,
         experiment: Optional[str] = None,
     ):
         data, err = _read_file(
-            path, z=z, channels=channels, experiment=experiment, cells=cells
+            path,
+            z=z,
+            channels=channels,
+            experiment=experiment,
+            cells=cells,
+            offset=offset,
         )
         return err if err else _with_images(data)
 

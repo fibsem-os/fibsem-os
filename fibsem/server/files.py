@@ -438,9 +438,10 @@ def read(
     channels: Optional[Sequence[str]] = None,
     cells: bool = False,
     crops: Optional[Sequence[str]] = None,
+    offset: Optional[int] = None,
 ) -> Dict[str, Any]:
     """One file of the experiment, as its kind is read: a folder as its listing,
-    text as text, an image as a preview and its metadata (or the region *box* or
+    text as text (from byte *offset* on, `text_page`), an image as a preview and its metadata (or the region *box* or
     *fraction* names, at native resolution up to *max_width*), anything else as
     its name and size only. A fluorescence stack shows plane *z* in *channels*
     when given (:func:`load_image`). With *cells*, the preview shows the
@@ -450,6 +451,11 @@ def read(
 
     target = resolve(root, path)
     file_kind = kind(target)
+    is_pdf = target.lower().endswith(PDF_SUFFIX)
+    if offset is not None and (file_kind != "text" or is_pdf):
+        raise FileRefusal(
+            422, "invalid", f"offset pages a text file; {path} is not one."
+        )
     if file_kind == "folder":
         return list_folder(root, path)
     cropping = box is not None or fraction is not None
@@ -471,7 +477,7 @@ def read(
             422, "invalid", f"Only an image crops or shows a plane; {path} is not one."
         )
     entry = _entry(os.path.realpath(cast(str, root)), target)
-    if file_kind == "text" and target.lower().endswith(PDF_SUFFIX):
+    if file_kind == "text" and is_pdf:
         text = pdf_text(target, path)
         return {
             **entry,
@@ -479,13 +485,7 @@ def read(
             "truncated": len(text) > TEXT_LIMIT,
         }
     if file_kind == "text":
-        with open(target, "rb") as f:
-            raw = f.read(TEXT_LIMIT + 1)
-        return {
-            **entry,
-            "text": raw[:TEXT_LIMIT].decode("utf-8", errors="replace"),
-            "truncated": len(raw) > TEXT_LIMIT,
-        }
+        return {**entry, **text_page(target, offset or 0)}
     if file_kind == "image":
         try:
             return {
@@ -501,6 +501,32 @@ def read(
                 422, "unreadable", f"Could not read {path} as an image: {exc}"
             ) from exc
     return entry
+
+
+def text_page(target: str, offset: int = 0) -> Dict[str, Any]:
+    """Up to `TEXT_LIMIT` bytes of the text file *target* from byte *offset*.
+    A page that stops short of the file's end ends on a whole line where it
+    can, and says where the next starts (``next_offset``), so a long record
+    reads in pages with no line cut in two."""
+    if offset < 0:
+        raise FileRefusal(422, "invalid", "offset is a byte offset, 0 or more.")
+    with open(target, "rb") as f:
+        f.seek(offset)
+        raw = f.read(TEXT_LIMIT + 1)
+    truncated = len(raw) > TEXT_LIMIT
+    page = raw[:TEXT_LIMIT]
+    if truncated:
+        whole = page.rfind(b"\n") + 1
+        page = page[:whole] if whole > 0 else page
+    answer: Dict[str, Any] = {
+        "text": page.decode("utf-8", errors="replace"),
+        "truncated": truncated,
+    }
+    if offset:
+        answer["offset"] = offset
+    if truncated:
+        answer["next_offset"] = offset + len(page)
+    return answer
 
 
 def pdf_text(target: str, path: str) -> str:

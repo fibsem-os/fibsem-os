@@ -549,7 +549,8 @@ Read it through the MCP tools. `experiment_list_all` finds it, and
 read a past one without loading it (only one the operator named). Where no
 tool answers the question, read its `events.jsonl` with
 `experiment_read_file`: one JSON record per line, with `kind`, `t`,
-`actor`, `item`, `task` and `payload`.
+`actor`, `item`, `task` and `payload`. A long run's record comes in pages:
+pass each page's `next_offset` as `offset` for the next.
 
 Never load the experiment with `Experiment.load()` to read it, and never
 open it in AutoLamella on the user's behalf. Loading changes the record: it

@@ -19,6 +19,9 @@ the sites in Steps, what was held, Progress, and What worked), each
 lamella's state in its item notes, and one review item per key decision
 (`review_list`). The Verifier puts each of its answers on the record itself
 (`[verdict]` notes). Check all of them against what the record shows.
+`app_get_events` holds only the newest events of a long run: for the whole
+record, read the experiment's `events.jsonl` with `experiment_read_file`, a
+page at a time, passing each page's `next_offset` as `offset`.
 
 ## What the review covers
 

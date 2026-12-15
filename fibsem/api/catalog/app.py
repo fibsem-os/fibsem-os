@@ -572,7 +572,7 @@ TOOLS: Tuple[ToolSpec, ...] = (
     ToolSpec(
         name="experiment_read_file",
         returns="FileRead",
-        description="One file of the open experiment: text (yaml, json, log, md, csv) as text, up to 512 KB; a PDF as the text on its pages (no figures); an image (tif, png, jpg) as a 768 px preview you can look at, with its metadata block; a folder as its listing. A fluorescence stack (.ome.tiff) shows the max projection of every channel; give z for one plane and channels for some of them. Its metadata's fm block lists the channels, z_positions, and each channel's sharpness per plane (1 the sharpest) and sharpest_plane. Previews and metadata: for detail in part of an image, analysis_crop_image; for the file itself, to work on with your own code, experiment_fetch_file. With cells, the preview shows the image cut into named cells (columns A, B, ..., rows 1, 2, ...: a tiled overview's own tiles, else a plain grid) and lists each cell's box and centre stage position; crop them by name. Paths outside the experiment are refused.",
+        description="One file of the open experiment: text (yaml, json, jsonl, log, md, csv) as text, 512 KB a page: a longer file answers truncated with next_offset, which you pass as offset for the next page (events.jsonl, the whole run's record, reads this way past what app_get_events still holds); a PDF as the text on its pages (no figures); an image (tif, png, jpg) as a 768 px preview you can look at, with its metadata block; a folder as its listing. A fluorescence stack (.ome.tiff) shows the max projection of every channel; give z for one plane and channels for some of them. Its metadata's fm block lists the channels, z_positions, and each channel's sharpness per plane (1 the sharpest) and sharpest_plane. Previews and metadata: for detail in part of an image, analysis_crop_image; for the file itself, to work on with your own code, experiment_fetch_file. With cells, the preview shows the image cut into named cells (columns A, B, ..., rows 1, 2, ...: a tiled overview's own tiles, else a plain grid) and lists each cell's box and centre stage position; crop them by name. Paths outside the experiment are refused.",
         method="GET",
         path="/app/experiment/files/{path}",
         level="watch",
@@ -584,9 +584,13 @@ TOOLS: Tuple[ToolSpec, ...] = (
                 "optional: true draws the image's named cells on the preview and lists them (default false)",
                 bool,
             ),
+            "offset": arg(
+                "optional: a text file's next page, from the next_offset the last page gave (default 0, the start)",
+                int,
+            ),
             "experiment": "optional: a past experiment to read instead of the open one, by its relative_path from experiment_list_all (or its path from experiment_list_recent); only one the operator named. Every read of it goes on the record",
         },
-        optional=("z", "channels", "cells", "experiment"),
+        optional=("z", "channels", "cells", "offset", "experiment"),
     ),
     ToolSpec(
         name="experiment_fetch_file",
@@ -928,7 +932,7 @@ TOOLS: Tuple[ToolSpec, ...] = (
     ToolSpec(
         name="app_get_events",
         returns="Events",
-        description="Look back over the record: what the run, the operator and the instrument did, one line each (id, time, who, item, what), newest last. The watcher already tells you what is new; use this to catch up or to check one item's story. By default it leaves out live progress (frames, stage readings) and your own calls, and gives the newest 100. Narrow it with groups (proposals, notes, requests, workflow, stage, images, milling, edits), kinds or item. app_get_event gives one line's record in full. Long-polls up to timeout seconds for the first event that matches.",
+        description="Look back over the record: what the run, the operator and the instrument did, one line each (id, time, who, item, what), newest last. The watcher already tells you what is new; use this to catch up or to check one item's story. By default it leaves out live progress (frames, stage readings) and your own calls, and gives the newest 100. Narrow it with groups (proposals, notes, requests, workflow, stage, images, milling, edits), kinds or item. app_get_event gives one line's record in full. It holds only a long run's newest events: the whole record is the experiment's events.jsonl, read in pages with experiment_read_file. Long-polls up to timeout seconds for the first event that matches.",
         method="GET",
         path="/app/events",
         level="watch",

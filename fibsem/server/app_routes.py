@@ -634,6 +634,7 @@ def build_files_router(
         z: Optional[int] = None,
         channels: Optional[str] = None,
         cells: Optional[str] = None,
+        offset: Optional[int] = None,
         raw: bool = False,
         experiment: Optional[str] = None,
     ):
@@ -659,7 +660,16 @@ def build_files_router(
         show_cells = (cells or "").strip().lower() == "true"
         crops = None if show_cells or not cells else [c for c in cells.split(",") if c]
         tag = _files_answer(
-            experiment, files.read_etag, path, box, fraction, width, z, channels, cells
+            experiment,
+            files.read_etag,
+            path,
+            box,
+            fraction,
+            width,
+            z,
+            channels,
+            cells,
+            offset,
         )
         # kept by the browser, but asked about each time: an unchanged file answers 304
         cache = {"ETag": tag, "Cache-Control": "no-cache"} if tag else {}
@@ -677,6 +687,7 @@ def build_files_router(
             channels=[c for c in (channels or "").split(",") if c] or None,
             cells=show_cells,
             crops=crops,
+            offset=offset,
         )
         _record_read(experiment, path, False)
         return JSONResponse(jsonable_encoder(answer), headers=cache)
