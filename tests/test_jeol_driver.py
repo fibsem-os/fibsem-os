@@ -30,6 +30,7 @@ from fibsem.structures.settings import (
     Point,
 )
 from tests.fixtures import jeol_sdk
+from tests.fixtures.alignment_runs import found
 
 E, I = BeamType.ELECTRON, BeamType.ION
 
@@ -696,6 +697,7 @@ def test_the_initial_alignment_images_at_the_milling_current(connected, monkeypa
 
     def fake_alignment(**kwargs):
         seen["mode"] = fake.fib.beam_mode
+        return found()
 
     monkeypatch.setattr(alignment, "multi_step_alignment_v2", fake_alignment)
     stage = FibsemMillingStage(

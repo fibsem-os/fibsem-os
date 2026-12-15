@@ -12,6 +12,7 @@ from fibsem.milling.base import FibsemMillingStage
 from fibsem.milling.core import setup_milling
 from fibsem.milling.tasks import FibsemMillingTask, FibsemMillingTaskConfig
 from fibsem.structures.settings import MillingAlignment
+from tests.fixtures.alignment_runs import found
 from tests.fixtures.microscopes import demo_microscope
 
 
@@ -35,6 +36,7 @@ def aligned_on(monkeypatch):
 
     def fake_alignment(microscope, ref_image, **kwargs):
         refs.append(ref_image)
+        return found(ref_image)
 
     monkeypatch.setattr(alignment, "multi_step_alignment_v2", fake_alignment)
     return refs

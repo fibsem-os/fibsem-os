@@ -22,6 +22,10 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
+class AlignmentNotFound(RuntimeError):
+    """The alignment before a mill scored under its floor: nothing was milled."""
+
+
 def setup_milling(
     microscope: FibsemMicroscope,
     milling_stage: FibsemMillingStage,
@@ -88,7 +92,7 @@ def setup_milling(
             alignment_path = os.path.join(
                 milling_stage.output_dir, alignment.ALIGNMENT_SUBDIR
             )
-        alignment.multi_step_alignment_v2(
+        result = alignment.multi_step_alignment_v2(
             microscope=microscope,
             ref_image=reference_image,
             steps=milling_stage.alignment.steps,
@@ -98,7 +102,16 @@ def setup_milling(
             acquire_final_image=True,
             stop_event=stop_event,  # abort between alignment steps
             path=alignment_path,
+            min_score=alignment_settings.min_score or None,
         )  # high current -> damaging
+        if result.weak_steps:
+            score = result.results[-1].score
+            raise AlignmentNotFound(
+                f"{milling_stage.name}: the alignment before milling scored "
+                f"{score:.2f}, under the {alignment_settings.min_score:.2f} floor, "
+                "so the reference was not found and nothing was milled. Check the "
+                "alignment area and the image, or lower alignment.min_score."
+            )
 
 
 def get_stage_reference_image(

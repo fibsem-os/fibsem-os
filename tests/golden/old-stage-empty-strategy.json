@@ -23,6 +23,7 @@
     },
     "interval": 30,
     "interval_enabled": false,
+    "min_score": 0.1,
     "rect": {
       "height": 0.4,
       "left": 0.7,

@@ -405,6 +405,7 @@ def beam_shift_alignment_v2(
     subsystem: AlignmentSubsystem = AlignmentSubsystem.BEAM_SHIFT,
     method: AlignmentMethod = DEFAULT_ALIGNMENT_METHOD,
     max_shift_m: Optional[float] = None,
+    min_score: Optional[float] = None,
 ):
     """Aligns the images by adjusting the beam shift instead of moving the stage.
 
@@ -423,6 +424,8 @@ def beam_shift_alignment_v2(
         method (AlignmentMethod): Cross-correlation method to use. Defaults to DEFAULT_ALIGNMENT_METHOD.
         max_shift_m (float): The most this step may correct, in metres; a larger
             measured shift raises ShiftOverLimit and nothing moves. None: no limit.
+        min_score (float): A step scoring under this did not find the reference:
+            it moves nothing and is marked unsuccessful. None: no floor.
 
     Raises:
         ValueError: If the reference image does not have a valid beam type.
@@ -439,6 +442,14 @@ def beam_shift_alignment_v2(
     )
 
     result = _calculate_shift(ref_image, new_image, method)
+    if min_score is not None and result.score < min_score:
+        logger.warning(
+            f"Alignment scored {result.score:.2f}, under the {min_score:.2f} floor: "
+            "the reference was not found, nothing moved."
+        )
+        result.success = False
+        result.shift = Point(0.0, 0.0)
+        return result
     size = math.hypot(result.shift.x, result.shift.y)
     if max_shift_m is not None and size > max_shift_m:
         raise ShiftOverLimit(
@@ -475,9 +486,12 @@ def multi_step_alignment_v2(
     path: Optional[str] = None,
     method: AlignmentMethod = DEFAULT_ALIGNMENT_METHOD,
     max_shift_m: Optional[float] = None,
+    min_score: Optional[float] = None,
 ) -> AlignmentResult:
     """Runs the beam shift alignment multiple times. With *max_shift_m*, the
-    steps together move at most that far (`ShiftOverLimit` otherwise).
+    steps together move at most that far (`ShiftOverLimit` otherwise). With
+    *min_score*, a step scoring under it moves nothing and ends the run: the
+    steps after it would look at the same place (`AlignmentResult.weak_steps`).
 
     Every run records one ``alignment`` event however it ends -- completed,
     stopped, or raising -- with its ``status`` and when it ``started_at`` (the
@@ -500,6 +514,7 @@ def multi_step_alignment_v2(
             method=method,
             started_at=started_at,
             max_shift_m=max_shift_m,
+            min_score=min_score,
         )
     except Exception as error:
         _record_alignment_that_raised(
@@ -523,6 +538,7 @@ def _multi_step_alignment(
     method: AlignmentMethod,
     started_at: str,
     max_shift_m: Optional[float] = None,
+    min_score: Optional[float] = None,
 ) -> AlignmentResult:
     alignment_results = []
     moved = 0.0
@@ -542,9 +558,12 @@ def _multi_step_alignment(
             subsystem=subsystem,
             method=method,
             max_shift_m=None if max_shift_m is None else max_shift_m - moved,
+            min_score=min_score,
         )
         moved += math.hypot(result.shift.x, result.shift.y)
         alignment_results.append(result)
+        if min_score is not None and not result.success:
+            break
     # a stop during the last step: no final image either
     if stop_event is not None and stop_event.is_set():
         aborted = True

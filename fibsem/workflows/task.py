@@ -49,7 +49,13 @@ from fibsem.milling.tasks import (
     run_milling_task,
 )
 from fibsem.structures.image import FibsemImage
-from fibsem.structures.settings import BeamType, FibsemRectangle, ImageSettings, Point
+from fibsem.structures.settings import (
+    ALIGNMENT_MIN_SCORE,
+    BeamType,
+    FibsemRectangle,
+    ImageSettings,
+    Point,
+)
 from fibsem.util.timestamps import now, now_iso
 from fibsem.workflows.interaction import (
     INSTRUCTION_TIMEOUT_S,
@@ -762,6 +768,7 @@ class BaseTask(ABC):
             run_name=f"{self.item.name} - {self.task_name}",
             path=os.path.join(self.output_dir, alignment.ALIGNMENT_SUBDIR),
             max_shift_m=max_shift_m,
+            min_score=ALIGNMENT_MIN_SCORE,
         )
         self._check_for_abort()
         return result

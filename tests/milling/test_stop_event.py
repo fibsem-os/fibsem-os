@@ -23,6 +23,7 @@ from fibsem.milling.patterning.patterns import TrenchPattern
 from fibsem.milling.strategy.overtilt import OvertiltTrenchMillingStrategy
 from fibsem.milling.strategy.standard import StandardMillingStrategy
 from fibsem.milling.tasks import FibsemMillingTask, FibsemMillingTaskConfig
+from tests.fixtures.alignment_runs import found
 
 
 def _spy(obj, name):
@@ -130,6 +131,7 @@ def _stub_alignment(monkeypatch, on_call=None):
     def fake_alignment(*args, **kwargs):
         if on_call is not None:
             on_call()
+        return found()
 
     monkeypatch.setattr(
         "fibsem.milling.strategy.overtilt.alignment.multi_step_alignment_v2",
