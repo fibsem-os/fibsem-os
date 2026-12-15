@@ -28,15 +28,21 @@ def test_the_light_source_starts_with_every_channel_zero_and_off():
 def test_a_band_is_set_in_whole_percent_then_switched_on():
     led, port = _led()
     sent = led.on(470, 35.7)
-    assert sent == 35.0
-    assert port.lines[-2:] == ["CBI35", "CBN"]
-    assert port.lit == {"B": 35.0}
+    assert sent == 36.0
+    assert port.lines[-2:] == ["CBI36", "CBN"]
+    assert port.lit == {"B": 36.0}
 
 
 def test_a_low_intensity_is_set_in_tenths_of_a_percent():
     led, port = _led()
-    assert led.on(625, 1.57) == 1.5
-    assert port.lines[-2:] == ["CAIX15", "CAN"]
+    assert led.on(625, 1.57) == 1.6
+    assert port.lines[-2:] == ["CAIX16", "CAN"]
+
+
+def test_an_intensity_is_not_a_step_short_for_floating_point():
+    led, port = _led()
+    assert led.on(470, 0.29 * 100) == 29.0
+    assert led.on(625, 0.011 * 100) == 1.1
 
 
 def test_a_band_the_light_source_does_not_have_is_refused():

@@ -42,18 +42,19 @@ class CoolLed:
 
     def on(self, wavelength: int, percent: float) -> float:
         """Switch one band on at *percent* of its full output, leaving the others as
-        they are. Returns the intensity the controller was given, which it takes in
-        whole steps."""
+        they are. Returns the intensity the controller was given: the nearest
+        step it takes."""
         letter = self._letter(wavelength)
         if not 0.0 <= percent <= 100.0:
             raise ValueError(f"an intensity is 0 to 100 %, not {percent}")
         if percent <= FINE_BELOW_PERCENT:
-            tenths = int(percent * 10)
+            tenths = round(percent * 10)
             self.command(f"C{letter}IX{tenths}")
             sent = tenths / 10.0
         else:
-            self.command(f"C{letter}I{int(percent)}")
-            sent = float(int(percent))
+            whole = round(percent)
+            self.command(f"C{letter}I{whole}")
+            sent = float(whole)
         self.command(f"C{letter}N")
         return sent
 

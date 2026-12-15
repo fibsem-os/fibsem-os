@@ -498,7 +498,7 @@ def _setup_devices(entry: DriverEntry) -> Tuple["SetupDevice", ...]:
 
 def _all_drivers() -> List[Tuple[str, DriverEntry]]:
     """Every registered driver, as (name, record): those registered at runtime, then
-    the plugins'. The built-ins all build microscopes, so none is imported."""
+    the plugins'. The built-ins are not among them, so none is imported."""
     seen: Dict[str, DriverEntry] = {}
     for drivers in (DRIVER_PLUGINS.registered, DRIVER_PLUGINS.plugins()):
         for name, entry in drivers.items():

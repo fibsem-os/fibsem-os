@@ -461,6 +461,7 @@ class Controllers:
     switcher: FilterSwitcher
     positioner: SmarActPositioner
     camera: Any
+    simulation: Optional[Simulation] = None
 
     def close(self) -> None:
         """Switch the light off and close every connection; one that fails is logged
@@ -513,6 +514,8 @@ def open_controllers(
             line, settings.objective_channel, **timing["piezo"]
         )
         opened.append(positioner)
+        # Before it opens: a camera that opened and then refused a setting is closed.
+        opened.append(camera)
         camera.open()
         camera.set_binning(1, SENSOR_ROI[1])
     except Exception:
@@ -522,7 +525,7 @@ def open_controllers(
             except Exception as e:
                 logger.warning(f"An iFLM controller did not close cleanly: {e}")
         raise
-    return Controllers(led, switcher, positioner, camera)
+    return Controllers(led, switcher, positioner, camera, simulation)
 
 
 def bind_iflm_fm(
@@ -540,18 +543,19 @@ def bind_iflm_fm(
         FLUORESCENCE: settings.filter_fluorescence_position,
         REFLECTION: settings.filter_reflection_position,
     }
+    camera = IflmCamera(controllers.camera, settings.objective_magnification, **common)
+    camera.configure(config)
     parts: Dict[str, Device] = {
-        "camera": IflmCamera(
-            controllers.camera, settings.objective_magnification, **common
-        ),
+        "camera": camera,
         "light_source": IflmLightSource(
             controllers.led, settings.led_385_limit, **common
         ),
         "filter_set": IflmFilterSet(controllers.switcher, positions, **common),
         "objective": IflmObjective(controllers.positioner, settings, **common),
     }
-    parts["camera"].configure(config)
-    group = IflmFM(**common).fill_roles(**parts)
+    group = IflmFM(**common)
+    group.simulation = controllers.simulation
+    group.fill_roles(**parts)
     return {device.name: device.connect() for device in [group, *parts.values()]}
 
 
@@ -566,5 +570,4 @@ def build_iflm_fm(
     context.on_disconnect(controllers.close)
     microscope = context.microscope
     devices = bind_iflm_fm(controllers, settings, microscope, config=block)
-    devices["fm"].simulation = simulation
     return FluorescenceMicroscope(devices, parent=microscope)

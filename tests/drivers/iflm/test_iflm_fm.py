@@ -11,8 +11,13 @@ import fibsem.config as cfg
 from fibsem import utils
 from fibsem.devices.entries import configured_device_entries
 from fibsem.drivers import registry
-from fibsem.drivers.iflm.devices import FLUORESCENCE, GENERIC_FM_KEYS
+from fibsem.drivers.iflm.devices import (
+    FLUORESCENCE,
+    GENERIC_FM_KEYS,
+    open_controllers,
+)
 from fibsem.drivers.iflm.settings import IflmSettings
+from fibsem.drivers.iflm.sim import Simulation
 from fibsem.fm.structures import REFLECTION, ChannelSettings
 from fibsem.structures.system import InsertableDeviceState, SystemSettings
 
@@ -89,6 +94,24 @@ def test_an_fm_entry_keeps_its_drivers_keys():
         565: "D",
         625: "A",
     }
+
+
+def test_the_drivers_keys_are_not_reported_as_ignored():
+    unknown = utils.unrecognised_configuration_keys(_configuration())
+    assert [key for key in unknown if ".fm." in key] == []
+
+
+def test_a_camera_that_refuses_a_setting_is_closed_with_the_rest():
+    simulation = Simulation()
+
+    def refuse(binning, roi):
+        raise RuntimeError("refused")
+
+    simulation.camera.set_binning = refuse
+    with pytest.raises(RuntimeError, match="refused"):
+        open_controllers(IflmSettings.from_entry(KEYS), simulation)
+    assert not simulation.camera.is_open
+    assert simulation.led.closed and simulation.piezo.closed
 
 
 def test_an_fm_entry_with_no_driver_keeps_no_other_keys():
