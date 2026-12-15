@@ -419,15 +419,24 @@ function Lines({
   const [shownCall, setShownCall] = useState<number | null>(null);
   const clock = useClock(live);
   const answerOf = (l: TranscriptLine) => (l.kind === "step" ? answered.get(stepKey(l.session_id, l.seq)) : undefined);
+  // In the Subagents tab, each step's time stands in a column of its own.
+  const timed = !!shared.runLines;
+  const whole = timed ? "col-span-3" : "col-span-2";
   return (
-    <div className={cn("grid grid-cols-[72px_minmax(0,1fr)] gap-x-2.5 gap-y-0.5 text-[12px]", className)}>
+    <div
+      className={cn(
+        "grid gap-x-2.5 gap-y-0.5 text-[12px]",
+        timed ? "grid-cols-[72px_minmax(0,1fr)_auto]" : "grid-cols-[72px_minmax(0,1fr)]",
+        className,
+      )}
+    >
       {lines.map((l, i) => {
         if (l.kind === "said")
-          return <Prose key={i} text={l.text} className="col-span-2 text-muted-foreground italic" />;
+          return <Prose key={i} text={l.text} className={cn(whole, "text-muted-foreground italic")} />;
         if (l.kind === "context") {
           const [head, ...rest] = l.text.split(": ");
           return (
-            <div key={i} className="col-span-2 break-words">
+            <div key={i} className={cn(whole, "break-words")}>
               <span className="font-medium">{rest.length ? head : l.text}</span>
               {rest.length > 0 && <span className="text-muted-foreground"> · {rest.join(": ")}</span>}
             </div>
@@ -463,14 +472,14 @@ function Lines({
                   {runs && now ? now : said.words}
                 </button>
               )}
-              {runs && (
+              {runs && !timed && (
                 <span className="text-muted-foreground">
                   {" · "}
                   {calls && now ? `${now} · ` : ""}
                   {since(l.t, clock)}
                 </span>
               )}
-              {duration && reason == null && <span className="text-muted-foreground"> · {duration}</span>}
+              {duration && reason == null && !timed && <span className="text-muted-foreground"> · {duration}</span>}
               {said?.call && !calls && shownCall === i && (
                 <span className="block font-mono text-[12px] text-muted-foreground">{said.call}</span>
               )}
@@ -481,9 +490,14 @@ function Lines({
                 </span>
               )}
             </span>
+            {timed && (
+              <span className="text-right whitespace-nowrap text-muted-foreground tabular-nums">
+                {runs ? since(l.t, clock) : reason == null ? (duration ?? "") : ""}
+              </span>
+            )}
             {l.kind === "step" &&
               pictures.get(stepKey(l.session_id, l.seq))?.map((p) => (
-                <span key={p.seq} className="col-start-2">
+                <span key={p.seq} className={timed ? "col-start-2 col-end-4" : "col-start-2"}>
                   <StepPicture line={p} title={said ? `${said.verb} ${said.words}` : undefined} />
                 </span>
               ))}
@@ -567,23 +581,25 @@ function RunLine({
   const flag = state.failed ? "Failed" : state.badge?.warn ? state.badge.text : null;
   return (
     <>
-      <span className="text-muted-foreground">Asked</span>
+      <span className="flex items-center gap-1 text-muted-foreground">
+        Asked
+        {going && <Loader size={11} className="shrink-0 animate-spin" aria-label="running" />}
+      </span>
       <button
-        className="flex min-w-0 cursor-pointer items-baseline gap-2 border-0 bg-transparent p-0 text-left text-[12px] text-foreground hover:text-link"
+        className="min-w-0 cursor-pointer truncate border-0 bg-transparent p-0 text-left text-[12px] text-foreground hover:text-link"
         onClick={() => onOpen?.(call)}
         title={runTitle(call)}
       >
-        <span className="min-w-0 flex-1 truncate">{runTitle(call)}</span>
-        <span
-          className={cn(
-            "flex shrink-0 items-center gap-1",
-            state.failed ? "text-destructive" : flag ? "text-[var(--fibsem-warn-color)]" : "text-muted-foreground",
-          )}
-        >
-          {going && <Loader size={11} className="animate-spin" aria-label="running" />}
-          {going ? duration((clock - time(call.t)) / 1000) : (flag ?? state.text)}
-        </span>
+        {runTitle(call)}
       </button>
+      <span
+        className={cn(
+          "text-right whitespace-nowrap tabular-nums",
+          state.failed ? "text-destructive" : flag ? "text-[var(--fibsem-warn-color)]" : "text-muted-foreground",
+        )}
+      >
+        {going ? duration((clock - time(call.t)) / 1000) : (flag ?? took(answer?.took_s) ?? "")}
+      </span>
     </>
   );
 }

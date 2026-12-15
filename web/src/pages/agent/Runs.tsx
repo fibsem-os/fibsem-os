@@ -71,13 +71,13 @@ export function RunMessage({ call, name }: { call: TranscriptLine; name: string 
     }
   };
   return (
-    <div className="flex flex-col gap-1 border-t border-border pt-2.5">
-      <div className="flex items-end gap-2">
+    <div className="flex flex-col gap-1 pt-2">
+      <div className="flex items-center gap-2">
         <textarea
           aria-label={`Message to the ${name}`}
-          rows={2}
+          rows={1}
           maxLength={LIMIT}
-          placeholder={`Write to the ${name}…`}
+          placeholder={`Write to the ${name.toLowerCase()}; it reads it after its next step`}
           className="min-w-0 flex-1 resize-none rounded-md border border-input bg-card px-2.5 py-1.5 text-[13px] text-foreground outline-none focus:border-primary"
           value={draft}
           onChange={(e) => {
@@ -91,19 +91,17 @@ export function RunMessage({ call, name }: { call: TranscriptLine; name: string 
             }
           }}
         />
-        <Button variant="primary" disabled={busy || !draft.trim()} onClick={() => void send()}>
-          Send
-        </Button>
-      </div>
-      <span className="text-[12px] text-muted-foreground">
-        {error ? (
-          <span className="text-destructive">{error}</span>
-        ) : sent ? (
-          "Sent: it reads it after its next step. If it ends first, the lead reads it."
-        ) : (
-          "It reads it after its next step; the lead hears of it too."
+        {draft.trim() && (
+          <Button variant="primary" disabled={busy} onClick={() => void send()}>
+            Send
+          </Button>
         )}
-      </span>
+      </div>
+      {(error || sent) && (
+        <span className={cn("text-[12px]", error ? "text-destructive" : "text-muted-foreground")}>
+          {error ?? "Sent. If it ends first, the lead reads it."}
+        </span>
+      )}
     </div>
   );
 }
