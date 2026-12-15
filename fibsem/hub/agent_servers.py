@@ -22,6 +22,7 @@ import json
 import logging
 import secrets
 import threading
+import uuid
 from collections import OrderedDict
 from pathlib import Path
 from typing import Any, Callable, Optional
@@ -29,7 +30,7 @@ from typing import Any, Callable, Optional
 from fibsem.server.agent.host import build_agent_host
 from fibsem.server.auth import AuthConfig
 from fibsem.server.pairing import AGENT, OPERATOR
-from fibsem.workflows.actions import NOTE
+from fibsem.workflows.actions import NOTE, note_record
 
 __all__ = ["AT", "HOST_FOLDER", "AgentServers"]
 
@@ -149,6 +150,20 @@ class AgentServers:
             server.state.host.buffer.subscribe(heard)
         except Exception:  # noqa: BLE001 - the page still reads without it
             log.debug("Could not listen to an Agent Server.", exc_info=True)
+
+    def tell(self, session_id: str, text: str) -> bool:
+        """Put *text* to the agent of session *session_id* on its record, as a
+        message from the people here: False when its server isn't running."""
+        with self._lock:
+            server = self._running.get(session_id)
+        if server is None:
+            return False
+        server.state.host.record(
+            NOTE,
+            note_record(text, to=AGENT, id=uuid.uuid4().hex[:8]),
+            actor=OPERATOR,
+        )
+        return True
 
     def written(self) -> set:
         """The sessions a person wrote to while their agent wasn't running,

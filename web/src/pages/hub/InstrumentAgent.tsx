@@ -5,6 +5,7 @@ import { ownApi } from "@/lib/api";
 import { AgentPage } from "@/pages/Agent";
 import type { AgentFolder } from "@/pages/agent/attach";
 import type { ColumnTab } from "@/pages/agent/SideColumn";
+import { AgentFolders } from "@/pages/hub/AgentFolders";
 import { FilesTab } from "@/pages/hub/Files";
 import { agentPagePath, hubPath, sessionPagePath } from "@/pages/hub/paths";
 import { HubSidebar, useHubAgents } from "@/pages/hub/Sidebar";
@@ -17,7 +18,8 @@ export { agentInstrument, agentPagePath, agentSession, sessionApiBase, sessionPa
  * With *name*, an instrument's, passed through the Hub to its gateway, which
  * decides what is done from here. Without, a session with no instrument,
  * served by its own Agent Server on the hub computer. An agent that runs on the
- * hub computer also gets a Files tab: what is in its own work folder. */
+ * hub computer also gets a Files tab: what is in its own work folder, and,
+ * with no instrument, its data folders and one more to give it. */
 export function InstrumentAgentPage({ name, session }: { name?: string; session?: string }) {
   useEventLoop();
   const agents = useHubAgents();
@@ -46,7 +48,19 @@ export function InstrumentAgentPage({ name, session }: { name?: string; session?
   const extraTabs = useMemo<ColumnTab[]>(
     () =>
       onHubPc
-        ? [{ id: "files", label: "Files", icon: <Folder size={14} />, render: () => <FilesTab session={onHubPc} /> }]
+        ? [
+            {
+              id: "files",
+              label: "Files",
+              icon: <Folder size={14} />,
+              render: () => (
+                <div className="flex flex-col gap-2.5">
+                  <AgentFolders session={onHubPc} />
+                  <FilesTab session={onHubPc} />
+                </div>
+              ),
+            },
+          ]
         : [],
     [onHubPc],
   );

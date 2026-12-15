@@ -33,7 +33,7 @@ from fibsem.ai.agent import code_mode, extra_mcp
 from fibsem.gateway.gateway import GatewayRefused
 from fibsem.hub.hub import Hub
 
-__all__ = ["browse", "launch", "read", "save"]
+__all__ = ["asked_folders", "browse", "launch", "read", "same_folder", "save"]
 
 LIST_MAX = 50
 
@@ -51,8 +51,12 @@ def _list(found: Any) -> List[str]:
     return [str(one) for one in found] if isinstance(found, list) else []
 
 
-def _same(a: str, b: str) -> bool:
+def same_folder(a: str, b: str) -> bool:
+    """Whether paths *a* and *b* name one folder."""
     return code_mode.workdir(a) == code_mode.workdir(b)
+
+
+_same = same_folder
 
 
 def read(hub: Hub) -> Dict[str, Any]:
@@ -213,23 +217,58 @@ def _is_offered(now: Dict[str, Any], folders: bool, code: bool) -> None:
         )
 
 
+def asked_folders(asked: Dict[str, Any]) -> List[str]:
+    """The data folders *asked* names, each once: ``folders``, a list of
+    paths or of what a start was given (``{path, write}``), and ``folder``,
+    one, as a start before several named it."""
+    named = [asked.get("folder")] + list(asked.get("folders") or [])
+    found: List[str] = []
+    for one in named:
+        path = str((one.get("path") if isinstance(one, dict) else one) or "").strip()
+        if path and not any(_same(path, other) for other in found):
+            found.append(path)
+    return found
+
+
+def _listed_folders(now: Dict[str, Any], folders: List[str]) -> List[Tuple[str, bool]]:
+    """Each of *folders* as the Hub lists it, and whether it may be written:
+    refused when one isn't listed or is gone."""
+    given = []
+    for folder in folders:
+        listed = next((f for f in now["data_folders"] if _same(f, folder)), None)
+        if listed is None:
+            raise GatewayRefused(
+                403,
+                "folder_not_listed",
+                f"{folder} is not one of this Hub's data folders: an agent "
+                "reads only a folder listed in the Hub's Settings.",
+            )
+        if not Path(listed).is_dir():
+            raise GatewayRefused(
+                409, "no_folder", f"{listed} is not on this hub computer any more."
+            )
+        write = any(_same(listed, one) for one in now["writable_folders"])
+        given.append((listed, write))
+    return given
+
+
 def launch(
     hub: Hub, asked: Optional[Dict[str, Any]]
 ) -> Tuple[List[str], Dict[str, Any]]:
-    """What one start asked for (``{folder, connectors, code, network,
-    sites}``), checked against this hub computer's settings as they are now:
+    """What one start asked for (``{folders, connectors, code, network,
+    sites}``; ``folder``, one, as a start before several), checked against this hub computer's settings as they are now:
     ``fibsem-agent``'s arguments for it, and the same in a few words for the
     session's record (which a resume is checked from again). Raises
     `GatewayRefused`."""
     asked = asked if isinstance(asked, dict) else {}
-    folder = str(asked.get("folder") or "").strip()
+    folders = asked_folders(asked)
     connectors = [str(name) for name in asked.get("connectors") or []]
     code = bool(asked.get("code"))
     network = bool(asked.get("network"))
-    if not (folder or connectors or code or network):
+    if not (folders or connectors or code or network):
         return [], {}
     now = read(hub)
-    _is_offered(now, bool(folder or connectors), code or network)
+    _is_offered(now, bool(folders or connectors), code or network)
     args: List[str] = []
     said: Dict[str, Any] = {}
     if code:
@@ -271,28 +310,13 @@ def launch(
         for site in sites:
             args += ["--allow-site", site]
         said["network"], said["sites"] = True, sites
-    if folder:
-        listed = next((f for f in now["data_folders"] if _same(f, folder)), None)
-        if listed is None:
-            raise GatewayRefused(
-                403,
-                "folder_not_listed",
-                f"{folder} is not one of this Hub's data folders: an agent "
-                "reads only a folder listed in the Hub's Settings.",
-            )
-        if not Path(listed).is_dir():
-            raise GatewayRefused(
-                409, "no_folder", f"{listed} is not on this hub computer any more."
-            )
+    if folders:
         if not code:
-            # Its own work folder, which the read folder goes beside.
+            # Its own work folder, which the folders it reads go beside.
             args.append("--files")
-        if any(_same(listed, one) for one in now["writable_folders"]):
-            args += ["--write", listed]
-            said["write"] = True
-        else:
-            args += ["--read", listed]
-        said["folder"] = listed
+        for listed, write in _listed_folders(now, folders):
+            args += ["--write" if write else "--read", listed]
+            said.setdefault("folders", []).append({"path": listed, "write": write})
     if connectors:
         for name in connectors:
             if name not in now["connectors"]:

@@ -141,6 +141,30 @@ def _admin_paired_here(auth: GatewayAuth, request: HTTPConnection) -> None:
         )
 
 
+def _refusing(act: Callable[[], Any]) -> Any:
+    try:
+        return act()
+    except GatewayRefused as refusal:
+        raise _refused(refusal.status, refusal.error_type, str(refusal)) from None
+
+
+def _add_folder_routes(app: FastAPI, agents: Any, operator: Callable[..., str]) -> None:
+    @app.post("/hub/agents/{session_id}/folders")
+    def add_hub_agent_folder(
+        session_id: str, body: Dict[str, Any], who: str = Depends(operator)
+    ):
+        """``{folder}``: give a running agent with no instrument one more of
+        the Hub's data folders. It starts again with it, the conversation
+        carried on, once it waits on a person."""
+        folder = str((body or {}).get("folder") or "").strip()
+        return _refusing(lambda: agents.add_folder(session_id, folder, who))
+
+    @app.delete("/hub/agents/{session_id}/folder-request")
+    def refuse_hub_agent_folder(session_id: str, who: str = Depends(operator)):
+        """Turn down the folder the agent asked for; it is told."""
+        return _refusing(lambda: agents.refuse_folder(session_id, who))
+
+
 def _add_agent_settings_reads(
     app: FastAPI,
     hub: Hub,
@@ -159,10 +183,7 @@ def _add_agent_settings_reads(
     def get_folders(path: Optional[str] = None) -> dict:
         """The folders in *path* on this computer, for the data folder picker:
         names only, to whoever may change the list."""
-        try:
-            return agent_settings.browse(path)
-        except GatewayRefused as refusal:
-            raise _refused(refusal.status, refusal.error_type, str(refusal)) from None
+        return _refusing(lambda: agent_settings.browse(path))
 
 
 def build_hub_app(
@@ -550,6 +571,8 @@ def build_hub_app(
             """End the agent of that session on this hub computer; an instrument's
             slot is given back to its gateway."""
             return _act(lambda: agents.end(session_id, who))
+
+        _add_folder_routes(app, agents, operator)
 
         @app.put("/hub/agents/limit", dependencies=[Depends(setup_only)])
         def put_agents_limit(body: Dict[str, Any], who: str = Depends(operator)):

@@ -11,6 +11,9 @@ import { FolderPicker } from "@/pages/hub/FolderPicker";
 /** What an agent on the hub computer is given beyond its own folder, as its
  * session's record has it (`fibsem.hub.agent_settings`). */
 export interface Given {
+  /** Its data folders, and whether it may also write each. */
+  folders?: { path: string; write: boolean }[];
+  /** One folder, as a start before several had it. */
   folder?: string;
   connectors?: string[];
   code?: boolean;
@@ -22,7 +25,7 @@ export interface Given {
 
 /** The Hub's settings for it: the two lists, the usable connectors, whether
  * this hub computer has a sandbox, and what the start form offers. */
-interface AgentSettings {
+export interface AgentSettings {
   /** Whether the start form offers a data folder and connectors. */
   offered: boolean;
   /** Whether it offers code execution, and so network access. */
@@ -37,15 +40,21 @@ interface AgentSettings {
 }
 
 const KEY = ["hub/agent-settings"];
-const useAgentSettings = () =>
+export const useAgentSettings = () =>
   useQuery({ queryKey: KEY, queryFn: () => api<AgentSettings>("/hub/agent-settings"), staleTime: 10_000 });
+
+/** The data folders *given* names, the start's one first. */
+export function givenFolders(given: Given | null | undefined): { path: string; write: boolean }[] {
+  if (!given) return [];
+  return [...(given.folder ? [{ path: given.folder, write: !!given.write }] : []), ...(given.folders ?? [])];
+}
 
 /** *given* in a few words, for a row or a page's header. */
 export function givenWords(given: Given | null | undefined): string[] {
   if (!given) return [];
   return [
     given.code && (given.network ? "runs code, sandboxed, with network" : "runs code, sandboxed"),
-    given.folder && `${given.write ? "reads and writes" : "reads"} ${given.folder}`,
+    ...givenFolders(given).map((f) => `${f.write ? "reads and writes" : "reads"} ${f.path}`),
     given.connectors?.length && `connectors: ${given.connectors.join(", ")}`,
   ].filter((words): words is string => !!words);
 }

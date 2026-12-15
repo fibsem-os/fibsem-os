@@ -248,6 +248,10 @@ IDLE_LINE = (
 )
 # Why a session with no instrument ended idle (`IdleEnd`): its record's reason.
 IDLE_END = "it waited on a person for {minutes:g} min; a message carries it on"
+# Why a run ended to be started again with more given (`Harness.restart`),
+# and how often it looks whether only a person can wake the agent yet.
+RESTART_END = "restarted to be given more"
+RESTART_POLL_S = 1.0
 
 
 class Idle:
@@ -503,13 +507,17 @@ def wake_server(
     control: Optional[PlaybookControl] = None,
     handoff: Optional[handoff_mod.Handoff] = None,
     wake_on: Optional[wake_policy.WakeOn] = None,
+    ask_folder: Optional[Callable[[str, str], str]] = None,
 ):
     """The harness's in-process MCP server: the ``wake_after`` tool on
     *alarm*, with *control* the playbook tools, with *handoff* the
-    ``context_reset`` tool, and with *wake_on* the ``wake_on`` tool."""
+    ``context_reset`` tool, with *wake_on* the ``wake_on`` tool, and with
+    *ask_folder* the ``folder_request`` tool (`folder_tool`)."""
     from claude_agent_sdk import create_sdk_mcp_server, tool
 
     more = []
+    if ask_folder is not None:
+        more.append(folder_tool(ask_folder))
     if handoff is not None:
 
         @tool(handoff_mod.TOOL, handoff_mod.DESCRIPTION, handoff_mod.SCHEMA)
@@ -586,6 +594,28 @@ def wake_server(
         HARNESS_SERVER,
         tools=own + [playbook_list, playbook_set, skill_done] + more,
     )
+
+
+def folder_tool(ask: Callable[[str, str], str]):
+    """The ``folder_request`` tool: *ask(path, why)* files the ask and
+    answers what the agent is told."""
+    from claude_agent_sdk import tool
+
+    @tool(
+        "folder_request",
+        "Ask the person for a folder on the hub computer that the work needs "
+        "and you can't read now: path, the folder, and why, in a few words. "
+        "They allow it on your Agent page, from the folders the Hub lists. "
+        "Once allowed, you are started again with it as soon as you are waiting "
+        "on them: the conversation carries on, and a message tells you. One "
+        "ask at a time; a new one replaces it. Say it in a message too.",
+        {"path": str, "why": str},
+    )
+    async def folder_request(args):
+        said = ask(str(args.get("path", "")).strip(), str(args.get("why", "")).strip())
+        return {"content": [{"type": "text", "text": said}]}
+
+    return folder_request
 
 
 def wake_on_tool(policy: wake_policy.WakeOn):

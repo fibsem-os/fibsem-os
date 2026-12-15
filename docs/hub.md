@@ -172,6 +172,15 @@ only when it is a plain file inside that session's work folder: a path that leav
 link, and any name that starts with a dot (the CLI's `.claude`, `.git`) are refused (`GET /hub/sessions/<id>/files`,
 `.../files/raw?path=`).
 
+For an agent with no instrument, the top of its **Files** tab lists its data folders, and
+**Add** gives it one more of the Hub's (only a folder listed in Settings). It can't take a new
+folder while it runs, so it ends as soon as only a person can wake it (no turn, no wake-up set,
+nothing in the background) and starts again with it at once: the conversation carries on, and a
+message tells it (`POST /hub/agents/<id>/folders`). The agent may ask for a folder itself (its
+`folder_request` tool): the ask shows there with **Give it** and **Turn down**, and turning it
+down tells the agent (`DELETE /hub/agents/<id>/folder-request`). A folder the Hub doesn't list
+is added in Settings first.
+
 Up to 5 run at once. **Settings** changes that number, at the hub computer only; it is kept in
 `~/.fibsem/hub.yaml` with the Hub's other settings. **End** stops one. Stopping the Hub ends them all, and one that outlived a Hub that crashed is stopped
 and carries its session on when the Hub starts again. Each session is listed in

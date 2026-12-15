@@ -47,6 +47,8 @@ from fibsem.ai.agent.harness.wakes import (
     CARRY_ON,
     IDLE_END,
     INTERRUPTED,
+    RESTART_END,
+    RESTART_POLL_S,
     Alarm,
     Deadlines,
     Idle,
@@ -207,10 +209,10 @@ class Harness:
             quiet_s if quiet_s is not None else defaults().quiet_min * 60,
             self._is_still,
         )
-        # Ends a session with no instrument that waits on a person and
-        # nothing else, *idle_end_s* after the last turn or line (`IdleEnd`).
+        # Ends a session with no instrument waiting on a person (`IdleEnd`).
         self._idle_end = IdleEnd(idle_end_s, self._waits_on_a_person, self._end_idle)
-        self._ended_idle = False
+        # How the run ended, for `outcome`; asked to end to restart (`restart`).
+        self._ended_idle = self._ended_to_restart = self._restart_asked = False
         # The transcript's sends go one at a time: (its loop, the lock).
         self._sending: Optional[Tuple[Any, asyncio.Lock]] = None
         self._goal = goal
@@ -327,6 +329,28 @@ class Harness:
         self._ended_idle = True
         self._stopping.set()
 
+    def restart(self) -> None:
+        """End the run once only a person can wake the agent, to be started
+        again (a folder added on the Hub). Safe from another thread."""
+        self._restart_asked = True
+        if self._loop is not None:
+            try:
+                self._loop.call_soon_threadsafe(self._start_restart)
+            except RuntimeError:  # the loop has closed
+                pass
+
+    def _start_restart(self) -> None:
+        asyncio.ensure_future(self._restart_when_still())
+
+    async def _restart_when_still(self) -> None:
+        while self._stopping is not None and not self._stopping.is_set():
+            if await self._waits_on_a_person():
+                self._end_reason = RESTART_END
+                self._ended_to_restart = True
+                self._stopping.set()
+                return
+            await asyncio.sleep(RESTART_POLL_S)
+
     def outcome(self) -> dict:
         """How the run ended, for its session's record."""
         return {
@@ -336,6 +360,7 @@ class Harness:
             "turns": self._turns,
             "resumable": self._resumable,
             "idle": self._ended_idle,
+            "restart": self._ended_to_restart,
         }
 
     def stop(self) -> None:
@@ -374,6 +399,8 @@ class Harness:
         self._idle_end.bind(self._loop, ring)
         if self._stop_requested:
             return 0
+        if self._restart_asked:
+            self._start_restart()
         # The kickoff's own actions are news: the watch starts at the tail, so
         # it has to hold its place before the agent acts.
         if not await self._watch():

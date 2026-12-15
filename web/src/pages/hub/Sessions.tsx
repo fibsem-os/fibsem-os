@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 import { dollars, FIELD, ResumeForm, type Session } from "@/pages/gateway/AgentCard";
 import { stopped } from "@/pages/gateway/History";
 import { Choice } from "@/pages/Events";
-import { type Given, givenWords } from "@/pages/hub/Given";
+import { type Given, givenFolders, givenWords } from "@/pages/hub/Given";
 import { agentPagePath, sessionPagePath } from "@/pages/hub/paths";
 import { type Instrument, NO_INSTRUMENT } from "@/pages/hub/Sidebar";
 
@@ -79,7 +79,7 @@ function givenShort(s: HubSession): string {
   return [
     s.runs_on === "pc" && "microscope computer",
     given?.code && (given.network ? "code, network" : "code"),
-    given?.folder && `${given.write ? "writes" : "reads"} ${lastPart(given.folder)}`,
+    ...givenFolders(given).map((f) => `${f.write ? "writes" : "reads"} ${lastPart(f.path)}`),
   ]
     .filter(Boolean)
     .join(" · ");

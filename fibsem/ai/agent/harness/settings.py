@@ -40,6 +40,10 @@ PLAYBOOK_TOOLS = [
 # The fresh-context tool (`handoff`), on the same in-process server.
 HANDOFF_TOOL = f"mcp__{HARNESS_SERVER}__{handoff_mod.TOOL}"
 
+# An agent with no instrument asks a person for a data folder, on the same
+# in-process server (`wakes.folder_tool`).
+FOLDER_TOOL = f"mcp__{HARNESS_SERVER}__folder_request"
+
 # The server's level gate decides what the fibsem tools may do, so they need no
 # prompt; ToolSearch only finds them. The session's subagents are added
 # (`subagent_tools`).
@@ -47,7 +51,7 @@ ALLOWED_TOOLS = (
     [f"mcp__{SERVER}__*", "ToolSearch", "SendMessage", "TaskStop"]
     + [WAKE_TOOL, WAKE_ON_TOOL]
     + PLAYBOOK_TOOLS
-    + [HANDOFF_TOOL]
+    + [HANDOFF_TOOL, FOLDER_TOOL]
 )
 
 # The only built-in tools the agent has: reading its skills, finding the

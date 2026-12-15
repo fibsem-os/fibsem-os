@@ -20,6 +20,7 @@ from fibsem.ai.agent.manager import (
     write_json,
 )
 from fibsem.gateway.gateway import GatewayRefused
+from fibsem.hub import agent_settings
 from fibsem.hub import agents as hub_agents
 from fibsem.hub import sessions as hub_sessions
 from fibsem.hub.agent_servers import AT
@@ -33,7 +34,8 @@ HUB_URL = "http://127.0.0.1:8020"
 
 # Stands in for fibsem-agent: writes its session's record (whole, as the real
 # one does), says what it was started with (its arguments, its token), and runs
-# until its stop file, or ends idle at its idle file. As the real one, it
+# until its stop file, or ends idle at its idle file, or to restart at its
+# restart file. As the real one, it
 # clears a stop left by an earlier run: else a resumed one stops at once.
 AGENT = """
 import glob, json, os, sys, time
@@ -57,9 +59,13 @@ with open(os.environ["SEEN"], "a") as out:
     out.write(json.dumps({"args": args, "token": os.environ.get("FIBSEM_HOST_TOKEN"),
                           "key": os.environ.get("ANTHROPIC_API_KEY")}) + "\\n")
 idle = os.path.join(folder, "idle")
-while not os.path.exists(stop) and not os.path.exists(idle):
+restart = os.path.join(folder, "restart")
+while not any(os.path.exists(f) for f in (stop, idle, restart)):
     time.sleep(0.02)
-if os.path.exists(idle):
+if os.path.exists(restart):
+    record["runs"][-1].update(ended=time.time(), exit_code=0, restart=True,
+                              reason="restarted to be given more")
+elif os.path.exists(idle):
     os.remove(idle)
     record["runs"][-1].update(ended=time.time(), exit_code=0, idle=True,
                               reason="it waited on a person for 120 min")
@@ -97,6 +103,7 @@ def made(tmp_path, monkeypatch):
             history=history,
             auth=auth,
             url=lambda: HUB_URL,
+            launch=lambda asked: agent_settings.launch(hub, asked),
             manager=AgentSessionManager(
                 root=root,
                 command=[sys.executable, str(script)],
@@ -408,6 +415,75 @@ def test_a_message_that_cant_start_it_again_says_why(made):
     assert row["state"] == "ended" and "didn't start it again" in row["why"]
     said = [event["what"] for event in made.history.read()["events"]]
     assert any("didn't start" in what for what in said)
+
+
+def _papers(made, tmp_path):
+    papers = tmp_path / "papers"
+    papers.mkdir()
+    agent_settings.save(made.hub, {"offered": True, "data_folders": [str(papers)]})
+    return str(papers)
+
+
+def test_a_folder_added_while_it_runs_starts_it_again_with_it(made, tmp_path):
+    papers = _papers(made, tmp_path)
+    client = _client(made)
+    session_id = _go(made, "Read the papers", budget=7)["session_id"]
+    _started(made)
+    at = f"/hub/agents/{session_id}/folders"
+    row = client.post(at, json={"folder": papers}, headers=OPERATOR).json()
+    assert row["adding_folder"] == papers and row["state"] == "running"
+    # It ends once only a person can wake it, and starts again at once.
+    _wait(lambda: made.agents.poll() or len(made.runs()) >= 2, "it started again")
+    run = made.runs()[1]
+    assert run["args"][run["args"].index("--resume") + 1] == session_id
+    assert run["args"][run["args"].index("--read") + 1] == papers
+    assert run["args"][run["args"].index("--max-budget-usd") + 1] == "7"
+    row = made.agents._row(session_id)
+    assert row["state"] == "running" and "adding_folder" not in row
+    assert row["settings"]["folders"] == [{"path": papers, "write": False}]
+    # And it is told.
+    agent = {"Authorization": f"Bearer {run['token']}"}
+    events = client.get(f"{AT}/{session_id}/app/events?since=0", headers=agent)
+    assert f"You were started again with {papers}" in events.text
+    # A folder it has, or one the Hub doesn't list, is refused.
+    again = client.post(at, json={"folder": papers}, headers=OPERATOR)
+    assert again.json()["detail"]["error_type"] == "already_given"
+    other = client.post(at, json={"folder": str(tmp_path)}, headers=OPERATOR)
+    assert other.json()["detail"]["error_type"] == "folder_not_listed"
+
+
+def test_the_folder_an_agent_asks_for_is_shown_given_or_turned_down(made, tmp_path):
+    papers = _papers(made, tmp_path)
+    client = _client(made)
+    session_id = _go(made, "Read the papers")["session_id"]
+    _started(made)
+    session = hub_agents.find_folder(session_id, made.root)
+    write_json(session / hub_agents.FOLDER_ASK, {"path": papers, "why": "the PDFs"})
+    row = made.agents._row(session_id)
+    assert row["asks_folder"]["path"] == papers
+    turned = client.delete(
+        f"/hub/agents/{session_id}/folder-request", headers=OPERATOR
+    ).json()
+    assert "asks_folder" not in turned
+    assert not (session / hub_agents.FOLDER_ASK).exists()
+    agent = {"Authorization": f"Bearer {_started(made)['token']}"}
+    events = client.get(f"{AT}/{session_id}/app/events?since=0", headers=agent)
+    assert f"did not give you {papers}" in events.text
+    # Given: the ask goes once it starts again with the folder.
+    write_json(session / hub_agents.FOLDER_ASK, {"path": papers, "why": "the PDFs"})
+    made.agents.add_folder(session_id, papers, "pat")
+    _wait(lambda: made.agents.poll() or len(made.runs()) >= 2, "it started again")
+    assert not (session / hub_agents.FOLDER_ASK).exists()
+
+
+def test_only_a_running_agent_with_no_instrument_is_given_a_folder(made, tmp_path):
+    papers = _papers(made, tmp_path)
+    session_id = _go(made, "One")["session_id"]
+    _started(made)
+    made.agents.end(session_id, "pat")
+    with pytest.raises(GatewayRefused) as refused:
+        made.agents.add_folder(session_id, papers, "pat")
+    assert refused.value.error_type == "no_agent"
 
 
 def test_resume_carries_the_session_on_with_a_new_token(made):

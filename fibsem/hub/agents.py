@@ -51,8 +51,10 @@ from typing import Any, Callable, Dict, List, Optional, Tuple, cast
 
 from fibsem.ai.agent import playbooks, sources
 from fibsem.ai.agent.manager import (
+    FOLDER_ASK,
     MANAGED,
     RECORD,
+    RESTART,
     RESTARTS_USED_UP,
     WORK,
     AgentRunning,
@@ -66,6 +68,7 @@ from fibsem.ai.agent.manager import (
 from fibsem.api.report import MAX_GOAL
 from fibsem.client.transport import HOST_TOKEN_ENV, VIA_HUB_ENV
 from fibsem.gateway.gateway import GatewayRefused
+from fibsem.hub import agent_settings
 from fibsem.hub.agent_servers import AT as AGENT_SERVERS_AT
 from fibsem.hub.agent_servers import AgentServers
 from fibsem.hub.history import AGENT, HubHistory
@@ -191,6 +194,9 @@ class _Held:
     # The Hub's own read found the gateway not answering while away: the
     # first read that finds it answering again asks for the slot at once.
     unheard: bool = False
+    # A folder added while it runs: what it is started again with, and who
+    # added it, once it ends waiting on a person (`add_folder`).
+    restart: Optional[Tuple[Given, str, str]] = None
 
 
 class HubAgents:
@@ -377,6 +383,7 @@ class HubAgents:
                         "session_id": held.session_id,
                         "state": state,
                         "why": held.why,
+                        **self._folder_state(held),
                     }
                 )
         for row in rows:
@@ -872,7 +879,121 @@ class HubAgents:
         agent = self._manager.agent(key)
         if agent is None or agent.state == "ended":
             why = (agent.ended if agent is not None else None) or "it ended"
-            self._finish(key, why, idle=_ended_idle(self._plain_folder(key)))
+            folder = self._plain_folder(key)
+            with self._lock:
+                held = self._held.get(key)
+                restart = held.restart if held is not None else None
+            if restart is not None and _ended_for(folder, "restart"):
+                self._restart(key, restart)
+                return
+            self._finish(key, why, idle=_ended_for(folder, "idle"))
+
+    # -- a folder added while it runs -------------------------------------------
+
+    def _folder_state(self, held: _Held) -> Dict[str, Any]:
+        """For a running agent with no instrument: the folder it asked a
+        person for, if any, and whether it waits to start again with one."""
+        if held.instrument is not None:
+            return {}
+        folder = self._plain_folder(held.session_id)
+        asked = read_json(folder / FOLDER_ASK) if folder is not None else {}
+        return {
+            **({"asks_folder": asked} if asked.get("path") else {}),
+            **({"adding_folder": held.restart[2]} if held.restart else {}),
+        }
+
+    def _running_plain(self, session_id: str) -> Tuple[str, _Held]:
+        key = self._key(session_id)
+        with self._lock:
+            held = self._held.get(key) if key is not None else None
+        if key is None or held is None or held.instrument is not None:
+            raise GatewayRefused(
+                409,
+                "no_agent",
+                "A folder is added only to a running agent with no instrument "
+                "on this hub computer.",
+            )
+        return key, held
+
+    def add_folder(self, session_id: str, folder: str, who: str) -> Dict[str, Any]:
+        """Give the running agent of session *session_id* (with no instrument)
+        the data folder *folder* too: checked as at a start, then it ends as
+        soon as only a person can wake it and is started again with it, the
+        conversation carried on. Raises `GatewayRefused`."""
+        key, held = self._running_plain(session_id)
+        if self._launch is None:
+            raise GatewayRefused(
+                409, "not_available", "This Hub can't give a running agent more."
+            )
+        had = dict(held.about.get("settings") or {})
+        before = agent_settings.asked_folders(had)
+        if any(agent_settings.same_folder(folder, one) for one in before):
+            raise GatewayRefused(409, "already_given", f"It has {folder} already.")
+        given = self._launch({**had, "folder": None, "folders": [*before, folder]})
+        added = given[1]["folders"][-1]["path"]
+        with self._lock:
+            if held.restart is not None:
+                raise GatewayRefused(
+                    409,
+                    "busy",
+                    f"{held.restart[2]} is being added: it starts again with it "
+                    "once it waits on a person.",
+                )
+            held.restart = (given, who, added)
+        plain = self._plain_folder(session_id)
+        if plain is not None:
+            (plain / RESTART).touch()
+        log.info("Adding %s to session %s, for %s", added, session_id, who)
+        self._note(None, f"Added a folder to an agent with no instrument: {added}", who)
+        return self._row(session_id)
+
+    def refuse_folder(self, session_id: str, who: str) -> Dict[str, Any]:
+        """Turn down the folder the agent of session *session_id* asked for:
+        the ask goes, and the agent is told."""
+        self._running_plain(session_id)
+        plain = self._plain_folder(session_id)
+        asked = read_json(plain / FOLDER_ASK) if plain is not None else {}
+        if plain is None or not asked.get("path"):
+            raise GatewayRefused(409, "no_ask", "It asked for no folder.")
+        (plain / FOLDER_ASK).unlink(missing_ok=True)
+        if self.servers is not None:
+            self.servers.tell(
+                session_id, f"(The Hub) {who} did not give you {asked['path']}."
+            )
+        return self._row(session_id)
+
+    def _restart(self, key: str, restart: Tuple[Given, str, str]) -> None:
+        """The agent *key* ended to be given a folder: start it again with it,
+        and tell it. A refusal ends it, saying why."""
+        given, who, added = restart
+        with self._lock:
+            held = self._held.get(key)
+            budget = held.about.get("budget_usd") if held is not None else None
+        session_id = held.session_id if held is not None else key
+        self._finish(key, f"restarted to be given {added}", who=who)
+        plain = self._plain_folder(session_id)
+        if plain is not None:
+            (plain / FOLDER_ASK).unlink(missing_ok=True)
+            (plain / RESTART).unlink(missing_ok=True)
+        try:
+            self.resume(session_id, "", who, budget, launch=lambda asked: given)
+        except GatewayRefused as refusal:
+            log.warning("Session %s didn't start again: %s", session_id, refusal)
+            with self._lock:
+                row = self._ended.get(session_id)
+                if row is not None:
+                    row["why"] = f"it didn't start again with {added}: {refusal}"
+            return
+        write = next(
+            (f["write"] for f in given[1].get("folders", []) if f["path"] == added),
+            False,
+        )
+        if self.servers is not None:
+            self.servers.tell(
+                session_id,
+                f"(The Hub) You were started again with {added}: you can "
+                f"{'read and write' if write else 'read'} it now.",
+            )
 
     def _wake_written(self) -> None:
         """Start again each agent with no instrument that ended idle and
@@ -885,7 +1006,7 @@ class HubAgents:
                 if session_id in self._held:
                     continue
             folder = self._plain_folder(session_id)
-            if not _ended_idle(folder):
+            if not _ended_for(folder, "idle"):
                 continue
             about = read_json(cast(Path, folder) / MANAGED).get("about") or {}
             try:
@@ -1150,10 +1271,11 @@ class HubAgents:
             self._stop.wait(POLL_S)
 
 
-def _ended_idle(folder: Optional[Path]) -> bool:
-    """Whether the session in *folder* last ended waiting on a person."""
+def _ended_for(folder: Optional[Path], why: str) -> bool:
+    """Whether the session in *folder* last ended for *why*: ``idle``,
+    waiting on a person, or ``restart``, as asked."""
     runs = read_json(folder / RECORD).get("runs") if folder is not None else None
-    return bool(runs) and bool(runs[-1].get("idle")) and "ended" in runs[-1]
+    return bool(runs) and bool(runs[-1].get(why)) and "ended" in runs[-1]
 
 
 def _lease(answer: Any, default: float = 30.0) -> float:

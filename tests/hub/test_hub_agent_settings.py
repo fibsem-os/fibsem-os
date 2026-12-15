@@ -92,7 +92,7 @@ def test_a_start_is_given_what_it_asked_for_from_the_lists(lab):
         "code": True,
         "network": True,
         "sites": ["pypi.org", "*.example.org"],
-        "folder": str(lab.data),
+        "folders": [{"path": str(lab.data), "write": False}],
         "connectors": ["notebook"],
     }
     # What the record says starts it the same way again.
@@ -100,7 +100,9 @@ def test_a_start_is_given_what_it_asked_for_from_the_lists(lab):
     # Without code mode: files in its own folder, and no network.
     args, said = agent_settings.launch(lab.hub, {"folder": str(lab.data)})
     assert args == ["--files", "--read", str(lab.data)]
-    assert said == {"folder": str(lab.data)}
+    assert said == {"folders": [{"path": str(lab.data), "write": False}]}
+    # A start before several folders, one named "folder", starts the same way.
+    assert agent_settings.launch(lab.hub, {"folder": str(lab.data)})[0] == args
     # Code mode alone has no network.
     assert agent_settings.launch(lab.hub, {"code": True}) == (
         ["--code"],
@@ -340,7 +342,8 @@ def test_a_folder_is_read_only_unless_the_hub_says_it_may_be_written(lab):
     _ready(lab)
     assert agent_settings.read(lab.hub)["writable_folders"] == []
     args, said = agent_settings.launch(lab.hub, {"folder": str(lab.data)})
-    assert args == ["--files", "--read", str(lab.data)] and "write" not in said
+    assert args == ["--files", "--read", str(lab.data)]
+    assert said["folders"] == [{"path": str(lab.data), "write": False}]
     # Only a listed folder, and only by the Hub's settings: never by a start.
     with pytest.raises(GatewayRefused) as refused:
         agent_settings.save(lab.hub, {"writable_folders": [str(lab.other)]})
@@ -348,16 +351,17 @@ def test_a_folder_is_read_only_unless_the_hub_says_it_may_be_written(lab):
     args, said = agent_settings.launch(
         lab.hub, {"folder": str(lab.data), "write": True}
     )
-    assert "--write" not in args and "write" not in said
+    assert "--write" not in args and not said["folders"][0]["write"]
     shown = agent_settings.save(lab.hub, {"writable_folders": [str(lab.data)]})
     assert shown["writable_folders"] == [str(lab.data)]
     args, said = agent_settings.launch(lab.hub, {"folder": str(lab.data), "code": True})
     assert args == ["--code", "--write", str(lab.data)]
-    assert said == {"code": True, "folder": str(lab.data), "write": True}
+    assert said == {"code": True, "folders": [{"path": str(lab.data), "write": True}]}
     # Read only again: a resume is checked against the settings as they are.
     agent_settings.save(lab.hub, {"writable_folders": []})
     args, again = agent_settings.launch(lab.hub, said)
-    assert args == ["--code", "--read", str(lab.data)] and "write" not in again
+    assert args == ["--code", "--read", str(lab.data)]
+    assert not again["folders"][0]["write"]
     # A folder taken off the list is not writable when it is listed again.
     agent_settings.save(lab.hub, {"writable_folders": [str(lab.data)]})
     agent_settings.save(lab.hub, {"data_folders": []})
