@@ -12,7 +12,13 @@ from hypothesis import strategies as st
 
 import fibsem.config as fibsem_config
 from fibsem import utils
-from fibsem.geometry.angles import angle_difference, wrap_angle, wrap_degrees
+from fibsem.geometry.angles import (
+    angle_difference,
+    rotation_angle_is_larger,
+    rotation_angle_is_smaller,
+    wrap_angle,
+    wrap_degrees,
+)
 from fibsem.geometry.movement import (
     inverse_view_corrected_dy,
     view_corrected_stage_movement,
@@ -58,6 +64,22 @@ def test_the_difference_of_two_angles_ignores_order_and_whole_turns(a, b, turns)
     assert angle_difference(b, a) == pytest.approx(difference, abs=1e-9)
     assert angle_difference(a + turns * TURN, b) == pytest.approx(difference, abs=1e-9)
     assert angle_difference(a, a) == pytest.approx(0.0, abs=1e-9)
+
+
+@EXAMPLES
+@given(ANGLE, ANGLE, st.floats(0.5, 179.0), st.integers(-3, 3))
+def test_larger_and_smaller_rotations_are_read_off_the_difference_in_degrees(
+    a, b, atol, turns
+):
+    apart = math.degrees(angle_difference(a, b))
+    assume(abs(apart - atol) > 1e-6)  # on the threshold itself, either answer
+
+    larger = rotation_angle_is_larger(a + turns * TURN, b, atol)
+    smaller = rotation_angle_is_smaller(a, b + turns * TURN, atol)
+
+    assert bool(larger) is (apart > atol)
+    assert bool(smaller) is (apart < atol)
+    assert not (larger and smaller)
 
 
 GEOMETRY = st.builds(
