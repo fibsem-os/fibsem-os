@@ -3,7 +3,6 @@ from matplotlib.figure import Figure
 
 from fibsem.imaging.tiled import (
     TilePosition,
-    _spiral_order,
     compute_tile_grid,
     order_tiles,
     plot_tile_positions,
@@ -20,10 +19,6 @@ from fibsem.structures.settings import (
     TileOrderStrategy,
 )
 
-# ---------------------------------------------------------------------------
-# compute_tile_grid
-# ---------------------------------------------------------------------------
-
 
 def _make_settings(nrows, ncols, hfw=100e-6, resolution=(1024, 1024), overlap=0.0):
     return OverviewAcquisitionSettings(
@@ -34,207 +29,8 @@ def _make_settings(nrows, ncols, hfw=100e-6, resolution=(1024, 1024), overlap=0.
     )
 
 
-def test_compute_tile_grid_count():
-    s = _make_settings(3, 4)
-    tiles = compute_tile_grid(s)
-    assert len(tiles) == 12
-
-
-def test_compute_tile_grid_row_major_order():
-    """Tiles returned in row-major (i, j) order."""
-    s = _make_settings(2, 3)
-    tiles = compute_tile_grid(s)
-    indices = [(t.row, t.col) for t in tiles]
-    assert indices == [(0, 0), (0, 1), (0, 2), (1, 0), (1, 1), (1, 2)]
-
-
-def test_compute_tile_grid_top_left_at_origin():
-    """Tile (0, 0) is at dx=0, dy=0 (top-left corner = start_position)."""
-    s = _make_settings(3, 3)
-    tiles = compute_tile_grid(s)
-    t00 = next(t for t in tiles if t.row == 0 and t.col == 0)
-    assert t00.dx == pytest.approx(0.0)
-    assert t00.dy == pytest.approx(0.0)
-
-
-def test_compute_tile_grid_dx_no_overlap():
-    """With no overlap, dx step == hfw."""
-    hfw = 150e-6
-    s = _make_settings(1, 3, hfw=hfw, overlap=0.0)
-    tiles = compute_tile_grid(s)
-    assert tiles[1].dx == pytest.approx(hfw)
-    assert tiles[2].dx == pytest.approx(2 * hfw)
-
-
-def test_compute_tile_grid_dy_no_overlap():
-    """With no overlap, dy step == tile_fov_y (negative, downward)."""
-    hfw = 100e-6
-    s = _make_settings(3, 1, hfw=hfw, resolution=(1024, 1024), overlap=0.0)
-    tiles = compute_tile_grid(s)
-    assert tiles[1].dy == pytest.approx(-hfw)  # row 1, one step down
-    assert tiles[2].dy == pytest.approx(-2 * hfw)
-
-
-def test_compute_tile_grid_with_overlap():
-    """Overlap reduces the step size."""
-    hfw = 100e-6
-    overlap = 0.2
-    s = _make_settings(2, 2, hfw=hfw, overlap=overlap)
-    tiles = compute_tile_grid(s)
-    step = hfw * (1 - overlap)
-    assert tiles[1].dx == pytest.approx(step)  # col 1
-    assert tiles[2].dy == pytest.approx(-step)  # row 1 (index 2 in row-major for 2x2)
-
-
-def test_compute_tile_grid_non_square_dy():
-    """Non-square tiles: dy_step scaled by aspect ratio."""
-    hfw = 150e-6
-    w, h = 1536, 1024
-    s = _make_settings(2, 1, hfw=hfw, resolution=(w, h), overlap=0.0)
-    tile_fov_y = hfw * (h / w)
-    tiles = compute_tile_grid(s)
-    assert tiles[1].dy == pytest.approx(-tile_fov_y)
-
-
-def test_compute_tile_grid_canvas_positions_no_overlap():
-    """Canvas positions pack tiles contiguously when overlap=0."""
-    s = _make_settings(2, 3, resolution=(512, 512), overlap=0.0)
-    tiles = compute_tile_grid(s)
-    t = {(t.row, t.col): t for t in tiles}
-    assert t[(0, 0)].canvas_x == 0 and t[(0, 0)].canvas_y == 0
-    assert t[(0, 1)].canvas_x == 512
-    assert t[(1, 0)].canvas_y == 512
-    assert t[(1, 2)].canvas_x == 1024 and t[(1, 2)].canvas_y == 512
-
-
-def test_compute_tile_grid_canvas_positions_with_overlap():
-    """Canvas step = round(w * (1-overlap)); tiles overlap in canvas too."""
-    w, h = 1024, 1024
-    overlap = 0.1
-    s = _make_settings(2, 2, resolution=(w, h), overlap=overlap)
-    tiles = compute_tile_grid(s)
-    eff = round(w * (1 - overlap))  # 922
-    t = {(t.row, t.col): t for t in tiles}
-    assert t[(0, 1)].canvas_x == eff
-    assert t[(1, 0)].canvas_y == eff
-
-
-def test_compute_tile_grid_single_tile():
-    """1×1 grid: single tile at origin, canvas at (0, 0)."""
-    s = _make_settings(1, 1)
-    tiles = compute_tile_grid(s)
-    assert len(tiles) == 1
-    assert tiles[0].dx == pytest.approx(0.0)
-    assert tiles[0].dy == pytest.approx(0.0)
-    assert tiles[0].canvas_x == 0
-    assert tiles[0].canvas_y == 0
-
-
-# ---------------------------------------------------------------------------
-# order_tiles
-# ---------------------------------------------------------------------------
-
-
-def _grid_3x4():
-    return compute_tile_grid(_make_settings(3, 4))
-
-
-def test_order_tiles_typewriter():
-    """Typewriter: all rows left-to-right."""
-    tiles = _grid_3x4()
-    ordered = order_tiles(tiles, TileOrderStrategy.TYPEWRITER)
-    cols_by_row = {}
-    for t in ordered:
-        cols_by_row.setdefault(t.row, []).append(t.col)
-    for row, cols in cols_by_row.items():
-        assert cols == sorted(cols), f"Row {row} not L→R in typewriter"
-
-
-def test_order_tiles_serpentine_even_rows_left_to_right():
-    """Serpentine: even rows (0, 2, ...) go left-to-right."""
-    tiles = _grid_3x4()
-    ordered = order_tiles(tiles, TileOrderStrategy.SERPENTINE)
-    cols_row0 = [t.col for t in ordered if t.row == 0]
-    cols_row2 = [t.col for t in ordered if t.row == 2]
-    assert cols_row0 == sorted(cols_row0)
-    assert cols_row2 == sorted(cols_row2)
-
-
-def test_order_tiles_serpentine_odd_rows_right_to_left():
-    """Serpentine: odd rows (1, 3, ...) go right-to-left."""
-    tiles = _grid_3x4()
-    ordered = order_tiles(tiles, TileOrderStrategy.SERPENTINE)
-    cols_row1 = [t.col for t in ordered if t.row == 1]
-    assert cols_row1 == sorted(cols_row1, reverse=True)
-
-
-def test_order_tiles_same_set():
-    """Ordering never adds or removes tiles."""
-    tiles = _grid_3x4()
-    for strategy in TileOrderStrategy:
-        ordered = order_tiles(tiles, strategy)
-        assert len(ordered) == len(tiles)
-        assert {(t.row, t.col) for t in ordered} == {(t.row, t.col) for t in tiles}
-
-
-def test_order_tiles_single_tile():
-    s = _make_settings(1, 1)
-    tiles = compute_tile_grid(s)
-    for strategy in TileOrderStrategy:
-        ordered = order_tiles(tiles, strategy)
-        assert len(ordered) == 1
-
-
-def test_order_tiles_spiral_starts_at_centre():
-    """Spiral: first tile is the centre of the grid."""
-    tiles = _grid_3x4()
-    ordered = order_tiles(tiles, TileOrderStrategy.SPIRAL)
-    assert ordered[0].row == 3 // 2
-    assert ordered[0].col == 4 // 2
-
-
-def test_order_tiles_spiral_3x3_full_sequence():
-    """Spiral 3×3: verify the exact clockwise-outward traversal."""
-    tiles = compute_tile_grid(_make_settings(3, 3))
-    ordered = order_tiles(tiles, TileOrderStrategy.SPIRAL)
-    expected = [(1, 1), (1, 2), (2, 2), (2, 1), (2, 0), (1, 0), (0, 0), (0, 1), (0, 2)]
-    assert [(t.row, t.col) for t in ordered] == expected
-
-
-def test_order_tiles_spiral_1xN():
-    """Spiral on a single-row grid: expands left/right from centre."""
-    tiles = compute_tile_grid(_make_settings(1, 5))
-    ordered = order_tiles(tiles, TileOrderStrategy.SPIRAL)
-    # Must cover all 5 tiles
-    assert {(t.row, t.col) for t in ordered} == {(0, j) for j in range(5)}
-    # First tile is centre col (5//2 = 2)
-    assert ordered[0].col == 2
-
-
-def test_order_tiles_spiral_same_set():
-    """Spiral never drops or duplicates tiles."""
-    tiles = _grid_3x4()
-    ordered = order_tiles(tiles, TileOrderStrategy.SPIRAL)
-    assert len(ordered) == len(tiles)
-    assert {(t.row, t.col) for t in ordered} == {(t.row, t.col) for t in tiles}
-
-
-def test_spiral_order_helper_3x3():
-    assert _spiral_order(3, 3) == [
-        (1, 1),
-        (1, 2),
-        (2, 2),
-        (2, 1),
-        (2, 0),
-        (1, 0),
-        (0, 0),
-        (0, 1),
-        (0, 2),
-    ]
-
-
-def test_spiral_order_helper_1x1():
-    assert _spiral_order(1, 1) == [(0, 0)]
+# The grid's geometry and the tile orders are properties:
+# tests/properties/test_tiling_properties.py.
 
 
 # ---------------------------------------------------------------------------
@@ -861,46 +657,134 @@ def test_the_centring_counts_disabled_tiles_too():
 
 
 # ---------------------------------------------------------------------------
-# the focus sweep the runner now drives
+# the focus sweep the runner drives, from real overview runs on the Demo
 # ---------------------------------------------------------------------------
 
 
-def _autofocus_runner(mode, settings=None, af_result=MagicMock(to_dict=dict)):
-    """A runner stubbed down to the autofocus path, recording what the sweep was asked.
-
-    Real `OverviewAcquisitionSettings` again, for the reason above: the sweep is read off
-    it, and a mock would answer `settings.autofocus_settings.enabled` with another mock,
-    which is truthy -- so the guard under test would pass for the wrong reason.
-    """
-    from unittest.mock import MagicMock
-
-    from fibsem.imaging.tiled import TiledAcquisitionRunner
+def _focusing_run(tmp_path, mode, passes=1, **sweep):
+    """A 2 x 2 ion overview on the Demo with a small sweep; the microscope, the
+    settings, and the ``autofocus`` lines it puts on the record."""
+    from fibsem import utils
+    from fibsem.autofunctions.autofocus import AutoFocusSettings, FocusSweepPass
     from fibsem.structures.settings import BeamType
 
-    s = settings if settings is not None else _make_settings(2, 2, hfw=500e-6)
-    s.autofocus_mode = mode
+    microscope, _ = utils.setup_session(manufacturer="Demo", setup_logging=False)
+    settings = _make_settings(2, 2, hfw=500e-6, resolution=(64, 64))
+    settings.image_settings.beam_type = BeamType.ION
+    settings.image_settings.dwell_time = 1e-9
+    settings.autofocus_mode = mode
+    settings.autofocus_settings = AutoFocusSettings(
+        passes=[FocusSweepPass(search_range=200e-6, step_size=100e-6)] * passes,
+        probe_resolution=(64, 64),
+        **sweep,
+    )
+    lines = []
+    microscope.session.record_signal.connect(
+        lambda kind, payload: lines.append(payload) if kind == "autofocus" else None
+    )
+    return microscope, settings, lines
 
-    runner = TiledAcquisitionRunner.__new__(TiledAcquisitionRunner)
-    runner.result = OverviewResult(MODALITY_BEAM)
-    runner._layout_check = None
-    runner._intervals, runner._autofocus_seconds = [], 0.0
-    runner.microscope = MagicMock(beams={})
-    runner.settings = s
-    runner.stop_event = None
-    runner._af_mode = mode
-    runner._af_settings = s.autofocus_settings
-    runner._af_unavailable_logged = False
-    runner._image_settings = ImageSettings(
-        resolution=(1024, 1024), hfw=500e-6, beam_type=BeamType.ION
+
+def _overview(microscope, settings, tmp_path, stop_event=None):
+    from fibsem.imaging.tiled import acquire_tiled_overview
+
+    return acquire_tiled_overview(
+        microscope, settings, str(tmp_path), "ov", stop_event=stop_event
     )
 
-    calls = []
 
-    def _fake_run_auto_focus(microscope, **kwargs):
-        calls.append(kwargs)
-        return af_result
+@pytest.mark.parametrize(
+    "mode, sweeps", [("EACH_TILE", 4), ("ONCE", 1), ("NONE", 0)], ids=str
+)
+def test_the_mode_says_how_often_the_tiles_are_focused(tmp_path, mode, sweeps):
+    """At the tiles' own field of view: run_auto_focus defaults to 150 um, and an
+    overview tile is often 500 um or wider, so the default would score a different
+    picture from the one being focused."""
+    from fibsem.structures.settings import AutoFocusMode
 
-    return runner, calls, _fake_run_auto_focus
+    microscope, settings, lines = _focusing_run(tmp_path, AutoFocusMode[mode])
+
+    result = _overview(microscope, settings, tmp_path)
+
+    assert len(lines) == sweeps == len(result.autofocus)
+    assert all(
+        (line["status"], line["beam_type"], line["hfw"])
+        == ("completed", "ION", pytest.approx(500e-6))
+        for line in lines
+    )
+
+
+def test_a_stop_during_a_sweep_stops_the_run_and_puts_the_focus_back(tmp_path):
+    """The vendor call could not take a stop, so a cancel could only land between
+    tiles and the column was left wherever the last focus put it."""
+    import threading
+
+    from fibsem.structures.settings import AutoFocusMode, BeamType
+
+    microscope, settings, lines = _focusing_run(tmp_path, AutoFocusMode.ONCE)
+    wd = microscope.beams[BeamType.ION].working_distance
+    start = wd.value
+    stop = threading.Event()
+    acquire = microscope.imaging.acquire
+
+    def stop_on_the_second_probe(*args, **kwargs):
+        image = acquire(*args, **kwargs)
+        if len(images) == 1:
+            stop.set()
+        images.append(image)
+        return image
+
+    images = []
+    microscope.imaging.acquire = stop_on_the_second_probe
+    with pytest.raises(OperationCancelledError):
+        _overview(microscope, settings, tmp_path, stop_event=stop)
+
+    assert len(images) == 2  # no tile was taken
+    assert wd.value == pytest.approx(start)
+    assert [line["status"] for line in lines] == ["cancelled"]
+
+
+def test_an_unavailable_focus_warns_once_and_the_tiles_are_still_taken(
+    tmp_path, monkeypatch, caplog
+):
+    """A column whose working distance cannot be set declines the sweep rather than
+    faking one. Unfocused is not wrong, so the run goes on; and it warns once, not
+    once per tile through the middle of the log."""
+    import logging as _logging
+
+    from fibsem.structures.settings import AutoFocusMode
+
+    microscope, settings, lines = _focusing_run(tmp_path, AutoFocusMode.EACH_TILE)
+    # As the column reports it: no working-distance control.
+    monkeypatch.setattr(microscope, "is_working_distance_settable", lambda beam: False)
+
+    with caplog.at_level(_logging.WARNING):
+        result = _overview(microscope, settings, tmp_path)
+
+    assert [line["status"] for line in lines] == ["skipped"] * 4
+    warnings = [r for r in caplog.records if "is unavailable" in r.getMessage()]
+    assert len(warnings) == 1
+    assert result.image is not None
+
+
+@pytest.mark.parametrize("mode", ["EACH_TILE", "NONE"])
+def test_a_sweep_with_no_enabled_pass_is_refused_only_if_it_would_run(tmp_path, mode):
+    """Refused before the first tile -- before the stage moves or a folder exists --
+    not at tile 1 of 25. With autofocus off, a disabled sweep is no contradiction."""
+    from fibsem.structures.settings import AutoFocusMode
+
+    microscope, settings, _ = _focusing_run(tmp_path, AutoFocusMode[mode])
+    for sweep_pass in settings.autofocus_settings.passes:
+        sweep_pass.enabled = False
+    start = microscope.stage.position.get_value()
+
+    if mode == "NONE":
+        assert _overview(microscope, settings, tmp_path).image is not None
+        return
+    with pytest.raises(ValueError, match="every sweep pass is disabled"):
+        _overview(microscope, settings, tmp_path)
+    assert not (tmp_path / "ov").exists()
+    assert microscope.stage.position.get_value().is_close(start, tol=1e-9)
 
 
 def test_the_sweep_scores_the_centred_half_frame_unless_told_otherwise(tmp_path):
@@ -924,132 +808,6 @@ def test_the_sweep_scores_the_centred_half_frame_unless_told_otherwise(tmp_path)
     settings.autofocus_settings = AutoFocusSettings(reduced_area=named)
     runner, _ = _demo_runner(settings, tmp_path)
     assert runner._af_settings.reduced_area is named
-
-
-def test_the_sweep_is_given_the_tiles_own_field_of_view(monkeypatch):
-    """`run_auto_focus`'s `hfw` defaults to 150 um. An overview tile is routinely 500 um
-    or wider, so taking the default would score probe images framing a different picture
-    from the one being focused -- and it would look like nothing more than soft tiles."""
-    from fibsem.structures.settings import AutoFocusMode, BeamType
-
-    runner, calls, fake = _autofocus_runner(AutoFocusMode.EACH_TILE)
-    monkeypatch.setattr("fibsem.imaging.tiled.run_auto_focus", fake)
-
-    runner._autofocus_if_mode(AutoFocusMode.EACH_TILE)
-
-    assert len(calls) == 1
-    assert calls[0]["hfw"] == 500e-6
-    assert calls[0]["beam_type"] is BeamType.ION
-    assert calls[0]["settings"] is runner._af_settings
-
-
-def test_a_mode_that_does_not_match_does_not_focus(monkeypatch):
-    from fibsem.structures.settings import AutoFocusMode
-
-    runner, calls, fake = _autofocus_runner(AutoFocusMode.ONCE)
-    monkeypatch.setattr("fibsem.imaging.tiled.run_auto_focus", fake)
-
-    runner._autofocus_if_mode(AutoFocusMode.EACH_TILE)
-
-    assert calls == []
-
-
-def test_the_stop_event_is_handed_to_the_sweep(monkeypatch):
-    """The vendor call could not take one, so a cancel could only land *between* tiles
-    and the column was left wherever the last focus put it. `run_auto_focus` polls
-    within the sweep and restores the starting working distance on the way out."""
-    import threading
-
-    from fibsem.structures.settings import AutoFocusMode
-
-    runner, calls, fake = _autofocus_runner(AutoFocusMode.EACH_TILE)
-    runner.stop_event = threading.Event()
-    monkeypatch.setattr("fibsem.imaging.tiled.run_auto_focus", fake)
-
-    runner._autofocus_if_mode(AutoFocusMode.EACH_TILE)
-
-    assert calls[0]["stop_event"] is runner.stop_event
-
-
-def test_an_unavailable_focus_warns_once_and_lets_the_run_continue(monkeypatch, caplog):
-    """None means the backend cannot set the working distance, so the sweep declined
-    rather than faking a completed focus (TESCAN ION).
-
-    Unfocused is not the same as wrong -- the tiles are still worth having -- so this
-    warns instead of stopping. Once, not per tile: on a 5 x 5 at EACH_TILE the per-tile
-    version is 25 identical lines through the middle of the acquisition log.
-    """
-    import logging as _logging
-
-    from fibsem.structures.settings import AutoFocusMode
-
-    runner, calls, fake = _autofocus_runner(AutoFocusMode.EACH_TILE, af_result=None)
-    monkeypatch.setattr("fibsem.imaging.tiled.run_auto_focus", fake)
-
-    with caplog.at_level(_logging.WARNING):
-        for _ in range(5):
-            runner._autofocus_if_mode(AutoFocusMode.EACH_TILE)
-
-    assert len(calls) == 5, "it should keep trying, not disable itself"
-    warnings = [r for r in caplog.records if "Autofocus is unavailable" in r.message]
-    assert len(warnings) == 1, f"warned {len(warnings)} times, expected once"
-
-
-def test_a_sweep_with_no_enabled_passes_is_refused_before_the_first_tile():
-    """`run_auto_focus` raises on an all-disabled sweep. Letting that happen at tile 1
-    of 25 means the stage has already moved, a folder exists and progress has been
-    emitted -- so it is caught in `_setup`, where nothing has happened yet."""
-    from unittest.mock import MagicMock
-
-    from fibsem.imaging.tiled import TiledAcquisitionRunner
-    from fibsem.structures.settings import AutoFocusMode
-
-    s = _make_settings(2, 2)
-    s.autofocus_mode = AutoFocusMode.EACH_TILE
-    for p in s.autofocus_settings.passes:
-        p.enabled = False
-
-    runner = TiledAcquisitionRunner.__new__(TiledAcquisitionRunner)
-    runner.result = OverviewResult(MODALITY_BEAM)
-    runner._layout_check = None
-    runner._intervals, runner._autofocus_seconds = [], 0.0
-    runner.microscope = MagicMock(beams={})
-    runner.settings = s
-    with pytest.raises(ValueError, match="every sweep pass is disabled"):
-        runner._setup()
-
-
-def test_an_all_disabled_sweep_is_fine_when_autofocus_is_off(tmp_path):
-    """The guard is about a contradiction, not about the sweep in isolation. NONE plus a
-    disabled sweep is coherent -- nothing was going to focus anyway -- and refusing it
-    would make an untouched default sweep able to block a run that never wanted one.
-
-    Runs the *whole* of `_setup` rather than stopping at the guard, which is also what
-    proves the guard sits before the side effects: the refusing test above never reaches
-    the line that makes the tile folder, and this one does.
-    """
-    from unittest.mock import MagicMock
-
-    from fibsem.imaging.tiled import TiledAcquisitionRunner
-    from fibsem.structures.settings import AutoFocusMode
-
-    s = _make_settings(2, 2)
-    s.image_settings.path = str(tmp_path)
-    s.image_settings.filename = "overview"
-    s.autofocus_mode = AutoFocusMode.NONE
-    for p in s.autofocus_settings.passes:
-        p.enabled = False
-
-    runner = TiledAcquisitionRunner.__new__(TiledAcquisitionRunner)
-    runner.result = OverviewResult(MODALITY_BEAM)
-    runner._layout_check = None
-    runner._intervals, runner._autofocus_seconds = [], 0.0
-    runner.microscope = MagicMock(beams={})
-    runner.settings = s
-    runner._setup()  # must not raise
-
-    assert runner._af_mode is AutoFocusMode.NONE
-    assert (tmp_path / "overview").is_dir()
 
 
 def test_a_stitched_overview_records_when_its_first_tile_was_acquired(tmp_path):

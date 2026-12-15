@@ -189,8 +189,9 @@ def test_the_autofocus_saves_under_the_task_s_folder_and_records_where(
     fm_microscope.session.record_signal.connect(
         lambda kind, payload: events.append(payload) if kind == "fm_autofocus" else None
     )
-    # the sim's frames score flat, which finds no focus
-    monkeypatch.setattr("fibsem.fm.calibration.has_peak", lambda scores: True)
+    # at the sim's focus, so the sweep has a peak to find
+    objective = fm_microscope.fm.objective
+    objective.move_absolute(objective.focus_position)
 
     result = task._run_autofocus()
 

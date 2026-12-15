@@ -30,7 +30,7 @@ from fibsem.workflows.proposals import (
     Decision,
     DecisionOutcome,
 )
-from tests.autolamella.test_select_position_review import (  # noqa: F401
+from tests.autolamella.test_select_position import (  # noqa: F401
     SETUP,
     _experiment,
     _rough_point,

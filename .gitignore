@@ -109,3 +109,6 @@ autofocus/
 fibsem/ai/agent/shipped/
 coverage.xml
 diff-cover.md
+
+# Hypothesis example database (tests/properties)
+.hypothesis/
