@@ -115,6 +115,9 @@ the first three:
   `web/src/lib/tokens.ts` on a canvas or a chart. `scripts/web_theme.py` writes both
   from `fibsem/theme/tokens.py`.
 - A call goes through `web/src/lib/api.ts` (`api`, `apiResponse`, `ownApi`).
+- Agents on the Hub answer "how do I..." from `.claude/skills/using-the-hub`, which names
+  the Hub's buttons. Renaming one fails `tests/agent/test_hub_skill.py` until the skill,
+  and `docs/hub.md`, say the new name.
 - Tabs are `Tabs` in `web/src/components/ui/tabs.tsx`; times, durations and sizes come
   from `web/src/lib/format.ts`; a part that is loading or failed shows `Reading` or
   `ErrorLine` from `web/src/components/ui/status.tsx`.

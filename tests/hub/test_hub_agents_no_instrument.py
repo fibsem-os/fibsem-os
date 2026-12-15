@@ -508,7 +508,9 @@ def test_the_shipped_plain_playbook_has_no_instrument_and_no_servers():
 
     checkout = harness.find_checkout(None)
     plain = playbooks.load(hub_agents.PLAYBOOK, checkout, harness.EFFORTS)
-    assert plain.instrument == "none" and plain.mcp == [] and plain.skills == []
+    assert plain.instrument == "none" and plain.mcp == []
+    # Its one skill is how to use the Hub, where it runs.
+    assert plain.skills == ["using-the-hub"]
     assert harness.mcp_names(plain, {}, host=True) == []
     # Never offered for an instrument's agent: its row says it has none.
     rows = {row["name"]: row for row in harness._playbook_rows(checkout)}
