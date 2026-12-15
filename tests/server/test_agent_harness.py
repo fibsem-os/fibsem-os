@@ -551,10 +551,7 @@ def test_the_agent_has_the_fibsem_tools_and_its_skills_and_nothing_else(tmp_path
 
     assert options.permission_mode == "dontAsk"
     assert options.allowed_tools == [
-        "mcp__fibsem__*",
-        "ToolSearch",
-        "SendMessage",
-        "TaskStop",
+        *("mcp__fibsem__*", "ToolSearch", "SendMessage", "TaskStop"),
         harness_mod.WAKE_TOOL,
         harness_mod.WAKE_ON_TOOL,
         *harness_mod.PLAYBOOK_TOOLS,
