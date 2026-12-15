@@ -193,7 +193,7 @@ export function NewRun({ open, close }: { open: boolean; close: () => void }) {
                     min={0}
                     step={0.5}
                     value={ask.budget_usd || ""}
-                    placeholder="1"
+                    placeholder="3"
                     onChange={(e) => change({ budget_usd: Number(e.target.value) })}
                     className={INPUT}
                   />
