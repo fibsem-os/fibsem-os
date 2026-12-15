@@ -45,6 +45,9 @@ LOG = "fibsem-agent.log"
 # fibsem-agent's console: what it says before its log opens, such as a refusal.
 OUTPUT = "fibsem-agent-output.txt"
 STOP = "stop"
+# Asks the agent to end once only a person can wake it, to be started again
+# with more given (a Hub agent's added folder).
+RESTART = "restart"
 # In the record: the newest event id the agent was given, for a resume.
 EVENT_AFTER = "event_after"
 # In the record: each fresh context after the session's first, oldest first:
@@ -230,8 +233,9 @@ class SessionFolder:
                     f"Session {session_id} is already running (process {pid}): "
                     "stop it, or wait for it to end, before running it again."
                 )
-            # A stop left from an earlier run is not for this one.
+            # A stop or restart left from an earlier run is not for this one.
             (folder / STOP).unlink(missing_ok=True)
+            (folder / RESTART).unlink(missing_ok=True)
             runs.append(
                 {
                     "pid": os.getpid(),
@@ -268,9 +272,13 @@ class SessionFolder:
         turns: Optional[int] = None,
         resumable: bool = True,
         tokens: Optional[Dict[str, int]] = None,
+        idle: bool = False,
+        restart: bool = False,
     ) -> None:
         """How this run ended. *resumable* is False when resuming can't help
-        (the model can't sign in). *tokens* is what its model calls used."""
+        (the model can't sign in). *tokens* is what its model calls used.
+        *idle*: it waited on a person too long and ended until they write.
+        *restart*: it ended, as asked (`RESTART`), to be started again."""
         record = self.record()
         runs = record.get("runs") or [{}]
         runs[-1].update(
@@ -281,6 +289,8 @@ class SessionFolder:
             **({} if spent_usd is None else {"spent_usd": spent_usd}),
             **({} if turns is None else {"turns": turns}),
             **({} if tokens is None else {"tokens": tokens}),
+            **({"idle": True} if idle else {}),
+            **({"restart": True} if restart else {}),
         )
         record["runs"] = runs
         self._write(record)
@@ -381,6 +391,17 @@ def watch_for_stop(
 
     return watch_stop_file(
         session.folder / STOP, stop, poll_s=poll_s, name="fibsem-agent-stop"
+    )
+
+
+def watch_for_restart(
+    session: SessionFolder, restart: Callable[[], None], poll_s: float = 1.0
+) -> threading.Thread:
+    """Call *restart* once a ``restart`` file appears in the session's folder,
+    on a daemon thread."""
+
+    return watch_stop_file(
+        session.folder / RESTART, restart, poll_s=poll_s, name="fibsem-agent-restart"
     )
 
 

@@ -446,6 +446,44 @@ def test_a_session_with_something_going_on_is_not_woken():
     asyncio.run(main())
 
 
+def test_an_agent_left_waiting_on_a_person_ends_idle(session):
+    agent = ScriptedAgent()
+    running = _harness(session, agent, idle_end_s=0.5)
+    assert running.ended() == 0
+    outcome = running.harness.outcome()
+    assert outcome["idle"] and outcome["resumable"]
+    assert outcome["reason"] == harness_mod.IDLE_END.format(minutes=0.5 / 60)
+    assert len(agent.prompts) == 1
+
+
+def test_an_agent_with_a_wake_up_set_does_not_end_idle(session):
+    alarm = harness_mod.Alarm()
+    agent = ScriptedAgent()
+    running = _harness(session, agent, idle_end_s=0.3, alarm=alarm)
+    assert wait_for(lambda: len(agent.prompts) >= 1, timeout=20), "no kickoff"
+    alarm.set(10, "check back")
+    time.sleep(1.0)
+    assert running.code is None
+    assert not running.harness.outcome()["idle"]
+    running.stop()
+
+
+def test_a_restart_waits_until_only_a_person_can_wake_the_agent(session):
+    alarm = harness_mod.Alarm()
+    agent = ScriptedAgent()
+    running = _harness(session, agent, alarm=alarm)
+    assert wait_for(lambda: len(agent.prompts) >= 1, timeout=20), "no kickoff"
+    alarm.set(10, "check back")
+    running.harness.restart()
+    time.sleep(1.5)
+    assert running.code is None, "it ended with a wake-up set"
+    alarm.set(0, "")
+    assert running.ended() == 0
+    outcome = running.harness.outcome()
+    assert outcome["restart"] and not outcome["idle"]
+    assert outcome["reason"] == harness_mod.RESTART_END
+
+
 def test_an_idle_session_at_drive_is_woken_and_not_at_watch(session):
     agent = ScriptedAgent()
     running = _harness(session, agent, quiet_s=0.5)
@@ -513,10 +551,7 @@ def test_the_agent_has_the_fibsem_tools_and_its_skills_and_nothing_else(tmp_path
 
     assert options.permission_mode == "dontAsk"
     assert options.allowed_tools == [
-        "mcp__fibsem__*",
-        "ToolSearch",
-        "SendMessage",
-        "TaskStop",
+        *("mcp__fibsem__*", "ToolSearch", "SendMessage", "TaskStop"),
         harness_mod.WAKE_TOOL,
         harness_mod.WAKE_ON_TOOL,
         *harness_mod.PLAYBOOK_TOOLS,

@@ -141,6 +141,46 @@ def _admin_paired_here(auth: GatewayAuth, request: HTTPConnection) -> None:
         )
 
 
+def _refusing(act: Callable[[], Any]) -> Any:
+    try:
+        return act()
+    except GatewayRefused as refusal:
+        raise _refused(refusal.status, refusal.error_type, str(refusal)) from None
+
+
+def _add_folder_routes(app: FastAPI, agents: Any, operator: Callable[..., str]) -> None:
+    @app.post("/hub/agents/{session_id}/folders")
+    def add_hub_agent_folder(
+        session_id: str, body: Dict[str, Any], who: str = Depends(operator)
+    ):
+        """``{folder}``: give a running agent with no instrument one more of
+        the Hub's data folders. It starts again with it, the conversation
+        carried on, once it waits on a person."""
+        folder = str((body or {}).get("folder") or "").strip()
+        return _refusing(lambda: agents.add_folder(session_id, folder, who))
+
+
+def _add_agent_settings_reads(
+    app: FastAPI,
+    hub: Hub,
+    auth: GatewayAuth,
+    operator: Callable[..., str],
+    setup_only: Callable[..., None],
+) -> None:
+    @app.get("/hub/agent-settings")
+    def get_agent_settings(request: Request, who: str = Depends(operator)) -> dict:
+        """What an agent started on this hub computer may be given beyond its own
+        folder: the data folders, the allowed sites, the usable connectors,
+        and whether the start form offers them (`fibsem.hub.agent_settings`)."""
+        return {**agent_settings.read(hub), "at_this_pc": _sets_up(auth, request)}
+
+    @app.get("/hub/folders", dependencies=[Depends(setup_only)])
+    def get_folders(path: Optional[str] = None) -> dict:
+        """The folders in *path* on this computer, for the data folder picker:
+        names only, to whoever may change the list."""
+        return _refusing(lambda: agent_settings.browse(path))
+
+
 def build_hub_app(
     hub: Hub,
     auth: GatewayAuth,
@@ -413,12 +453,7 @@ def build_hub_app(
             return {"events": [], "more": False}
         return history.read(limit, [kind for kind in without.split(",") if kind])
 
-    @app.get("/hub/agent-settings")
-    def get_agent_settings(request: Request, who: str = Depends(operator)) -> dict:
-        """What an agent started on this hub computer may be given beyond its own
-        folder: the data folders, the allowed sites, the usable connectors,
-        and whether the start form offers them (`fibsem.hub.agent_settings`)."""
-        return {**agent_settings.read(hub), "at_this_pc": _sets_up(auth, request)}
+    _add_agent_settings_reads(app, hub, auth, operator, setup_only)
 
     @app.put("/hub/agent-settings", dependencies=[Depends(setup_only)])
     def put_agent_settings(body: Dict[str, Any], who: str = Depends(operator)):
@@ -531,6 +566,8 @@ def build_hub_app(
             """End the agent of that session on this hub computer; an instrument's
             slot is given back to its gateway."""
             return _act(lambda: agents.end(session_id, who))
+
+        _add_folder_routes(app, agents, operator)
 
         @app.put("/hub/agents/limit", dependencies=[Depends(setup_only)])
         def put_agents_limit(body: Dict[str, Any], who: str = Depends(operator)):

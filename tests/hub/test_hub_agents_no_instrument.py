@@ -20,6 +20,7 @@ from fibsem.ai.agent.manager import (
     write_json,
 )
 from fibsem.gateway.gateway import GatewayRefused
+from fibsem.hub import agent_settings
 from fibsem.hub import agents as hub_agents
 from fibsem.hub import sessions as hub_sessions
 from fibsem.hub.agent_servers import AT
@@ -33,8 +34,9 @@ HUB_URL = "http://127.0.0.1:8020"
 
 # Stands in for fibsem-agent: writes its session's record (whole, as the real
 # one does), says what it was started with (its arguments, its token), and runs
-# until its stop file. As the real one, it clears a stop left by an earlier run:
-# else a resumed one stops at once.
+# until its stop file, or ends idle at its idle file, or to restart at its
+# restart file. As the real one, it
+# clears a stop left by an earlier run: else a resumed one stops at once.
 AGENT = """
 import glob, json, os, sys, time
 from fibsem.util.process import process_started
@@ -56,9 +58,19 @@ keep(record)
 with open(os.environ["SEEN"], "a") as out:
     out.write(json.dumps({"args": args, "token": os.environ.get("FIBSEM_HOST_TOKEN"),
                           "key": os.environ.get("ANTHROPIC_API_KEY")}) + "\\n")
-while not os.path.exists(stop):
+idle = os.path.join(folder, "idle")
+restart = os.path.join(folder, "restart")
+while not any(os.path.exists(f) for f in (stop, idle, restart)):
     time.sleep(0.02)
-record["runs"][-1].update(ended=time.time(), exit_code=0, reason="stopped")
+if os.path.exists(restart):
+    record["runs"][-1].update(ended=time.time(), exit_code=0, restart=True,
+                              reason="restarted to be given more")
+elif os.path.exists(idle):
+    os.remove(idle)
+    record["runs"][-1].update(ended=time.time(), exit_code=0, idle=True,
+                              reason="it waited on a person for 120 min")
+else:
+    record["runs"][-1].update(ended=time.time(), exit_code=0, reason="stopped")
 keep(record)
 """
 
@@ -91,6 +103,7 @@ def made(tmp_path, monkeypatch):
             history=history,
             auth=auth,
             url=lambda: HUB_URL,
+            launch=lambda asked: agent_settings.launch(hub, asked),
             manager=AgentSessionManager(
                 root=root,
                 command=[sys.executable, str(script)],
@@ -337,6 +350,118 @@ def test_an_agent_that_ends_by_itself_is_noticed(made):
     assert made.agents.state()["agents"][0]["state"] == "ended"
 
 
+def test_an_agent_that_ended_idle_starts_again_when_a_person_writes(made):
+    client = _client(made)
+    session_id = _go(made, "One", budget=7)["session_id"]
+    _started(made)
+    folder = made.agents._manager.folder(session_id)
+    (folder / "idle").touch()
+    _wait(lambda: made.agents.poll() or _running(made) == [], "it ended idle")
+    row = made.agents.state()["agents"][0]
+    assert row["idle"] and "waited on a person" in row["why"]
+    # It holds no place under the limit while it is ended.
+    made.agents.set_limit(1)
+    other = _go(made, "Two")["session_id"]
+    _started(made, 2)
+    made.agents.end(other, "pat")
+    # Its page still reads, and a message there starts it again.
+    sent = client.post(
+        f"{AT}/{session_id}/app/agent/messages",
+        json={"text": "Carry on with 2025"},
+        headers=OPERATOR,
+    )
+    assert sent.status_code == 201
+    made.agents.poll()
+    run = _started(made, 3)
+    assert run["args"][run["args"].index("--resume") + 1] == session_id
+    assert run["args"][run["args"].index("--max-budget-usd") + 1] == "7"
+    assert session_id in _running(made)
+    # The message waits on its record, after what the agent was last given.
+    _wait(
+        lambda: "Carry on with 2025" in (folder / "host" / "events.jsonl").read_text(),
+        "the message was kept",
+    )
+
+
+def test_a_message_to_an_agent_a_person_ended_starts_nothing(made):
+    client = _client(made)
+    session_id = _go(made, "One")["session_id"]
+    _started(made)
+    made.agents.end(session_id, "pat")
+    client.post(
+        f"{AT}/{session_id}/app/agent/messages",
+        json={"text": "Hello?"},
+        headers=OPERATOR,
+    )
+    made.agents.poll()
+    time.sleep(0.2)
+    assert len(made.runs()) == 1 and _running(made) == []
+
+
+def test_a_message_that_cant_start_it_again_says_why(made):
+    client = _client(made)
+    session_id = _go(made, "One")["session_id"]
+    _started(made)
+    (made.agents._manager.folder(session_id) / "idle").touch()
+    _wait(lambda: made.agents.poll() or _running(made) == [], "it ended idle")
+    made.agents.set_limit(0)
+    client.post(
+        f"{AT}/{session_id}/app/agent/messages",
+        json={"text": "Carry on"},
+        headers=OPERATOR,
+    )
+    made.agents.poll()
+    row = made.agents.state()["agents"][0]
+    assert row["state"] == "ended" and "didn't start it again" in row["why"]
+    said = [event["what"] for event in made.history.read()["events"]]
+    assert any("didn't start" in what for what in said)
+
+
+def _papers(made, tmp_path):
+    papers = tmp_path / "papers"
+    papers.mkdir()
+    agent_settings.save(made.hub, {"offered": True, "data_folders": [str(papers)]})
+    return str(papers)
+
+
+def test_a_folder_added_while_it_runs_starts_it_again_with_it(made, tmp_path):
+    papers = _papers(made, tmp_path)
+    client = _client(made)
+    session_id = _go(made, "Read the papers", budget=7)["session_id"]
+    _started(made)
+    at = f"/hub/agents/{session_id}/folders"
+    row = client.post(at, json={"folder": papers}, headers=OPERATOR).json()
+    assert row["adding_folder"] == papers and row["state"] == "running"
+    # It ends once only a person can wake it, and starts again at once.
+    _wait(lambda: made.agents.poll() or len(made.runs()) >= 2, "it started again")
+    run = made.runs()[1]
+    assert run["args"][run["args"].index("--resume") + 1] == session_id
+    assert run["args"][run["args"].index("--read") + 1] == papers
+    assert run["args"][run["args"].index("--max-budget-usd") + 1] == "7"
+    row = made.agents._row(session_id)
+    assert row["state"] == "running" and "adding_folder" not in row
+    assert row["settings"]["folders"] == [{"path": papers, "write": False}]
+    # And it is told.
+    agent = {"Authorization": f"Bearer {run['token']}"}
+    events = client.get(f"{AT}/{session_id}/app/events?since=0", headers=agent)
+    assert f"You were started again with {papers}" in events.text
+    # A folder it has, or one the Hub doesn't list, is refused.
+    again = client.post(at, json={"folder": papers}, headers=OPERATOR)
+    assert again.json()["detail"]["error_type"] == "already_given"
+    other = client.post(at, json={"folder": str(tmp_path)}, headers=OPERATOR)
+    assert other.json()["detail"]["error_type"] == "folder_not_listed"
+
+
+def test_only_a_running_agent_with_no_instrument_is_given_a_folder(made, tmp_path):
+    papers = _papers(made, tmp_path)
+    session_id = _go(made, "One")["session_id"]
+    _started(made)
+    made.agents.end(session_id, "pat")
+    with pytest.raises(GatewayRefused) as refused:
+        made.agents.add_folder(session_id, papers, "pat")
+    assert refused.value.error_type == "no_agent"
+
+
 def test_resume_carries_the_session_on_with_a_new_token(made):
     client = _client(made)
     session_id = _go(made, "One")["session_id"]
@@ -508,7 +633,9 @@ def test_the_shipped_plain_playbook_has_no_instrument_and_no_servers():
 
     checkout = harness.find_checkout(None)
     plain = playbooks.load(hub_agents.PLAYBOOK, checkout, harness.EFFORTS)
-    assert plain.instrument == "none" and plain.mcp == [] and plain.skills == []
+    assert plain.instrument == "none" and plain.mcp == []
+    # Its one skill is how to use the Hub, where it runs.
+    assert plain.skills == ["using-the-hub"]
     assert harness.mcp_names(plain, {}, host=True) == []
     # Never offered for an instrument's agent: its row says it has none.
     rows = {row["name"]: row for row in harness._playbook_rows(checkout)}

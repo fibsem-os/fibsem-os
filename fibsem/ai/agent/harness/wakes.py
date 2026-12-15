@@ -246,6 +246,12 @@ IDLE_LINE = (
     "failed twice, a fault you can't clear), message them with waits and set "
     "wake_after. If it is done, end your turn. Said once until something happens."
 )
+# Why a session with no instrument ended idle (`IdleEnd`): its record's reason.
+IDLE_END = "it waited on a person for {minutes:g} min; a message carries it on"
+# Why a run ended to be started again with more given (`Harness.restart`),
+# and how often it looks whether only a person can wake the agent yet.
+RESTART_END = "restarted to be given more"
+RESTART_POLL_S = 1.0
 
 
 class Idle:
@@ -297,14 +303,38 @@ class Idle:
         if not still or self.said or self._ring is None:
             return
         self.said = True
+        self._act(self._ring)
+
+    def _act(self, ring: Callable[[str], None]) -> None:
         log.info(
             "Idle for %g min with nothing running: waking the agent.", self.after_s / 60
         )
-        self._ring(
+        ring(
             watch_mod.Wake(
                 ALARM, IDLE_LINE.format(minutes=self.after_s / 60), idle=True
             )
         )
+
+
+class IdleEnd(Idle):
+    """Ends a session with no instrument that has waited on a person for
+    *after_s*: *still* says nothing else is going on, and *end* stops the
+    run. Its record says it ended idle, and the Hub starts it again when the
+    person writes (`fibsem.hub.agents`). 0 never ends it."""
+
+    def __init__(
+        self, after_s: float, still: Callable[[], Any], end: Callable[[], None]
+    ) -> None:
+        super().__init__(after_s, still)
+        self._end = end
+
+    def _act(self, ring: Callable[[str], None]) -> None:
+        log.info(
+            "Waited on a person for %g min with nothing else going on: "
+            "the session ends until they write.",
+            self.after_s / 60,
+        )
+        self._end()
 
 
 class Deadlines:

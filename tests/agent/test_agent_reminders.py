@@ -135,11 +135,13 @@ def test_the_shipped_playbooks_build_on_the_base(checkout):
     for name in playbooks.available(checkout):
         found = playbooks.load(name, checkout, harness_mod.EFFORTS)
         assert found.description, name
-        # The plain playbook alone lowers what a run may spend: nobody
-        # watches an agent with no instrument.
-        budget = 20 if name == "plain" else base.session.max_budget_usd
+        # The plain playbook alone lowers what a run may spend and ends one
+        # left waiting on a person: nobody watches an agent with no instrument.
+        plain = name == "plain"
         assert found.session == dataclasses.replace(
-            base.session, max_budget_usd=budget
+            base.session,
+            max_budget_usd=20 if plain else base.session.max_budget_usd,
+            idle_end_min=120 if plain else None,
         ), "they keep the base's settings"
         # Another instrument kind's stand on their own: the base's rules are a
         # FIB-SEM's.

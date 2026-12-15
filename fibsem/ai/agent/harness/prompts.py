@@ -2,6 +2,7 @@
 skills and subagents a session loads."""
 
 import collections
+import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -17,8 +18,16 @@ from fibsem.ai.agent import (
 )
 from fibsem.ai.agent import handoff as handoff_mod
 from fibsem.ai.agent import watch as watch_mod
-from fibsem.ai.agent.harness.settings import ALARM, BASE_SKILL, NO_CODE, SERVER, log
+from fibsem.ai.agent.harness.settings import (
+    ALARM,
+    BASE_SKILL,
+    HUB_SKILL,
+    NO_CODE,
+    SERVER,
+    log,
+)
 from fibsem.api import report as report_mod
+from fibsem.client.transport import VIA_HUB_ENV
 
 
 def defaults() -> playbooks.SessionSettings:
@@ -125,7 +134,8 @@ def session_names(
     every playbook built on it, so the session can move on to one of them
     (autolamella to autolamella-correlative) without a restart. Else every
     playbook's of its instrument kind, as intake may set any of them. The lab's
-    own skills and subagents always, a lab copy of a shipped one replacing it.
+    own skills and subagents always, a lab copy of a shipped one replacing it,
+    and the Hub's how-to skill when the Hub runs it.
     An isolated playbook's own only (`playbooks.SessionSettings.isolated`)."""
     if playbook is not None and playbook.session.isolated:
         return Loaded(playbook.all_skills(), playbook.all_agents())
@@ -156,6 +166,9 @@ def session_names(
         agents += [n for n in each.all_agents() if n not in agents]
     skills += [n for n in sources.lab_skills() if n not in skills]
     agents += [n for n in sources.lab_agents() if n not in agents]
+    if os.environ.get(VIA_HUB_ENV) and HUB_SKILL not in skills:
+        # An instrument's agent the Hub runs is asked how to use the Hub too.
+        skills.append(HUB_SKILL)
     return Loaded(skills, agents)
 
 

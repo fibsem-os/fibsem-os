@@ -11,6 +11,9 @@ from fibsem.ai.agent import (
 # Which skills and subagents a session loads is its playbooks' (`session_names`).
 BASE_SKILL = "fibsem-agent"
 
+# How people use the Hub: loaded by every agent the Hub runs, as people ask it.
+HUB_SKILL = "using-the-hub"
+
 SERVER = "fibsem"
 
 # With an agent host (--host), the agent's record tools on the host: its plan,

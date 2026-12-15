@@ -7,7 +7,12 @@ instrument: none
 # No servers of its own: its record (plan, messages, notes) is kept on the
 # Agent Server that runs it. A lab's copy may name its connectors here.
 mcp: []
+# It runs on the Hub, and people ask it how to use the Hub.
+skills: [using-the-hub]
 # What one run may spend when the person names no budget: nobody watches a
 # plain agent, so far less than a night on a microscope is given.
 session:
   max_budget_usd: 20
+  # Waiting this long on a person with nothing else going on ends it, so an
+  # idle agent holds no place under the Hub's limit; a message starts it again.
+  idle_end_min: 120

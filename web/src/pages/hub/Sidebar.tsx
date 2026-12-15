@@ -122,6 +122,9 @@ export interface HubPcAgent {
   waits?: boolean;
   /** Once ended: whether a person asked for the end. */
   asked?: boolean;
+  /** The folder it asked a person for, and why. */
+  /** A folder being added: it starts again with it once it waits on a person. */
+  adding_folder?: string;
 }
 
 export interface HubPcAgents {

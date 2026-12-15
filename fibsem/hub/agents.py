@@ -53,6 +53,7 @@ from fibsem.ai.agent import playbooks, sources
 from fibsem.ai.agent.manager import (
     MANAGED,
     RECORD,
+    RESTART,
     RESTARTS_USED_UP,
     WORK,
     AgentRunning,
@@ -66,6 +67,7 @@ from fibsem.ai.agent.manager import (
 from fibsem.api.report import MAX_GOAL
 from fibsem.client.transport import HOST_TOKEN_ENV, VIA_HUB_ENV
 from fibsem.gateway.gateway import GatewayRefused
+from fibsem.hub import agent_settings
 from fibsem.hub.agent_servers import AT as AGENT_SERVERS_AT
 from fibsem.hub.agent_servers import AgentServers
 from fibsem.hub.history import AGENT, HubHistory
@@ -191,6 +193,9 @@ class _Held:
     # The Hub's own read found the gateway not answering while away: the
     # first read that finds it answering again asks for the slot at once.
     unheard: bool = False
+    # A folder added while it runs: what it is started again with, and who
+    # added it, once it ends waiting on a person (`add_folder`).
+    restart: Optional[Tuple[Given, str, str]] = None
 
 
 class HubAgents:
@@ -201,6 +206,8 @@ class HubAgents:
     does the keeping; `start_keeping` runs it in the background. *auth* is
     the Hub's own and *url* gives the Hub's address: an agent with no
     instrument reaches its Agent Server there, and none starts without them.
+    *launch* checks again what a session was given, as for `resume`, when a
+    person's message starts an agent that ended idle.
     """
 
     def __init__(
@@ -214,8 +221,11 @@ class HubAgents:
         history: Optional[HubHistory] = None,
         auth: Any = None,
         url: Optional[Callable[[], str]] = None,
+        launch: Optional[Launch] = None,
     ) -> None:
         self._hub = hub
+        # Checks what a session was given when a message starts it again.
+        self._launch = launch
         self._history = history
         self._root = root or SESSIONS_DIR
         if root is None:
@@ -372,6 +382,7 @@ class HubAgents:
                         "session_id": held.session_id,
                         "state": state,
                         "why": held.why,
+                        **self._folder_state(held),
                     }
                 )
         for row in rows:
@@ -741,13 +752,19 @@ class HubAgents:
         return self._row(session_id)
 
     def _finish(
-        self, name: str, why: str, release: bool = True, who: str = BY_HUB
+        self,
+        name: str,
+        why: str,
+        release: bool = True,
+        who: str = BY_HUB,
+        idle: bool = False,
     ) -> None:
         """Stop the agent kept by *name* and forget its token. An
         instrument's slot is given back (with *release*: never while the
         gateway said the slot is not ours); with no instrument its Agent
         Server is let go, and opens again from its folder when its page is
-        read."""
+        read. *idle*: it ended waiting on a person, and their next message
+        starts it again (`_wake_written`)."""
         self._manager.end(name, why)
         with self._lock:
             held = self._held.pop(name, None)
@@ -764,6 +781,7 @@ class HubAgents:
                 # a spent budget, a crash.
                 "asked": who != BY_HUB,
                 "ended": timestamps.now().isoformat(),
+                **({"idle": True} if idle else {}),
             }
             plain = [key for key, row in self._ended.items() if not row["instrument"]]
             for key in plain[: max(0, len(plain) - ENDED_MAX)]:
@@ -811,6 +829,7 @@ class HubAgents:
         with self._lock:
             held = dict(self._held)
         self._manager.poll()
+        self._wake_written()
         asked: List[Future] = []
         for key, one in held.items():
             if one.instrument is None:
@@ -859,7 +878,135 @@ class HubAgents:
         agent = self._manager.agent(key)
         if agent is None or agent.state == "ended":
             why = (agent.ended if agent is not None else None) or "it ended"
-            self._finish(key, why)
+            folder = self._plain_folder(key)
+            with self._lock:
+                held = self._held.get(key)
+                restart = held.restart if held is not None else None
+            if restart is not None and _ended_for(folder, "restart"):
+                self._restart(key, restart)
+                return
+            self._finish(key, why, idle=_ended_for(folder, "idle"))
+
+    # -- a folder added while it runs -------------------------------------------
+
+    def _folder_state(self, held: _Held) -> Dict[str, Any]:
+        """For a running agent with no instrument: whether it waits to start
+        again with a folder added."""
+        if held.instrument is not None or not held.restart:
+            return {}
+        return {"adding_folder": held.restart[2]}
+
+    def _running_plain(self, session_id: str) -> Tuple[str, _Held]:
+        key = self._key(session_id)
+        with self._lock:
+            held = self._held.get(key) if key is not None else None
+        if key is None or held is None or held.instrument is not None:
+            raise GatewayRefused(
+                409,
+                "no_agent",
+                "A folder is added only to a running agent with no instrument "
+                "on this hub computer.",
+            )
+        return key, held
+
+    def add_folder(self, session_id: str, folder: str, who: str) -> Dict[str, Any]:
+        """Give the running agent of session *session_id* (with no instrument)
+        the data folder *folder* too: checked as at a start, then it ends as
+        soon as only a person can wake it and is started again with it, the
+        conversation carried on. Raises `GatewayRefused`."""
+        key, held = self._running_plain(session_id)
+        if self._launch is None:
+            raise GatewayRefused(
+                409, "not_available", "This Hub can't give a running agent more."
+            )
+        had = dict(held.about.get("settings") or {})
+        before = agent_settings.asked_folders(had)
+        if any(agent_settings.same_folder(folder, one) for one in before):
+            raise GatewayRefused(409, "already_given", f"It has {folder} already.")
+        given = self._launch({**had, "folder": None, "folders": [*before, folder]})
+        added = given[1]["folders"][-1]["path"]
+        with self._lock:
+            if held.restart is not None:
+                raise GatewayRefused(
+                    409,
+                    "busy",
+                    f"{held.restart[2]} is being added: it starts again with it "
+                    "once it waits on a person.",
+                )
+            held.restart = (given, who, added)
+        plain = self._plain_folder(session_id)
+        if plain is not None:
+            (plain / RESTART).touch()
+        log.info("Adding %s to session %s, for %s", added, session_id, who)
+        self._note(None, f"Added a folder to an agent with no instrument: {added}", who)
+        return self._row(session_id)
+
+    def _restart(self, key: str, restart: Tuple[Given, str, str]) -> None:
+        """The agent *key* ended to be given a folder: start it again with it,
+        and tell it. A refusal ends it, saying why."""
+        given, who, added = restart
+        with self._lock:
+            held = self._held.get(key)
+            budget = held.about.get("budget_usd") if held is not None else None
+        session_id = held.session_id if held is not None else key
+        self._finish(key, f"restarted to be given {added}", who=who)
+        plain = self._plain_folder(session_id)
+        if plain is not None:
+            (plain / RESTART).unlink(missing_ok=True)
+        try:
+            self.resume(session_id, "", who, budget, launch=lambda asked: given)
+        except GatewayRefused as refusal:
+            log.warning("Session %s didn't start again: %s", session_id, refusal)
+            with self._lock:
+                row = self._ended.get(session_id)
+                if row is not None:
+                    row["why"] = f"it didn't start again with {added}: {refusal}"
+            return
+        write = next(
+            (f["write"] for f in given[1].get("folders", []) if f["path"] == added),
+            False,
+        )
+        if self.servers is not None:
+            self.servers.tell(
+                session_id,
+                f"(The Hub) You were started again with {added}: you can "
+                f"{'read and write' if write else 'read'} it now.",
+            )
+
+    def _wake_written(self) -> None:
+        """Start again each agent with no instrument that ended idle and
+        that a person has written to on its page since: the message, on its
+        record after the session's last cursor, is its first wake."""
+        if self.servers is None:
+            return
+        for session_id in self.servers.written():
+            with self._lock:
+                if session_id in self._held:
+                    continue
+            folder = self._plain_folder(session_id)
+            if not _ended_for(folder, "idle"):
+                continue
+            about = read_json(cast(Path, folder) / MANAGED).get("about") or {}
+            try:
+                self.resume(
+                    session_id, "", BY_HUB, about.get("budget_usd"), launch=self._launch
+                )
+            except GatewayRefused as refusal:
+                log.warning(
+                    "A message didn't start the agent of session %s again: %s",
+                    session_id,
+                    refusal,
+                )
+                self._note(
+                    None,
+                    f"A message didn't start an agent with no instrument again: {refusal}",
+                    BY_HUB,
+                    ok=False,
+                )
+                with self._lock:
+                    row = self._ended.get(session_id)
+                    if row is not None:
+                        row["why"] = f"a message didn't start it again: {refusal}"
 
     def _keep(self, name: str) -> None:
         with self._lock:
@@ -1100,6 +1247,13 @@ class HubAgents:
         while not self._stop.is_set():
             self._kept("every", lambda _: self.poll(wait=False))
             self._stop.wait(POLL_S)
+
+
+def _ended_for(folder: Optional[Path], why: str) -> bool:
+    """Whether the session in *folder* last ended for *why*: ``idle``,
+    waiting on a person, or ``restart``, as asked."""
+    runs = read_json(folder / RECORD).get("runs") if folder is not None else None
+    return bool(runs) and bool(runs[-1].get(why)) and "ended" in runs[-1]
 
 
 def _lease(answer: Any, default: float = 30.0) -> float:

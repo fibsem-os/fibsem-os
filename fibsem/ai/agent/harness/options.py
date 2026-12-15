@@ -296,8 +296,8 @@ def build_options(
     *playbook* the session starts on puts its rules in the prompt, and its
     reminders hold when there is no *control* to ask. With
     *transcript*, a folder, the CLI's transcript is copied there as it is
-    written (`mirror.TranscriptMirror`). With *handoff*, the agent has the
-    ``context_reset`` tool. The CLI's compaction is always asked to keep what
+    written (`mirror.TranscriptMirror`). With *handoff*, the
+    agent has the ``context_reset`` tool. The CLI's compaction is always asked to keep what
     the instrument kind's ``handoff.md`` says, and the playbook's
     ``compact_window`` sets where it compacts. With *runs*, the subagents
     that only read may run in the background (`background`)."""
@@ -327,14 +327,10 @@ def build_options(
     settings_now = playbook.session if playbook is not None else base
     env.update(handoff_mod.compact_env(settings_now.compact_window))
     env.update(_limit_calls(server, settings_now.call_limit_min))
-    if url:
-        env[SERVER_URL_ENV] = url
-    if token:
-        env[SERVER_TOKEN_ENV] = token
     # The MCP server offers this instrument kind's tools only.
     kind = playbook.instrument if playbook is not None else None
-    if kind:
-        env[INSTRUMENT_ENV] = kind
+    named = ((SERVER_URL_ENV, url), (SERVER_TOKEN_ENV, token), (INSTRUMENT_ENV, kind))
+    env.update({name: value for name, value in named if value})
     # The playbook's servers, in its order: the MCP server and the lab's it
     # names. The lab's others are off.
     names = mcp_names(playbook, extras, host is not None)

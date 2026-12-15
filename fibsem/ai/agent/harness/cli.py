@@ -550,7 +550,7 @@ def _main(argv, opened: List["sessions.SessionFolder"]) -> int:
         sources.assemble(run, checkout, loaded.skills, loaded.agents, pinned)
         subagents.add_tools(run, loaded.agents, extra_tools)
 
-    alarm = Alarm(playbook.session.wake_max_min)
+    alarm, plain = Alarm(playbook.session.wake_max_min), playbook.instrument == "none"
     wake_on = wake_policy.WakeOn(
         wake_policy.Settings.of(playbook.session), keep=session.keep_wake_on
     )
@@ -664,6 +664,8 @@ def _main(argv, opened: List["sessions.SessionFolder"]) -> int:
         # here, or every wake-up answers "can't wake you yet".
         alarm=alarm,
         wake_on=wake_on,
+        # Only an agent with no instrument ends idle (none on a microscope).
+        idle_end_s=(playbook.session.idle_end_min or 0) * 60 if plain else 0.0,
         recover=recover,
         latest_note=lambda: handoff_mod.latest_note(session.folder / sessions.HANDOFF),
         ceiling=handoff_mod.Ceiling(
@@ -689,6 +691,8 @@ def _main(argv, opened: List["sessions.SessionFolder"]) -> int:
     previous = signal.signal(signal.SIGINT, on_interrupt)
     # A manager stops it with a file, which works where a signal can't reach.
     sessions.watch_for_stop(session, harness.stop)
+    # The Hub asks it to restart with a folder added: once it waits on a person.
+    sessions.watch_for_restart(session, harness.restart)
     outcome = None
     try:
         code = asyncio.run(harness.run())

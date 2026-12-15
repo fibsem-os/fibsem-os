@@ -22,6 +22,7 @@ import json
 import logging
 import secrets
 import threading
+import uuid
 from collections import OrderedDict
 from pathlib import Path
 from typing import Any, Callable, Optional
@@ -29,7 +30,7 @@ from typing import Any, Callable, Optional
 from fibsem.server.agent.host import build_agent_host
 from fibsem.server.auth import AuthConfig
 from fibsem.server.pairing import AGENT, OPERATOR
-from fibsem.workflows.actions import NOTE
+from fibsem.workflows.actions import NOTE, note_record
 
 __all__ = ["AT", "HOST_FOLDER", "AgentServers"]
 
@@ -65,6 +66,11 @@ class AgentServers:
         # The servers of running agents, and the last few opened for reading.
         self._running: dict = {}
         self._reading: "OrderedDict[str, Any]" = OrderedDict()
+        # The sessions whose page a person wrote to while their agent wasn't
+        # running, until `written` is asked; under a lock of its own, as a
+        # buffer adds to it holding its own.
+        self._written: set = set()
+        self._written_lock = threading.Lock()
 
     def _build(self, folder: Path, token: str) -> Any:
         auth = AuthConfig(
@@ -125,6 +131,47 @@ class AgentServers:
                 waits = bool(payload.get("waits"))
         return waits
 
+    def _listen(self, session_id: str, server: Any) -> None:
+        """Note a person's message to the agent on a server opened for
+        reading: its buffer holds only what came after it opened."""
+
+        def heard(record: dict) -> None:
+            # In the buffer's lock: only noted, never acted on here.
+            payload = record.get("payload") or {}
+            if (
+                record.get("kind") == NOTE
+                and payload.get("to") == AGENT
+                and not payload.get("aside")
+            ):
+                with self._written_lock:
+                    self._written.add(session_id)
+
+        try:
+            server.state.host.buffer.subscribe(heard)
+        except Exception:  # noqa: BLE001 - the page still reads without it
+            log.debug("Could not listen to an Agent Server.", exc_info=True)
+
+    def tell(self, session_id: str, text: str) -> bool:
+        """Put *text* to the agent of session *session_id* on its record, as a
+        message from the people here: False when its server isn't running."""
+        with self._lock:
+            server = self._running.get(session_id)
+        if server is None:
+            return False
+        server.state.host.record(
+            NOTE,
+            note_record(text, to=AGENT, id=uuid.uuid4().hex[:8]),
+            actor=OPERATOR,
+        )
+        return True
+
+    def written(self) -> set:
+        """The sessions a person wrote to while their agent wasn't running,
+        since the last ask."""
+        with self._written_lock:
+            written, self._written = self._written, set()
+        return written
+
     def close_all(self) -> None:
         with self._lock:
             for session_id in [*self._running, *self._reading]:
@@ -147,6 +194,7 @@ class AgentServers:
                 return None
             # Its agent isn't running: a token nobody holds.
             server = self._build(folder, secrets.token_urlsafe(32))
+            self._listen(session_id, server)
             self._reading[session_id] = server
             while len(self._reading) > READING_MAX:
                 _, old = self._reading.popitem(last=False)
