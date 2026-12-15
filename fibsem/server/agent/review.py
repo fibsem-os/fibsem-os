@@ -53,6 +53,7 @@ from fibsem.server.auth import (
     require_level,
 )
 from fibsem.server.bodies import ReviewAddBody, ReviewCloseBody
+from fibsem.util import jsonl
 from fibsem.util.timestamps import to_datetime
 from fibsem.workflows.experiment import find_item as find_experiment_item
 
@@ -269,9 +270,7 @@ class ReviewStore:
         path = self._file(self.session_id) if self.session_id else None
         if path is not None:
             try:
-                path.parent.mkdir(parents=True, exist_ok=True)
-                with open(path, "a", encoding="utf-8") as out:
-                    out.write(json.dumps(change) + "\n")
+                jsonl.append(path, [change])
             except OSError as error:
                 logger.warning("could not write the review %s", path, exc_info=True)
                 raise refusal_error(
