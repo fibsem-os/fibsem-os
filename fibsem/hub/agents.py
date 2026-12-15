@@ -201,6 +201,8 @@ class HubAgents:
     does the keeping; `start_keeping` runs it in the background. *auth* is
     the Hub's own and *url* gives the Hub's address: an agent with no
     instrument reaches its Agent Server there, and none starts without them.
+    *launch* checks again what a session was given, as for `resume`, when a
+    person's message starts an agent that ended idle.
     """
 
     def __init__(
@@ -214,8 +216,11 @@ class HubAgents:
         history: Optional[HubHistory] = None,
         auth: Any = None,
         url: Optional[Callable[[], str]] = None,
+        launch: Optional[Launch] = None,
     ) -> None:
         self._hub = hub
+        # Checks what a session was given when a message starts it again.
+        self._launch = launch
         self._history = history
         self._root = root or SESSIONS_DIR
         if root is None:
@@ -741,13 +746,19 @@ class HubAgents:
         return self._row(session_id)
 
     def _finish(
-        self, name: str, why: str, release: bool = True, who: str = BY_HUB
+        self,
+        name: str,
+        why: str,
+        release: bool = True,
+        who: str = BY_HUB,
+        idle: bool = False,
     ) -> None:
         """Stop the agent kept by *name* and forget its token. An
         instrument's slot is given back (with *release*: never while the
         gateway said the slot is not ours); with no instrument its Agent
         Server is let go, and opens again from its folder when its page is
-        read."""
+        read. *idle*: it ended waiting on a person, and their next message
+        starts it again (`_wake_written`)."""
         self._manager.end(name, why)
         with self._lock:
             held = self._held.pop(name, None)
@@ -764,6 +775,7 @@ class HubAgents:
                 # a spent budget, a crash.
                 "asked": who != BY_HUB,
                 "ended": timestamps.now().isoformat(),
+                **({"idle": True} if idle else {}),
             }
             plain = [key for key, row in self._ended.items() if not row["instrument"]]
             for key in plain[: max(0, len(plain) - ENDED_MAX)]:
@@ -811,6 +823,7 @@ class HubAgents:
         with self._lock:
             held = dict(self._held)
         self._manager.poll()
+        self._wake_written()
         asked: List[Future] = []
         for key, one in held.items():
             if one.instrument is None:
@@ -859,7 +872,42 @@ class HubAgents:
         agent = self._manager.agent(key)
         if agent is None or agent.state == "ended":
             why = (agent.ended if agent is not None else None) or "it ended"
-            self._finish(key, why)
+            self._finish(key, why, idle=_ended_idle(self._plain_folder(key)))
+
+    def _wake_written(self) -> None:
+        """Start again each agent with no instrument that ended idle and
+        that a person has written to on its page since: the message, on its
+        record after the session's last cursor, is its first wake."""
+        if self.servers is None:
+            return
+        for session_id in self.servers.written():
+            with self._lock:
+                if session_id in self._held:
+                    continue
+            folder = self._plain_folder(session_id)
+            if not _ended_idle(folder):
+                continue
+            about = read_json(cast(Path, folder) / MANAGED).get("about") or {}
+            try:
+                self.resume(
+                    session_id, "", BY_HUB, about.get("budget_usd"), launch=self._launch
+                )
+            except GatewayRefused as refusal:
+                log.warning(
+                    "A message didn't start the agent of session %s again: %s",
+                    session_id,
+                    refusal,
+                )
+                self._note(
+                    None,
+                    f"A message didn't start an agent with no instrument again: {refusal}",
+                    BY_HUB,
+                    ok=False,
+                )
+                with self._lock:
+                    row = self._ended.get(session_id)
+                    if row is not None:
+                        row["why"] = f"a message didn't start it again: {refusal}"
 
     def _keep(self, name: str) -> None:
         with self._lock:
@@ -1100,6 +1148,12 @@ class HubAgents:
         while not self._stop.is_set():
             self._kept("every", lambda _: self.poll(wait=False))
             self._stop.wait(POLL_S)
+
+
+def _ended_idle(folder: Optional[Path]) -> bool:
+    """Whether the session in *folder* last ended waiting on a person."""
+    runs = read_json(folder / RECORD).get("runs") if folder is not None else None
+    return bool(runs) and bool(runs[-1].get("idle")) and "ended" in runs[-1]
 
 
 def _lease(answer: Any, default: float = 30.0) -> float:

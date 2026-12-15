@@ -13,3 +13,6 @@ skills: [using-the-hub]
 # plain agent, so far less than a night on a microscope is given.
 session:
   max_budget_usd: 20
+  # Waiting this long on a person with nothing else going on ends it, so an
+  # idle agent holds no place under the Hub's limit; a message starts it again.
+  idle_end_min: 120

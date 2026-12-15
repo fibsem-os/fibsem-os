@@ -34,6 +34,10 @@ then **Agents** (agents with no instrument on the hub computer), then
 | Give it a file | **+** in its message box. **Select File** names one of its own files in a message. |
 | See its files | The **Files** tab on its page (look only; it can't be edited there). |
 
+An agent with no instrument that has waited on a person for 2 hours ends by
+itself, so it holds no place under the limit. A message on its page starts it
+again; nothing else is needed.
+
 After the Hub restarts, an agent with no instrument has ended ("the Hub was
 restarted"): **Resume…** carries it on. An instrument's agent is taken back by
 the new Hub on its own, unless the microscope computer changed the level,

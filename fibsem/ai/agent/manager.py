@@ -268,9 +268,11 @@ class SessionFolder:
         turns: Optional[int] = None,
         resumable: bool = True,
         tokens: Optional[Dict[str, int]] = None,
+        idle: bool = False,
     ) -> None:
         """How this run ended. *resumable* is False when resuming can't help
-        (the model can't sign in). *tokens* is what its model calls used."""
+        (the model can't sign in). *tokens* is what its model calls used.
+        *idle*: it waited on a person too long and ended until they write."""
         record = self.record()
         runs = record.get("runs") or [{}]
         runs[-1].update(
@@ -281,6 +283,7 @@ class SessionFolder:
             **({} if spent_usd is None else {"spent_usd": spent_usd}),
             **({} if turns is None else {"turns": turns}),
             **({} if tokens is None else {"tokens": tokens}),
+            **({"idle": True} if idle else {}),
         )
         record["runs"] = runs
         self._write(record)

@@ -664,6 +664,13 @@ def _main(argv, opened: List["sessions.SessionFolder"]) -> int:
         # here, or every wake-up answers "can't wake you yet".
         alarm=alarm,
         wake_on=wake_on,
+        # Only an agent with no instrument ends idle: nothing on a
+        # microscope may be left without its agent.
+        idle_end_s=(
+            (playbook.session.idle_end_min or 0) * 60
+            if playbook.instrument == "none"
+            else 0.0
+        ),
         recover=recover,
         latest_note=lambda: handoff_mod.latest_note(session.folder / sessions.HANDOFF),
         ceiling=handoff_mod.Ceiling(

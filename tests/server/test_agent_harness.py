@@ -446,6 +446,51 @@ def test_a_session_with_something_going_on_is_not_woken():
     asyncio.run(main())
 
 
+def test_a_session_waiting_on_a_person_ends_once_and_only_when_still():
+    async def main():
+        ended = []
+        for still, after_s in (
+            (lambda: True, 0.05),
+            (lambda: False, 0.05),
+            (lambda: True, 0),
+        ):
+
+            async def check(still=still):
+                return still()
+
+            idle = harness_mod.IdleEnd(
+                after_s, check, lambda after_s=after_s: ended.append(after_s)
+            )
+            idle.bind(asyncio.get_running_loop(), lambda line: None)
+            idle.restart()
+        await asyncio.sleep(0.3)
+        assert ended == [0.05]
+
+    asyncio.run(main())
+
+
+def test_an_agent_left_waiting_on_a_person_ends_idle(session):
+    agent = ScriptedAgent()
+    running = _harness(session, agent, idle_end_s=0.5)
+    assert running.ended() == 0
+    outcome = running.harness.outcome()
+    assert outcome["idle"] and outcome["resumable"]
+    assert outcome["reason"] == harness_mod.IDLE_END.format(minutes=0.5 / 60)
+    assert len(agent.prompts) == 1
+
+
+def test_an_agent_with_a_wake_up_set_does_not_end_idle(session):
+    alarm = harness_mod.Alarm()
+    agent = ScriptedAgent()
+    running = _harness(session, agent, idle_end_s=0.3, alarm=alarm)
+    assert wait_for(lambda: len(agent.prompts) >= 1, timeout=20), "no kickoff"
+    alarm.set(10, "check back")
+    time.sleep(1.0)
+    assert running.code is None
+    assert not running.harness.outcome()["idle"]
+    running.stop()
+
+
 def test_an_idle_session_at_drive_is_woken_and_not_at_watch(session):
     agent = ScriptedAgent()
     running = _harness(session, agent, quiet_s=0.5)

@@ -177,6 +177,13 @@ Up to 5 run at once. **Settings** changes that number, at the hub computer only;
 and carries its session on when the Hub starts again. Each session is listed in
 **Sessions** under "No instrument", and **Resume** there carries it on in the same folder.
 
+One that has waited on a person for 2 hours, with no wake-up set and nothing running in the
+background, ends by itself ("it waited on a person for 120 min; a message carries it on"), so
+it holds no place under the limit. Its page still opens, and a message written there starts it
+again in the same session: the message is the first thing it reads. The `plain` playbook sets
+the time (`session: idle_end_min`); a lab's copy of it may change it. An instrument's agent
+never ends this way.
+
 ### A folder, connectors and code execution
 
 An agent that runs on the hub computer, with an instrument or without one, can be given three

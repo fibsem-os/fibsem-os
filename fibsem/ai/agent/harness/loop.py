@@ -45,10 +45,12 @@ from fibsem.ai.agent.harness.show import _line, _one_picture
 from fibsem.ai.agent.harness.wakes import (
     BUDGET_LOW,
     CARRY_ON,
+    IDLE_END,
     INTERRUPTED,
     Alarm,
     Deadlines,
     Idle,
+    IdleEnd,
     PlaybookControl,
     Wakes,
     is_urgent,
@@ -133,6 +135,7 @@ class Harness:
         keep_context: Optional[Callable[[str, float], None]] = None,
         spent_carried_usd: float = 0.0,
         wake_on: Optional[wake_policy.WakeOn] = None,
+        idle_end_s: float = 0.0,
         recover: Optional[str] = None,
         latest_note: Optional[Callable[[], Optional[str]]] = None,
         ceiling: Optional[handoff_mod.Ceiling] = None,
@@ -204,6 +207,10 @@ class Harness:
             quiet_s if quiet_s is not None else defaults().quiet_min * 60,
             self._is_still,
         )
+        # Ends a session with no instrument that waits on a person and
+        # nothing else, *idle_end_s* after the last turn or line (`IdleEnd`).
+        self._idle_end = IdleEnd(idle_end_s, self._waits_on_a_person, self._end_idle)
+        self._ended_idle = False
         # The transcript's sends go one at a time: (its loop, the lock).
         self._sending: Optional[Tuple[Any, asyncio.Lock]] = None
         self._goal = goal
@@ -297,6 +304,29 @@ class Harness:
         # A turn may have started while the App Server answered.
         return live is False and not self._in_turn
 
+    async def _waits_on_a_person(self) -> bool:
+        """Whether only a person can wake the agent: no turn and no line
+        waiting for one, no wake-up set, and no subagent or long command
+        running in the background."""
+        if self._in_turn or self._client is None or self._stopping.is_set():
+            return False
+        if self._items is not None and not self._items.empty():
+            return False
+        if self._alarm is not None and self._alarm.set_for is not None:
+            return False
+        runs = getattr(self._agent, "background", None)
+        if runs is not None and runs.running_in_background():
+            return False
+        started = getattr(self._agent, "runs_started", None)
+        return not (started is not None and started.running)
+
+    def _end_idle(self) -> None:
+        if self._stopping is None or self._stopping.is_set():
+            return
+        self._end_reason = IDLE_END.format(minutes=self._idle_end.after_s / 60)
+        self._ended_idle = True
+        self._stopping.set()
+
     def outcome(self) -> dict:
         """How the run ended, for its session's record."""
         return {
@@ -305,6 +335,7 @@ class Harness:
             "tokens": self._tokens,
             "turns": self._turns,
             "resumable": self._resumable,
+            "idle": self._ended_idle,
         }
 
     def stop(self) -> None:
@@ -340,6 +371,7 @@ class Harness:
             self._agent.on_own_turn = self._own_turn_ended
         self._wake_on.bind(self._loop, ring)
         self._idle.bind(self._loop, ring)
+        self._idle_end.bind(self._loop, ring)
         if self._stop_requested:
             return 0
         # The kickoff's own actions are news: the watch starts at the tail, so
@@ -386,6 +418,7 @@ class Harness:
                 self._alarm.cancel()
             self._deadlines.cancel()
             self._idle.cancel()
+            self._idle_end.cancel()
             # Before the watcher stops: stopping it closes the client.
             await self._keep_unstarted_handoff()
             # Sent with the last report: no step of this run still runs.
@@ -438,6 +471,7 @@ class Harness:
             and not (getattr(item, "facts", None) or {}).get("idle")
         ):
             self._idle.heard()
+            self._idle_end.heard()
         if watcher is self._watcher and is_urgent(item):
             self._urgent.set()
 
@@ -521,6 +555,7 @@ class Harness:
         cutter = asyncio.ensure_future(self._interrupt_on_urgent())
         sender = asyncio.ensure_future(self._send_transcript_every())
         self._idle.cancel()
+        self._idle_end.cancel()
         self._in_turn, self._live_sent = True, None
         reporter = asyncio.ensure_future(self._report_every())
         try:
@@ -530,6 +565,7 @@ class Harness:
             self._in_turn = False
             self._turn_ended_at = time.monotonic()
             self._idle.restart()
+            self._idle_end.restart()
             interrupter.cancel()
             cutter.cancel()
             sender.cancel()
@@ -658,6 +694,7 @@ class Harness:
         spend counts, and a spent budget ends the run as after any turn."""
         if end.cost_usd is not None:
             self._count_spend(end.cost_usd + self._carried_usd)
+        self._idle_end.restart()
         asyncio.ensure_future(self._after_own_turn())
 
     async def _after_own_turn(self) -> None:

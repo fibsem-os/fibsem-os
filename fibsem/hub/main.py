@@ -32,6 +32,7 @@ from fibsem.api.discovery import DISCOVERY_DIR
 from fibsem.api.operator_token import read_operator_token
 from fibsem.config import USER_PREFERENCES_PATH
 from fibsem.gateway.main import pythonw
+from fibsem.hub import agent_settings
 from fibsem.hub.agents import HubAgents, stored_key
 from fibsem.hub.history import HubHistory
 from fibsem.hub.hub import Hub
@@ -144,6 +145,7 @@ def run(port: int, window: bool = True, minimised: bool = False) -> int:
         history=history,
         auth=auth,
         url=lambda: f"http://127.0.0.1:{port}",
+        launch=lambda asked: agent_settings.launch(hub, asked),
     )
     simulator = Simulator(hub)
     stopping = threading.Event()

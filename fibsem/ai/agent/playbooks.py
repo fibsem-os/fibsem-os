@@ -19,6 +19,7 @@
       wake_max_min: 240              # the longest wake-up the agent can set
       deadline_warn_min: 30          # a deadline wakes it this long before
       quiet_min: 20                  # a quiet running workflow wakes it after
+      idle_end_min: 120              # no instrument: ends after waiting on a person
       wake_on_watch: digest          # what wakes it at Watch: all or digest
       wake_on_assist: all            # ... at Assist
       wake_on_drive: all             # ... at Drive
@@ -136,6 +137,7 @@ SESSION = (
     "wake_max_min",
     "deadline_warn_min",
     "quiet_min",
+    "idle_end_min",
     "call_limit_min",
     "context_marks",
     "compact_window",
@@ -157,6 +159,7 @@ NUMBERS = {
     "wake_max_min": float,
     "deadline_warn_min": float,
     "quiet_min": float,
+    "idle_end_min": float,
     "call_limit_min": float,
     "compact_window": int,
     "resume_max_context": int,
@@ -202,6 +205,10 @@ class SessionSettings:
     """A deadline wakes the agent this many minutes before it, and at it."""
     quiet_min: Optional[float] = None
     """A running workflow quiet this many minutes wakes the agent, once."""
+    idle_end_min: Optional[float] = None
+    """An agent with no instrument that has waited on a person this many
+    minutes, with nothing else going on, ends; the Hub starts it again when
+    they write. None never ends it. An instrument's agent never ends so."""
     call_limit_min: Optional[float] = None
     """The longest one fibsem tool call may hold the agent's turn, in minutes:
     a call still unanswered then comes back as an error. None is
