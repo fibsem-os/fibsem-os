@@ -43,10 +43,30 @@ _MADE_UP_KINDS = frozenset(
 
 # A test not marked `slow` fails when its body takes longer than this. Slow tests
 # run once per pull request in their own job; one that is not marked lands on both
-# build legs, and the suite slows a little with every such test. Generous, since
-# a Windows runner takes two to three times as long as Linux: it catches tests
-# that wait out a timeout or simulate far more than they check. 0 turns it off.
+# build legs, and the suite slows a little with every such test. It catches tests
+# that wait out a timeout or simulate far more than they check. 0 turns it off,
+# as CI does on Windows: a slow Windows runner takes ordinary tests over any
+# fixed budget on load alone, and Linux already holds every test to it.
 TIME_BUDGET_S = float(os.environ.get("FIBSEM_TEST_TIME_BUDGET_S", "30"))
+
+
+# "i/n" runs the i-th of n parts of the suite, so one job can be spread over n
+# runners. Files go to parts in turn, sorted, so a test's part depends only on
+# the file list and a failure reproduces with the same FIBSEM_TEST_SHARD.
+TEST_SHARD = os.environ.get("FIBSEM_TEST_SHARD", "")
+
+
+def pytest_collection_modifyitems(config, items):
+    if not TEST_SHARD:
+        return
+    part, parts = (int(n) for n in TEST_SHARD.split("/"))
+    files = sorted({item.nodeid.split("::")[0] for item in items})
+    mine = set(files[part - 1 :: parts])
+    kept = [item for item in items if item.nodeid.split("::")[0] in mine]
+    config.hook.pytest_deselected(
+        items=[item for item in items if item.nodeid.split("::")[0] not in mine]
+    )
+    items[:] = kept
 
 
 @pytest.hookimpl(wrapper=True)

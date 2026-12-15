@@ -11,15 +11,7 @@ import { Tabs } from "@/components/ui/tabs";
 
 /** The side panel: the case (its tools, brief and details) or where it came
  * from, as two tabs. */
-export function Info({
-  d,
-  tools,
-  scoring,
-}: {
-  d: CaseDetail;
-  tools: ReactNode;
-  scoring?: ReactNode;
-}) {
+export function Info({ d, tools, scoring }: { d: CaseDetail; tools: ReactNode; scoring?: ReactNode }) {
   const [tab, setTab] = useState<"case" | "files" | "experiment">("case");
   const [open, setOpen] = useState<AgentFile | null>(null);
   const { experiment, item } = d.source;
@@ -42,10 +34,7 @@ export function Info({
         <>
           {tools}
           <Section title={d.brief_own ? "Brief (this case's own)" : "Brief"}>
-            <Prose
-              text={d.brief}
-              className="leading-relaxed text-muted-foreground"
-            />
+            <Prose text={d.brief} className="leading-relaxed text-muted-foreground" />
           </Section>
           {scoring && <Section title="Scoring">{scoring}</Section>}
         </>
@@ -54,10 +43,7 @@ export function Info({
           <Section title="What the agent gets">
             <ul className="m-0 list-none p-0">
               {d.files.map((f) => (
-                <li
-                  key={f.name}
-                  className="flex justify-between gap-3 py-0.5 font-mono text-[12px]"
-                >
+                <li key={f.name} className="flex justify-between gap-3 py-0.5 font-mono text-[12px]">
                   {f.kind && f.path ? (
                     <button
                       onClick={() => setOpen(f)}
@@ -68,16 +54,12 @@ export function Info({
                   ) : (
                     <span className="break-all">{f.name}</span>
                   )}
-                  <span className="shrink-0 text-muted-foreground">
-                    {bytes(f.bytes)}
-                  </span>
+                  <span className="shrink-0 text-muted-foreground">{bytes(f.bytes)}</span>
                 </li>
               ))}
             </ul>
           </Section>
-          {d.values.length > 0 && (
-            <Section title="Values in the task" rows={d.values} />
-          )}
+          {d.values.length > 0 && <Section title="Values in the task" rows={d.values} />}
           <FileView id={d.id} file={open} onClose={() => setOpen(null)} />
         </>
       ) : (
@@ -100,28 +82,16 @@ export function Info({
 
 /** One of the agent's files, as it would read it: an image, or a text
  * file's text. */
-export function FileView({
-  id,
-  file,
-  onClose,
-}: {
-  id: string;
-  file: AgentFile | null;
-  onClose: () => void;
-}) {
+export function FileView({ id, file, onClose }: { id: string; file: AgentFile | null; onClose: () => void }) {
   const text = useQuery({
     queryKey: ["case-file", id, file?.path],
     enabled: file?.kind === "text" && !!file.path,
-    queryFn: () =>
-      callText(`${casePath(id)}/text?path=${enc(file?.path ?? "")}`),
+    queryFn: () => callText(`${casePath(id)}/text?path=${enc(file?.path ?? "")}`),
   });
   return (
     <Dialog open={file != null} onOpenChange={(o) => !o && onClose()}>
       {file && (
-        <DialogContent
-          title={file.name}
-          className="w-[min(1200px,calc(100vw-32px))]"
-        >
+        <DialogContent title={file.name} className="w-[min(1200px,calc(100vw-32px))]">
           <div className="min-h-0 overflow-auto p-4">
             {file.kind === "image" && file.path ? (
               <Zoom className="rounded bg-black" dragMoves reset={file.path}>
@@ -138,11 +108,7 @@ export function FileView({
               </div>
             ) : (
               <pre className="m-0 whitespace-pre-wrap font-mono text-[12px] leading-snug">
-                {text.isLoading
-                  ? "Reading…"
-                  : text.error
-                    ? String(text.error)
-                    : text.data}
+                {text.isLoading ? "Reading…" : text.error ? String(text.error) : text.data}
               </pre>
             )}
           </div>
@@ -172,9 +138,7 @@ export function CaseBar({ d }: { d: CaseDetail }) {
           <span key={i} className="flex max-w-[24rem] min-w-0 flex-col">
             <span className="text-[11px] text-muted-foreground">{label}</span>
             <span className="truncate" title={value ?? undefined}>
-              {label.endsWith("folder") || label === "Made from"
-                ? folderName(value)
-                : value}
+              {label.endsWith("folder") || label === "Made from" ? folderName(value) : value}
             </span>
           </span>
         ))}

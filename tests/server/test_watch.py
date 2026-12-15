@@ -1027,8 +1027,8 @@ def test_a_mill_line_names_the_item_and_a_failure():
 def test_a_mill_line_says_when_the_beam_snapped_the_current():
     """A 60 pA stage ran at the 30 pA the beam lists, and nothing said so."""
     warning = (
-        "60 pA is not a current the milling beam lists; the nearest it lists: "
-        "30 pA and 100 pA. The beam is at 30 pA."
+        "60 pA isn't one of the milling beam's listed currents, "
+        "so the beam mills at 30 pA."
     )
     lines = []
     watch_mod._print_events(

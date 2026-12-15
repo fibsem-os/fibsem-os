@@ -403,11 +403,6 @@ def _extra_item(group: Dict[str, Any], runs: List[Run]) -> Dict[str, Any]:
         "key_text": "Not one of the key's squares",
         "answers": _answers(runs, lambda n, by=by: "found it" if n in by else "-"),
         "said": [],
-        "actions": [
-            {"action": "add", "label": "Add it to the key"},
-            {"action": "optional", "label": "Add it as optional"},
-        ],
-        "can_place": True,
     }
 
 
@@ -426,17 +421,12 @@ def _missed_item(sq: Dict[str, Any], repeats, runs: List[Run]) -> Dict[str, Any]
             lambda n, repeats=repeats: "missed it" if n in repeats else "found it",
         ),
         "said": [],
-        "actions": [
-            {"action": "optional", "label": "Make it optional"},
-            {"action": "remove", "label": "Remove it from the key"},
-        ],
-        "can_place": True,
     }
 
 
 def _square_item(sq: Dict[str, Any], grade: str, said, runs) -> Dict[str, Any]:
     """A key square the repeats in *said* (each with its reason) graded
-    *grade*: settled by changing the key to it, with their commonest reason."""
+    *grade*, with their commonest reason."""
     x, y = _at(sq)
     repeats = [n for n, _ in said]
     reasons = [r for _, r in said if r]
@@ -458,7 +448,6 @@ def _square_item(sq: Dict[str, Any], grade: str, said, runs) -> Dict[str, Any]:
             lambda n, grade=grade, repeats=repeats: grade if n in repeats else "-",
         ),
         "said": [],
-        "actions": [{"action": "replace", "label": f"Change the key to {grade}"}],
     }
 
 

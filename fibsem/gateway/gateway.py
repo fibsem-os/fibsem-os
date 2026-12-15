@@ -39,6 +39,7 @@ from fibsem.gateway import child_secrets
 from fibsem.gateway.health import HealthWatch, ServersHealth
 from fibsem.tools.apps import App, apps
 from fibsem.update_check import Newer, check_newer
+from fibsem.util import jsonl
 from fibsem.util.files import write_atomic
 from fibsem.util.process import kill_pid, pid_alive, process_started, same_process
 
@@ -355,21 +356,6 @@ def experiments_folder() -> str:
     return default_experiment_directory(quiet=True)
 
 
-def _tail(path: Path, lines: int) -> List[str]:
-    """The last *lines* lines of *path*, reading only the end of the file."""
-    with open(path, "rb") as f:
-        size = f.seek(0, os.SEEK_END)
-        want = 512 * lines
-        while True:
-            start = max(0, size - want)
-            f.seek(start)
-            found = f.read().decode("utf-8", errors="replace").splitlines()
-            if start == 0 or len(found) > lines:
-                # the first line read may be cut off part way
-                return found[-lines:] if start == 0 else found[1:][-lines:]
-            want *= 4
-
-
 def _python() -> str:
     """The interpreter to run children with: ``python`` beside a ``pythonw``,
     whose children would have no standard streams for their log."""
@@ -561,7 +547,7 @@ class Gateway:
         """The newest *limit* starts and stops, newest first."""
         limit = max(1, min(int(limit), HISTORY_MAX))
         try:
-            lines = _tail(self.history_file, limit + 1)
+            lines = jsonl.tail(self.history_file, limit + 1)
         except OSError:
             return History()
         more = len(lines) > limit
@@ -1082,9 +1068,7 @@ class Gateway:
 
     def _write(self, line: Switch) -> None:
         try:
-            self.history_file.parent.mkdir(parents=True, exist_ok=True)
-            with open(self.history_file, "a") as f:
-                f.write(json.dumps(asdict(line)) + "\n")
+            jsonl.append(self.history_file, [asdict(line)])
         except OSError:
             logger.exception("Gateway history not written")
 

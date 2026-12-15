@@ -48,6 +48,7 @@ from fibsem.server.access.levels import AgentLevel
 from fibsem.server.agent import time_use
 from fibsem.server.auth import AuthConfig, refusal_error, require_level
 from fibsem.server.bodies import TranscriptBody
+from fibsem.util import jsonl
 from fibsem.util.timestamps import iso_from_posix
 from fibsem.workflows.events.kinds import AGENT_TRANSCRIPT
 
@@ -401,11 +402,9 @@ def build_agent_transcript_router(
         for entry in entries:
             if "_image" in entry:
                 _keep_picture(folder, session_id, entry)
-        with open(
-            folder / f"transcript-{session_id}.jsonl", "a", encoding="utf-8"
-        ) as f:
-            for entry in entries:
-                f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+        jsonl.append(
+            folder / f"transcript-{session_id}.jsonl", entries, ensure_ascii=False
+        )
         if emit is not None and entries:
             try:
                 emit(AGENT_TRANSCRIPT, {"session_id": session_id, "kept": len(entries)})

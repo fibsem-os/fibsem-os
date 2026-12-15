@@ -210,13 +210,22 @@ def skills_table(folders: List[Path], names: Optional[List[str]] = None) -> str:
 
 def code_table(folders: List[Path], names: Optional[List[str]] = None) -> str:
     """For each case and cell, the repeats that ran code (a command or a
-    script of their own), and how many commands they ran in all."""
+    script of their own), how many commands they ran in all, and how many
+    calls Claude Code refused them: a refused call can turn a hit into a miss
+    for a reason that is neither the model's nor the ablation's."""
     cells_: Dict[str, Dict[int, str]] = defaultdict(dict)
     for n, folder in enumerate(folders):
         for case_id, items in visual.load_runs(folder).items():
-            ran = [len(trace.read_run(run_folder).ran) for run_folder, _ in items]
-            cells_[case_id][n] = f"{sum(r > 0 for r in ran)}/{len(ran)} ({sum(ran)})"
-    return _case_table("Case: ran code (commands)", cells_, folders, names)
+            traces = [trace.read_run(run_folder) for run_folder, _ in items]
+            ran = [len(t.ran) for t in traces]
+            refused = sum(len(t.refused) for t in traces)
+            cells_[case_id][n] = (
+                f"{sum(r > 0 for r in ran)}/{len(ran)} ({sum(ran)})"
+                + (f", {refused} refused" if refused else "")
+            )
+    return _case_table(
+        "Case: ran code (commands), refused calls", cells_, folders, names
+    )
 
 
 def _case_table(title, cells_, folders, names) -> str:

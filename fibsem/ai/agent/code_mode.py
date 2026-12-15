@@ -50,7 +50,10 @@ network: code can't reach the App Server or the web, so the mcp__fibsem__* \
 tools are the only way to the microscope and its data. \
 {fetch}Run Python \
 with {python}: it has fibsem and what fibsem-agent's environment has. You \
-can't install anything: say what you are missing.
+can't install anything: say what you are missing. Write code to a file in \
+{work} and run that file, not python -c, and run commands from {work} \
+without cd to another folder: a command the shell can't check first is \
+refused.
 """
 FILES_PROMPT = """\
 - Your tools are the mcp__fibsem__* tools, Skill, Agent for the subagents the \

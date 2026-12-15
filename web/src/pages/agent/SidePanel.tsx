@@ -91,14 +91,14 @@ export const hasPlan = (plan: AgentPlan | null | undefined): plan is AgentPlan =
 export function hasPanel(session: ReportedSession | null | undefined): session is ReportedSession {
   return Boolean(
     session &&
-      (session.playbook?.name ||
-        session.skills?.length ||
-        session.goal ||
-        session.budget_usd != null ||
-        session.spent_usd != null ||
-        session.context ||
-        session.deadlines?.length ||
-        session.checklist?.length),
+    (session.playbook?.name ||
+      session.skills?.length ||
+      session.goal ||
+      session.budget_usd != null ||
+      session.spent_usd != null ||
+      session.context ||
+      session.deadlines?.length ||
+      session.checklist?.length),
   );
 }
 
@@ -247,8 +247,8 @@ function BudgetDialog({
         <div className="flex flex-col gap-3 px-4 py-4 text-[13px]">
           <p className="m-0 text-muted-foreground">
             {spent != null ? `${dollars(spent)} spent` : "Nothing spent yet"}
-            {budget != null ? ` of ${dollars(budget)} this run.` : "."} The agent keeps to the new budget from its
-            next turn.
+            {budget != null ? ` of ${dollars(budget)} this run.` : "."} The agent keeps to the new budget from its next
+            turn.
           </p>
           <label className="flex items-center gap-2">
             <span className="shrink-0">Budget ($)</span>
@@ -327,10 +327,10 @@ function ContextDialog({
             {now > 1 ? ` · context ${now} of this session` : ""}
           </p>
           <p className="m-0 text-muted-foreground">
-            The context is everything the agent reads again at every step: its instructions, tools and skills, and
-            the conversation so far. A larger context costs more per step and the agent works less well in it. The
-            panel shows it orange from {count(contextMarks(context)[0])}, where the agent is told a fresh context is
-            worth it, and red from {count(contextMarks(context)[1])}, where one is due.
+            The context is everything the agent reads again at every step: its instructions, tools and skills, and the
+            conversation so far. A larger context costs more per step and the agent works less well in it. The panel
+            shows it orange from {count(contextMarks(context)[0])}, where the agent is told a fresh context is worth it,
+            and red from {count(contextMarks(context)[1])}, where one is due.
             {context.compact_at
               ? ` At ${count(context.compact_at)} it is compacted: the conversation is summarised, which can lose detail.`
               : ""}
@@ -368,9 +368,7 @@ function ContextDialog({
               </p>
               {asked && (
                 <p className={cn("m-0 mt-2", WARN)}>
-                  Asked at{" "}
-                  {clock(asked)}. The agent resets at
-                  its next quiet moment.
+                  Asked at {clock(asked)}. The agent resets at its next quiet moment.
                 </p>
               )}
               {error && <p className="m-0 mt-2 text-destructive">{error}</p>}
@@ -439,9 +437,7 @@ export function SidePanel({
       {goal || deadlines?.length || playbookShown(session) ? (
         <Section title="Goal">
           {/* The goal as the operator wrote it: its line breaks, lists and bold. */}
-          {goal && (
-            <Prose text={goal} />
-          )}
+          {goal && <Prose text={goal} />}
           {started && !ended && (
             <p className="m-0 mt-1 text-muted-foreground">
               Running for {duration(Math.max(0, Math.floor((now - Date.parse(started)) / 60000)) * 60)}

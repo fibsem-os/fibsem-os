@@ -1376,14 +1376,7 @@ class SampleScene:
                     (p.start_x - nx, p.start_y - ny),
                 ]
             elif hasattr(p, "radius"):  # a circle: a polygon round it
-                t = np.linspace(0, 2 * np.pi, 24, endpoint=False)
-                corners = [
-                    (
-                        p.centre_x + p.radius * np.cos(a),
-                        p.centre_y + p.radius * np.sin(a),
-                    )
-                    for a in t
-                ]
+                corners = sim_view.circle_outline(p)
             else:  # a rectangle (or a bitmap's bounding box), with its rotation
                 rot = float(getattr(p, "rotation", 0.0) or 0.0)
                 c, s_ = np.cos(rot), np.sin(rot)
@@ -1406,10 +1399,11 @@ class SampleScene:
                 planned.append(np.array(corners, dtype=float))
             corners = [(x + drift[0], y + drift[1]) for x, y in corners]
             actual.append(np.array(corners, dtype=float))
-            points = np.array([world(x, y) for x, y in corners])
-            regions.append(
-                MilledRegion(points=points, depth=depth, beam_cut=cut(corners))
-            )
+            for piece in sim_view.ring_pieces(p, drift) or [corners]:
+                points = np.array([world(x, y) for x, y in piece])
+                regions.append(
+                    MilledRegion(points=points, depth=depth, beam_cut=cut(piece))
+                )
         record = self._record_pass(planned, actual, drift)
         record["current"] = beam_current
         record["kerf"] = kerf

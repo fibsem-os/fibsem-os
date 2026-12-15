@@ -37,13 +37,17 @@ export function heard(seconds: number | null): string {
 // Heard from in the last two minutes: the agent reads a message on its next turn.
 const connected = (a: AgentState) => a.last_heard_s != null && a.last_heard_s < 120;
 
-const plain = "flex items-center gap-1.5 rounded border-0 bg-transparent px-2 py-1 text-[13px] text-foreground hover:bg-accent cursor-pointer disabled:cursor-default disabled:opacity-50";
+const plain =
+  "flex items-center gap-1.5 rounded border-0 bg-transparent px-2 py-1 text-[13px] text-foreground hover:bg-accent cursor-pointer disabled:cursor-default disabled:opacity-50";
 
 /** A model as people say it, from the session's Model fact
  * ("claude-opus-5-5, effort high" reads "Claude Opus 5.5"); null when the
  * session names none. An id that isn't Claude's is shown as it is. */
 export function modelName(fact: string | undefined): string | null {
-  const id = (fact ?? "").split(",")[0].trim().replace(/\[.*\]$/, "");
+  const id = (fact ?? "")
+    .split(",")[0]
+    .trim()
+    .replace(/\[.*\]$/, "");
   if (!id) return null;
   const parts = id.split("-").filter((part) => !/^\d{8}$/.test(part));
   if (parts[0] !== "claude" || parts.length < 2) return id;
@@ -124,7 +128,9 @@ function Connect() {
                   Paste this into Claude Code on the microscope computer. It registers the fibsem MCP server, checks the
                   connection and tells you its level.
                 </p>
-                <pre className="m-0 max-h-[40vh] overflow-auto rounded bg-background p-3 text-[12px] whitespace-pre-wrap">{text}</pre>
+                <pre className="m-0 max-h-[40vh] overflow-auto rounded bg-background p-3 text-[12px] whitespace-pre-wrap">
+                  {text}
+                </pre>
                 <div className="flex justify-end">
                   <Button
                     variant="primary"
@@ -198,7 +204,13 @@ function Stop({ agent, act }: { agent: AgentState; act: ReturnType<typeof useAct
       align="right"
       className="w-64 p-3"
       trigger={(open, toggle) => (
-        <button className={cn(plain, "px-2 py-1.5")} aria-label="Stop agent" aria-expanded={open} disabled={agent.level == null} onClick={toggle}>
+        <button
+          className={cn(plain, "px-2 py-1.5")}
+          aria-label="Stop agent"
+          aria-expanded={open}
+          disabled={agent.level == null}
+          onClick={toggle}
+        >
           <Square size={14} fill="currentColor" />
         </button>
       )}
@@ -312,7 +324,12 @@ function Add({
         label="Add to the message"
         className="w-60"
         trigger={(open, toggle) => (
-          <button className={cn(plain, "px-1.5 text-muted-foreground")} aria-label="Add" aria-expanded={open} onClick={toggle}>
+          <button
+            className={cn(plain, "px-1.5 text-muted-foreground")}
+            aria-label="Add"
+            aria-expanded={open}
+            onClick={toggle}
+          >
             <Plus size={16} />
           </button>
         )}
@@ -377,7 +394,6 @@ function Add({
     </>
   );
 }
-
 
 /** Pasted text too long for a message, offered as a Markdown file in notes/. */
 function AttachLong({
@@ -497,10 +513,10 @@ export function Composer({
         : note
           ? "Noted · the agent sees it with its next turn"
           : side
-          ? "Sent · a side answer comes here; the agent carries on"
-          : now
-            ? "Sent · the agent stops its turn to read it"
-            : "Sent · the agent reads it when its turn ends",
+            ? "Sent · a side answer comes here; the agent carries on"
+            : now
+              ? "Sent · the agent stops its turn to read it"
+              : "Sent · the agent reads it when its turn ends",
     );
   };
   // Shown while the draft is "/" and the start of a command's name.
@@ -545,7 +561,12 @@ export function Composer({
       )}
       <AttachedChips attach={attach} />
       {long != null && (
-        <AttachLong text={long} experiment={!!agent.experiment || !!folder} attach={attach} done={() => setLong(null)} />
+        <AttachLong
+          text={long}
+          experiment={!!agent.experiment || !!folder}
+          attach={attach}
+          done={() => setLong(null)}
+        />
       )}
       <label htmlFor="msg" className="sr-only">
         Message

@@ -1262,6 +1262,61 @@ class RunStarted:
 
 
 @dataclass
+class SimpleLamella:
+    """A lamella in simple mode: how far it got, whether it was approved or
+    left out, its settings, and how each step's list shows it (a chip's word,
+    tone and line)."""
+
+    name: str
+    id: str
+    stage: str
+    approved: bool
+    skipped: bool
+    customised: bool
+    settings: Optional[Dict[str, Any]]
+    placement: Dict[str, Any]
+    mill: Dict[str, Any]
+    polish: Dict[str, Any]
+    review: Dict[str, Any]
+
+
+@dataclass
+class SimpleState:
+    """The protocol's lamella settings and its tasks by step, and each lamella."""
+
+    protocol: str
+    supported: bool
+    settings: Optional[Dict[str, Any]]
+    phases: Dict[str, List[str]]
+    running: bool
+    lamellae: List[SimpleLamella]
+
+
+@dataclass
+class SimpleSite:
+    """A lamella's settings, and where its stages and handles sit on its last FIB
+    image, in that image's pixels (None with no image)."""
+
+    settings: Dict[str, Any]
+    image: Optional[str]
+    outlines: Optional[Dict[str, Any]]
+
+
+@dataclass
+class SimpleCorrelation:
+    """What a lamella's correlation starts from: its FIB image and FM stack
+    (paths in the experiment), and its last run's points and RMS error."""
+
+    fib: Optional[str]
+    fm: Optional[str]
+    run: Optional[str]
+    fib_points: List[List[float]]
+    fm_points: List[List[float]]
+    poi_points: List[List[float]]
+    rms_error_px: Optional[float]
+
+
+@dataclass
 class Requeued:
     queued: bool
     item_id: Optional[str] = None

@@ -1749,30 +1749,32 @@ _NOT_A_SETTING = ("milling_channel", "acquire_images", "driver")
 
 
 def _unlisted(asked: Any, used: Any, current: Any) -> Optional[str]:
-    """The warning for a recipe's milling current, *asked*, that the beam's
-    *current* parameter does not list among its choices, naming the listed
-    currents either side of it; None when it is listed, or nothing is listed."""
+    """The note for a recipe's milling current, *asked*, that the beam's *current*
+    parameter does not list among its choices: the microscope mills at the listed
+    current nearest it, so the note names the one the beam is at when *used* says
+    so, else the nearest listed. None when it is listed, or nothing is listed."""
     from fibsem.utils import format_current
 
     if not isinstance(asked, (int, float)) or isinstance(asked, bool):
         return None
-    listed = sorted(
+    listed = [
         c
         for c in (current.choices or ())
         if isinstance(c, (int, float)) and not isinstance(c, bool)
-    )
+    ]
     if not listed or any(math.isclose(asked, c, rel_tol=1e-3) for c in listed):
         return None
-    below = [c for c in listed if c < asked][-1:]
-    above = [c for c in listed if c > asked][:1]
-    nearest = " and ".join(format_current(c) for c in below + above)
-    warning = (
-        f"{format_current(asked)} is not a current the milling beam lists; "
-        f"the nearest it lists: {nearest}."
-    )
     if isinstance(used, (int, float)) and not math.isclose(used, asked, rel_tol=1e-3):
-        warning += f" The beam is at {format_current(used)}."
-    return warning
+        mills_at = f"the beam mills at {format_current(used)}"
+    else:
+        nearest = min(listed, key=lambda c: abs(c - asked))
+        mills_at = (
+            f"the microscope mills at the nearest listed, {format_current(nearest)}"
+        )
+    return (
+        f"{format_current(asked)} isn't one of the milling beam's listed currents, "
+        f"so {mills_at}."
+    )
 
 
 def bind_milling(service: Type[_M], microscope: Any, **kwargs: Any) -> Optional[_M]:

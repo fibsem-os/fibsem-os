@@ -548,18 +548,6 @@ def test_the_page_gets_the_facts_last_read_and_never_reads_the_drive(tmp_path):
     assert gateway.state().recent_experiments == recent
 
 
-def test_the_history_reads_only_its_last_lines(tmp_path):
-    from fibsem.gateway.gateway import _tail
-
-    path = tmp_path / "history.jsonl"
-    path.write_text("".join(f'{{"n": {i}}}\n' for i in range(5000)))
-    assert _tail(path, 3) == ['{"n": 4997}', '{"n": 4998}', '{"n": 4999}']
-    path.write_text("a\nb\n")
-    assert _tail(path, 50) == ["a", "b"]
-    path.write_text("x" * 100_000 + "\nlast\n")
-    assert _tail(path, 2) == ["x" * 100_000, "last"]
-
-
 def test_the_history_pages_back_through_older_starts(tmp_path, fakes):
     gateway = _gateway(tmp_path, fakes)
     lines = [

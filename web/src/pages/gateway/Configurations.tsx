@@ -206,10 +206,15 @@ function List({
               setMenu({ name: c.name, x: event.clientX, y: event.clientY });
             }}
           >
-            <button className="min-w-0 flex-1 cursor-pointer break-words border-0 bg-transparent p-0 text-left text-foreground" onClick={() => pick(c.name)}>
+            <button
+              className="min-w-0 flex-1 cursor-pointer break-words border-0 bg-transparent p-0 text-left text-foreground"
+              onClick={() => pick(c.name)}
+            >
               {c.name}
             </button>
-            {c.default && <span className="rounded-full border border-input px-1.5 text-[11px] text-muted-foreground">default</span>}
+            {c.default && (
+              <span className="rounded-full border border-input px-1.5 text-[11px] text-muted-foreground">default</span>
+            )}
             <button
               aria-label={`More for ${c.name}`}
               aria-haspopup="menu"
@@ -224,9 +229,7 @@ function List({
           </div>
           {asked && asked.act !== "add" && asked.name === c.name && (
             <Ask
-              words={
-                asked.act === "rename" ? "New name" : asked.act === "duplicate" ? "Name of the copy" : null
-              }
+              words={asked.act === "rename" ? "New name" : asked.act === "duplicate" ? "Name of the copy" : null}
               text={text}
               setText={setText}
               go={asked.act === "remove" ? "Remove" : asked.act === "rename" ? "Rename" : "Duplicate"}
@@ -257,10 +260,18 @@ function List({
       {act.error && <p className="m-0 pt-1 text-xs text-destructive">{(act.error as Error).message}</p>}
       {menu && (
         <MenuAt at={menu} onClose={() => setMenu(null)} height={170}>
-          <button role="menuitem" className={MENU_ITEM} onClick={() => ask({ act: "rename", name: menu.name }, menu.name)}>
+          <button
+            role="menuitem"
+            className={MENU_ITEM}
+            onClick={() => ask({ act: "rename", name: menu.name }, menu.name)}
+          >
             Rename
           </button>
-          <button role="menuitem" className={MENU_ITEM} onClick={() => ask({ act: "duplicate", name: menu.name }, `${menu.name} copy`)}>
+          <button
+            role="menuitem"
+            className={MENU_ITEM}
+            onClick={() => ask({ act: "duplicate", name: menu.name }, `${menu.name} copy`)}
+          >
             Duplicate
           </button>
           <button
@@ -273,7 +284,11 @@ function List({
           >
             Make default
           </button>
-          <button role="menuitem" className={cn(MENU_ITEM, "text-destructive")} onClick={() => ask({ act: "remove", name: menu.name })}>
+          <button
+            role="menuitem"
+            className={cn(MENU_ITEM, "text-destructive")}
+            onClick={() => ask({ act: "remove", name: menu.name })}
+          >
             Remove from the list
           </button>
           <span className="px-2.5 pb-1 text-[11px] text-muted-foreground">Keeps the file on disk</span>
@@ -312,10 +327,21 @@ function Ask({
     >
       {note && <span className="text-xs text-muted-foreground">{note}</span>}
       {words && (
-        <input autoFocus aria-label={words} placeholder={words} value={text} onChange={(e) => setText(e.target.value)} className={FIELD} />
+        <input
+          autoFocus
+          aria-label={words}
+          placeholder={words}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          className={FIELD}
+        />
       )}
       <span className="flex gap-2">
-        <Button type="submit" variant={go === "Remove" ? "danger" : "primary"} disabled={busy || (!!words && !text.trim())}>
+        <Button
+          type="submit"
+          variant={go === "Remove" ? "danger" : "primary"}
+          disabled={busy || (!!words && !text.trim())}
+        >
           {go}
         </Button>
         <Button type="button" variant="ghost" onClick={cancel}>
@@ -447,10 +473,15 @@ function Editor({
   );
 }
 
-const ROW = "grid grid-cols-[12px_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5 border-t border-border py-2 sm:grid-cols-[12px_120px_minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)]";
+const ROW =
+  "grid grid-cols-[12px_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5 border-t border-border py-2 sm:grid-cols-[12px_120px_minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)]";
 
 function Result({ tested }: { tested?: Tested }) {
-  return <span className="col-start-2 text-[13px] text-muted-foreground sm:col-start-auto">{tested ? tested.detail : "not tried"}</span>;
+  return (
+    <span className="col-start-2 text-[13px] text-muted-foreground sm:col-start-auto">
+      {tested ? tested.detail : "not tried"}
+    </span>
+  );
 }
 
 const tone = (tested?: Tested) => (!tested || tested.ok === null ? "off" : tested.ok ? "ok" : "bad");
@@ -582,7 +613,10 @@ function ConnectionTab({
             setAdded(added + 1);
             setDraft({
               ...draft,
-              computers: [...draft.computers, { key: `new-${added + 1}`, address: "127.0.0.1", port: 8765, tunnel: "" }],
+              computers: [
+                ...draft.computers,
+                { key: `new-${added + 1}`, address: "127.0.0.1", port: 8765, tunnel: "" },
+              ],
             });
           }}
         >
@@ -642,7 +676,9 @@ function DevicesTab({
           <select
             aria-label="Kind"
             value={adding.type}
-            onChange={(e) => setAdding({ type: e.target.value, name: taken.has(e.target.value) ? adding.name : e.target.value })}
+            onChange={(e) =>
+              setAdding({ type: e.target.value, name: taken.has(e.target.value) ? adding.name : e.target.value })
+            }
             className={FIELD}
           >
             {described.device_types.map((t) => (
@@ -651,7 +687,12 @@ function DevicesTab({
               </option>
             ))}
           </select>
-          <input aria-label="Name" value={adding.name} onChange={(e) => setAdding({ ...adding, name: e.target.value })} className={FIELD} />
+          <input
+            aria-label="Name"
+            value={adding.name}
+            onChange={(e) => setAdding({ ...adding, name: e.target.value })}
+            className={FIELD}
+          />
           <Button type="submit" variant="primary" disabled={!valid}>
             Add
           </Button>
@@ -692,7 +733,12 @@ function DeviceRow({
   return (
     <>
       <span className={cell}>
-        <input type="checkbox" aria-label={`${d.name} on`} checked={d.on} onChange={(e) => change({ on: e.target.checked })} />
+        <input
+          type="checkbox"
+          aria-label={`${d.name} on`}
+          checked={d.on}
+          onChange={(e) => change({ on: e.target.checked })}
+        />
       </span>
       <span className={cn(cell, "min-w-0 truncate font-medium")}>{d.name}</span>
       <span className={cn(cell, "hidden text-muted-foreground sm:block")}>{kind(d.type)}</span>

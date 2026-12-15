@@ -39,10 +39,21 @@ const COLUMNS: [string, string[], string[]][] = [
   ["Sample", ["sample.preparation", "sample.cell_type", "sample.seed"], []],
   [
     "Grid",
-    ["sample.grid_mesh", "sample.film", "sample.grid_pitch", "sample.grid_bar_width", "sample.grid_radius", "sample.grid_rotation"],
+    [
+      "sample.grid_mesh",
+      "sample.film",
+      "sample.grid_pitch",
+      "sample.grid_bar_width",
+      "sample.grid_radius",
+      "sample.grid_rotation",
+    ],
     ["sample.fiducial"],
   ],
-  ["Imperfections", ["sample.contamination_density", "sample.ice_density", "sample.rip_fraction", "sample.noise_sigma"], []],
+  [
+    "Imperfections",
+    ["sample.contamination_density", "sample.ice_density", "sample.rip_fraction", "sample.noise_sigma"],
+    [],
+  ],
   ["Stage", ["sample.coincidence_offset"], ["stage_error.enabled"]],
 ];
 

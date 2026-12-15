@@ -90,12 +90,12 @@ def test_prepare_applies_the_recipe_and_draws(microscope):
 
 def test_a_current_the_beam_does_not_list_is_warned_of(microscope):
     listed = sorted(microscope.beams[BeamType.ION].current.choices)
-    asked = (listed[0] + listed[1]) / 2
+    asked = listed[0] + (listed[1] - listed[0]) / 4
     prepared = microscope.milling.prepare(_recipe(milling_current=asked), _patterns())
     warning = prepared["warning"]
-    assert "is not a current the milling beam lists" in warning
-    assert utils.format_current(listed[0]) in warning
-    assert utils.format_current(listed[1]) in warning
+    assert "isn't one of the milling beam's listed currents" in warning
+    # the Demo beam holds any value, so the note names the nearest listed one
+    assert f"the nearest listed, {utils.format_current(listed[0])}." in warning
     assert microscope.milling.estimate_time()["warning"] == warning
 
 
