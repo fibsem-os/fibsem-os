@@ -159,11 +159,6 @@ def _add_folder_routes(app: FastAPI, agents: Any, operator: Callable[..., str]) 
         folder = str((body or {}).get("folder") or "").strip()
         return _refusing(lambda: agents.add_folder(session_id, folder, who))
 
-    @app.delete("/hub/agents/{session_id}/folder-request")
-    def refuse_hub_agent_folder(session_id: str, who: str = Depends(operator)):
-        """Turn down the folder the agent asked for; it is told."""
-        return _refusing(lambda: agents.refuse_folder(session_id, who))
-
 
 def _add_agent_settings_reads(
     app: FastAPI,

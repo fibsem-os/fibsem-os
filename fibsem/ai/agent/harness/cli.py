@@ -618,8 +618,6 @@ def _main(argv, opened: List["sessions.SessionFolder"]) -> int:
         handoff=handoff,
         grants=setup.grants,
         runs=runs,
-        # An agent with no instrument asks a person for a folder it needs.
-        ask_folder=session.ask_folder if plain else None,
     )
     runs.folder = Path(options.cwd)
     agent = SdkAgent(

@@ -51,7 +51,6 @@ from typing import Any, Callable, Dict, List, Optional, Tuple, cast
 
 from fibsem.ai.agent import playbooks, sources
 from fibsem.ai.agent.manager import (
-    FOLDER_ASK,
     MANAGED,
     RECORD,
     RESTART,
@@ -891,16 +890,11 @@ class HubAgents:
     # -- a folder added while it runs -------------------------------------------
 
     def _folder_state(self, held: _Held) -> Dict[str, Any]:
-        """For a running agent with no instrument: the folder it asked a
-        person for, if any, and whether it waits to start again with one."""
-        if held.instrument is not None:
+        """For a running agent with no instrument: whether it waits to start
+        again with a folder added."""
+        if held.instrument is not None or not held.restart:
             return {}
-        folder = self._plain_folder(held.session_id)
-        asked = read_json(folder / FOLDER_ASK) if folder is not None else {}
-        return {
-            **({"asks_folder": asked} if asked.get("path") else {}),
-            **({"adding_folder": held.restart[2]} if held.restart else {}),
-        }
+        return {"adding_folder": held.restart[2]}
 
     def _running_plain(self, session_id: str) -> Tuple[str, _Held]:
         key = self._key(session_id)
@@ -947,21 +941,6 @@ class HubAgents:
         self._note(None, f"Added a folder to an agent with no instrument: {added}", who)
         return self._row(session_id)
 
-    def refuse_folder(self, session_id: str, who: str) -> Dict[str, Any]:
-        """Turn down the folder the agent of session *session_id* asked for:
-        the ask goes, and the agent is told."""
-        self._running_plain(session_id)
-        plain = self._plain_folder(session_id)
-        asked = read_json(plain / FOLDER_ASK) if plain is not None else {}
-        if plain is None or not asked.get("path"):
-            raise GatewayRefused(409, "no_ask", "It asked for no folder.")
-        (plain / FOLDER_ASK).unlink(missing_ok=True)
-        if self.servers is not None:
-            self.servers.tell(
-                session_id, f"(The Hub) {who} did not give you {asked['path']}."
-            )
-        return self._row(session_id)
-
     def _restart(self, key: str, restart: Tuple[Given, str, str]) -> None:
         """The agent *key* ended to be given a folder: start it again with it,
         and tell it. A refusal ends it, saying why."""
@@ -973,7 +952,6 @@ class HubAgents:
         self._finish(key, f"restarted to be given {added}", who=who)
         plain = self._plain_folder(session_id)
         if plain is not None:
-            (plain / FOLDER_ASK).unlink(missing_ok=True)
             (plain / RESTART).unlink(missing_ok=True)
         try:
             self.resume(session_id, "", who, budget, launch=lambda asked: given)

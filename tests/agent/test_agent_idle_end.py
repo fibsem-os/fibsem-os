@@ -1,10 +1,9 @@
-"""An agent with no instrument on the Hub: it ends once it has waited on a
-person too long, and it asks a person for a folder it needs."""
+"""An agent with no instrument on the Hub ends once it has waited on a person
+too long."""
 
 import asyncio
 
 from fibsem.ai.agent import harness as harness_mod
-from fibsem.ai.agent import manager as sessions
 
 
 def test_a_session_waiting_on_a_person_ends_once_and_only_when_still():
@@ -28,12 +27,3 @@ def test_a_session_waiting_on_a_person_ends_once_and_only_when_still():
         assert ended == [0.05]
 
     asyncio.run(main())
-
-
-def test_an_agent_asks_for_a_folder_on_its_session_folder(tmp_path):
-    session = sessions.SessionFolder.open("s-1", {}, root=tmp_path)
-    said = session.ask_folder("/data/papers", "the PDFs")
-    assert "/data/papers" in said
-    asked = sessions.read_json(session.folder / sessions.FOLDER_ASK)
-    assert asked["path"] == "/data/papers" and asked["why"] == "the PDFs"
-    assert session.ask_folder("", "").startswith("Refused")

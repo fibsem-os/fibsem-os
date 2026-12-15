@@ -9,7 +9,7 @@ import sys
 import sysconfig
 import urllib.request
 from pathlib import Path
-from typing import Callable, Dict, List, Optional
+from typing import Dict, List, Optional
 
 from fibsem.ai.agent import background as background_mod
 from fibsem.ai.agent import (
@@ -284,7 +284,6 @@ def build_options(
     wake_on: Optional[wake_policy.WakeOn] = None,
     grants: Optional[code_mode.Grants] = None,
     runs: Optional[background_mod.Runs] = None,
-    ask_folder: Optional[Callable[[str, str], str]] = None,
 ):
     """The SDK session: the MCP servers the *playbook* names (``mcp``; the
     MCP server alone without one), among them the lab's (*extras*, else read;
@@ -297,8 +296,8 @@ def build_options(
     *playbook* the session starts on puts its rules in the prompt, and its
     reminders hold when there is no *control* to ask. With
     *transcript*, a folder, the CLI's transcript is copied there as it is
-    written (`mirror.TranscriptMirror`). With *handoff* and *ask_folder*, the
-    agent has the ``context_reset`` and ``folder_request`` tools. The CLI's compaction is always asked to keep what
+    written (`mirror.TranscriptMirror`). With *handoff*, the
+    agent has the ``context_reset`` tool. The CLI's compaction is always asked to keep what
     the instrument kind's ``handoff.md`` says, and the playbook's
     ``compact_window`` sets where it compacts. With *runs*, the subagents
     that only read may run in the background (`background`)."""
@@ -369,9 +368,7 @@ def build_options(
             + always,
         }
     if alarm is not None:
-        servers[HARNESS_SERVER] = wake_server(
-            alarm, control, handoff, wake_on, ask_folder
-        )
+        servers[HARNESS_SERVER] = wake_server(alarm, control, handoff, wake_on)
     return ClaudeAgentOptions(
         # Its .claude holds the session's skills (`sources.assemble`; CLAUDE.md
         # is off, see CLI_ENV), and none of ~/.claude: the user's own

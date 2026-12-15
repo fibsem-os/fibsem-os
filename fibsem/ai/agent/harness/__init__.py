@@ -140,7 +140,6 @@ from fibsem.ai.agent.harness.settings import (
     DENIED_TOOLS,
     EFFORTS,
     FATAL_ERRORS,
-    FOLDER_TOOL,
     HANDOFF_TOOL,
     HARNESS_SERVER,
     MAX_BUFFER_SIZE,

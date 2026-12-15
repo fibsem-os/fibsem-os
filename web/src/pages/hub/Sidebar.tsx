@@ -123,7 +123,6 @@ export interface HubPcAgent {
   /** Once ended: whether a person asked for the end. */
   asked?: boolean;
   /** The folder it asked a person for, and why. */
-  asks_folder?: { path: string; why?: string };
   /** A folder being added: it starts again with it once it waits on a person. */
   adding_folder?: string;
 }

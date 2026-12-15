@@ -556,7 +556,6 @@ def test_the_agent_has_the_fibsem_tools_and_its_skills_and_nothing_else(tmp_path
         harness_mod.WAKE_ON_TOOL,
         *harness_mod.PLAYBOOK_TOOLS,
         harness_mod.HANDOFF_TOOL,
-        harness_mod.FOLDER_TOOL,
     ] + [f"Agent({name})" for name in _all().agents]
     # SendMessage carries a specialist on (one Verifier per lamella's passes),
     # TaskStop ends one in the background. The checklist is a fibsem tool, so

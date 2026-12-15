@@ -452,30 +452,6 @@ def test_a_folder_added_while_it_runs_starts_it_again_with_it(made, tmp_path):
     assert other.json()["detail"]["error_type"] == "folder_not_listed"
 
 
-def test_the_folder_an_agent_asks_for_is_shown_given_or_turned_down(made, tmp_path):
-    papers = _papers(made, tmp_path)
-    client = _client(made)
-    session_id = _go(made, "Read the papers")["session_id"]
-    _started(made)
-    session = hub_agents.find_folder(session_id, made.root)
-    write_json(session / hub_agents.FOLDER_ASK, {"path": papers, "why": "the PDFs"})
-    row = made.agents._row(session_id)
-    assert row["asks_folder"]["path"] == papers
-    turned = client.delete(
-        f"/hub/agents/{session_id}/folder-request", headers=OPERATOR
-    ).json()
-    assert "asks_folder" not in turned
-    assert not (session / hub_agents.FOLDER_ASK).exists()
-    agent = {"Authorization": f"Bearer {_started(made)['token']}"}
-    events = client.get(f"{AT}/{session_id}/app/events?since=0", headers=agent)
-    assert f"did not give you {papers}" in events.text
-    # Given: the ask goes once it starts again with the folder.
-    write_json(session / hub_agents.FOLDER_ASK, {"path": papers, "why": "the PDFs"})
-    made.agents.add_folder(session_id, papers, "pat")
-    _wait(lambda: made.agents.poll() or len(made.runs()) >= 2, "it started again")
-    assert not (session / hub_agents.FOLDER_ASK).exists()
-
-
 def test_only_a_running_agent_with_no_instrument_is_given_a_folder(made, tmp_path):
     papers = _papers(made, tmp_path)
     session_id = _go(made, "One")["session_id"]
