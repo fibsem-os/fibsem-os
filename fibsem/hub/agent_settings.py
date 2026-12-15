@@ -15,9 +15,9 @@ without one:
   allowed sites and nothing else. The allowed sites are one list in the Hub's
   settings, never a local address.
 
-The two lists, and whether any of this is offered at all
-(``offer_agent_settings``, off until the sandbox has been tried on this computer),
-are kept with the Hub's other settings in its file (``~/.fibsem/hub.yaml``)
+The two lists, whether a folder and connectors are offered at all
+(``offer_agent_settings``) and whether code execution is (``offer_code_execution``,
+off until the sandbox has been tried on this computer), are kept with the Hub's other settings in its file (``~/.fibsem/hub.yaml``)
 and changed only at the hub computer. Every start is checked against
 them here, whatever page asked: a folder outside the list, a site not on it
 and a local address are each refused by name.
@@ -33,7 +33,7 @@ from fibsem.ai.agent import code_mode, extra_mcp
 from fibsem.gateway.gateway import GatewayRefused
 from fibsem.hub.hub import Hub
 
-__all__ = ["launch", "read", "save"]
+__all__ = ["browse", "launch", "read", "save"]
 
 LIST_MAX = 50
 
@@ -44,6 +44,7 @@ SITES = "allowed_sites"
 # The data folders an agent may also write, each one of FOLDERS.
 WRITABLE = "writable_folders"
 OFFERED = "offer_agent_settings"
+OFFERED_CODE = "offer_code_execution"
 
 
 def _list(found: Any) -> List[str]:
@@ -55,8 +56,8 @@ def _same(a: str, b: str) -> bool:
 
 
 def read(hub: Hub) -> Dict[str, Any]:
-    """``{offered, data_folders, writable_folders, allowed_sites, connectors,
-    code_mode}``: *hub*'s settings, the usable connectors by name, and
+    """``{offered, code_offered, data_folders, writable_folders, allowed_sites,
+    connectors, code_mode}``: *hub*'s settings, the usable connectors by name, and
     whether this computer has a sandbox for code mode (macOS and Linux)."""
     saved = hub.settings()
     # One listed before it was refused is no longer given.
@@ -65,8 +66,11 @@ def read(hub: Hub) -> Dict[str, Any]:
         for folder in _list(saved.get(FOLDERS))
         if not code_mode.folder_refusal(code_mode.workdir(folder))
     ]
+    offered = saved.get(OFFERED) is True
     return {
-        "offered": saved.get(OFFERED) is True,
+        "offered": offered,
+        # A Hub from before the two were apart offered code with the rest.
+        "code_offered": saved.get(OFFERED_CODE, offered) is True,
         "data_folders": folders,
         # Only ever a listed folder.
         "writable_folders": [
@@ -132,18 +136,26 @@ def _listed(given: Any, check) -> List[str]:
 def save(hub: Hub, body: Any) -> Dict[str, Any]:
     """Change the fields *body* names: ``data_folders``,
     ``writable_folders`` (each one of the data folders), ``allowed_sites``,
-    ``offered``. Each list is checked whole. Raises `GatewayRefused`."""
+    ``offered``, ``code_offered``. Each list is checked whole. Raises `GatewayRefused`."""
     if not isinstance(body, dict) or not body:
         raise GatewayRefused(422, "no_change", "Nothing to change was given.")
     unknown = sorted(
-        set(body) - {"data_folders", "writable_folders", "allowed_sites", "offered"}
+        set(body)
+        - {
+            "data_folders",
+            "writable_folders",
+            "allowed_sites",
+            "offered",
+            "code_offered",
+        }
     )
     if unknown:
         raise GatewayRefused(422, "unknown_field", f"No such setting: {unknown[0]}.")
     folders = _listed(body["data_folders"], _folder) if "data_folders" in body else None
     sites = _listed(body["allowed_sites"], _site) if "allowed_sites" in body else None
-    if "offered" in body and not isinstance(body["offered"], bool):
-        raise GatewayRefused(422, "bad_value", "offered is true or false.")
+    for name in ("offered", "code_offered"):
+        if name in body and not isinstance(body[name], bool):
+            raise GatewayRefused(422, "bad_value", f"{name} is true or false.")
 
     changed: Dict[str, Any] = {}
     now = read(hub)
@@ -174,6 +186,8 @@ def save(hub: Hub, body: Any) -> Dict[str, Any]:
         changed[SITES] = sites
     if "offered" in body:
         changed[OFFERED] = body["offered"]
+    if "code_offered" in body:
+        changed[OFFERED_CODE] = body["code_offered"]
     hub.set_settings(**changed)
     return read(hub)
 
@@ -194,13 +208,21 @@ def launch(
     if not (folder or connectors or code or network):
         return [], {}
     now = read(hub)
-    if not now["offered"]:
+    if (folder or connectors) and not now["offered"]:
         raise GatewayRefused(
             403,
             "not_offered",
-            "A folder, connectors and code execution are not switched on for agents "
-            "on this hub computer. They are switched on in the Hub's Settings, at "
-            "the hub computer, once the sandbox has been tried there.",
+            "A folder and connectors are not switched on for agents on this hub "
+            "computer. They are switched on in the Hub's Settings, at the hub "
+            "computer.",
+        )
+    if (code or network) and not now["code_offered"]:
+        raise GatewayRefused(
+            403,
+            "not_offered",
+            "Code execution is not switched on for agents on this hub computer. It "
+            "is switched on in the Hub's Settings, at the hub computer, once the "
+            "sandbox has been tried there.",
         )
     args: List[str] = []
     said: Dict[str, Any] = {}
@@ -276,3 +298,83 @@ def launch(
             args += ["--connector", name]
         said["connectors"] = connectors
     return args, said
+
+
+# The folders of fibsemOS's own a picker offers as shortcuts, by what it calls each.
+_SHORTCUTS = (
+    ("Hub sessions", "hub/sessions"),
+    ("Experiments", "experiments"),
+    ("Logs", "logs"),
+    ("Knowledge", "knowledge"),
+)
+
+
+def _refusal(folder: Path) -> Optional[str]:
+    """Why *folder* can't be a data folder, or None (`_folder`'s checks)."""
+    try:
+        _folder(str(folder))
+    except GatewayRefused as refused:
+        return str(refused)
+    return None
+
+
+def _closed(folder: Path) -> Optional[str]:
+    """Why a picker won't open *folder*, or None: it holds keys or settings
+    (`code_mode.folder_refusal`). One that only holds fibsemOS's folder among
+    others, such as the home folder, opens."""
+    refusal = code_mode.folder_refusal(folder)
+    top = code_mode.own_folder(folder)
+    if refusal and top is not None and top != folder and top.is_relative_to(folder):
+        return None
+    return refusal
+
+
+def browse(path: Optional[str] = None) -> Dict[str, Any]:
+    """The folders in *path* (the home folder when not given) for a picker:
+    ``{path, parent, refused, folders: [{name, path, closed, refused}],
+    shortcuts}``. Names only, never a file. ``closed`` says why a folder isn't
+    opened, ``refused`` why it can't be listed as a data folder. Raises
+    `GatewayRefused`."""
+    home = Path.home().resolve()
+    folder = code_mode.workdir(path.strip()) if path and path.strip() else home
+    if not folder.is_dir():
+        raise GatewayRefused(404, "no_folder", f"{folder} is not a folder here.")
+    closed = _closed(folder)
+    if closed:
+        raise GatewayRefused(403, "closed_folder", closed)
+    try:
+        children = sorted(
+            (child for child in folder.iterdir() if child.is_dir()),
+            key=lambda child: child.name.lower(),
+        )
+    except OSError as error:
+        raise GatewayRefused(
+            403, "unreadable", f"{folder} can't be read: {error}"
+        ) from None
+    found = []
+    for child in children[:500]:
+        real = child.resolve()
+        shut = _closed(real)
+        found.append(
+            {
+                "name": child.name,
+                "path": str(real),
+                "closed": shut,
+                "refused": shut or _refusal(real),
+            }
+        )
+    state = code_mode.own_folder(home / ".fibsem") or home / ".fibsem"
+    shortcuts = [{"label": "Home", "path": str(home)}]
+    shortcuts += [
+        {"label": label, "path": str(state / one)}
+        for label, one in _SHORTCUTS
+        if (state / one).is_dir()
+    ]
+    shortcuts.append({"label": "Computer", "path": folder.anchor or "/"})
+    return {
+        "path": str(folder),
+        "parent": str(folder.parent) if folder.parent != folder else None,
+        "refused": _refusal(folder),
+        "folders": found,
+        "shortcuts": shortcuts,
+    }

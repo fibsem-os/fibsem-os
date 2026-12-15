@@ -180,10 +180,11 @@ and carries its session on when the Hub starts again. Each session is listed in
 ### A folder, connectors and code execution
 
 An agent that runs on the hub computer, with an instrument or without one, can be given three
-things beyond its own folder. They are off until **Settings** has "Offer a folder,
-connectors and code execution in the start form" ticked, which is done only at the hub computer. Tick
-it once code execution has been tried on that computer. Until then the start form shows none of it
-and a start that asks for it is refused.
+things beyond its own folder. Two ticks in **Settings**, changed only at the hub computer,
+switch them on: **Offer data folders and connectors**, and **Offer code execution**, which
+also brings network access. Tick the second once code execution has been tried on that
+computer. Until a tick is on the start form shows none of what it offers, and a start that
+asks for it is refused.
 
 - **Folder**: one data folder the agent is given, picked from the **Data folders** listed
   in Settings. It reads the folder and never writes there: what it makes stays in its own
@@ -202,6 +203,12 @@ and a start that asks for it is refused.
   sandbox has no network unless **Allow Network Access** is ticked, which lets its code reach the
   **Allowed sites** listed in Settings and nothing else. A local address (localhost, an IP
   address, a name inside the lab's network) is never allowed.
+
+A data folder is added with **Add folder…** under **Data folders**: a picker the Hub serves,
+of the folders on the hub computer (folders only, one at a time), with shortcuts for the home
+folder, fibsemOS's own data folders and the computer's drives. Folders that hold keys or
+settings are shown as not allowed and never opened, and those already listed say so. Only
+the hub computer's own page and an admin browser see it.
 
 The two lists are changed only at the hub computer. Every start and every resume is checked
 against them as they are then: a folder that isn't listed, a site that isn't allowed and a

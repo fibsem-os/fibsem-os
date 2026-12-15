@@ -432,3 +432,64 @@ def test_the_sandbox_gets_the_folder_read_only_and_only_the_sites(tmp_path):
         code_mode.grants([str(work / "..")], [], work, True)
     with pytest.raises(ValueError, match="local address"):
         code_mode.grants([], ["localhost"], work, True)
+
+
+def test_folders_and_code_execution_are_switched_on_apart(lab):
+    agent_settings.save(
+        lab.hub,
+        {
+            "data_folders": [str(lab.data)],
+            "allowed_sites": ["pypi.org"],
+            "offered": True,
+        },
+    )
+    # A Hub from before the switch was split offers code with the rest.
+    assert agent_settings.read(lab.hub)["code_offered"] is True
+    agent_settings.save(lab.hub, {"code_offered": False})
+    args, _ = agent_settings.launch(lab.hub, {"folder": str(lab.data)})
+    assert args == ["--files", "--read", str(lab.data)]
+    assert _refused(lab, {"code": True}).error_type == "not_offered"
+    agent_settings.save(lab.hub, {"offered": False, "code_offered": True})
+    assert agent_settings.launch(lab.hub, {"code": True})[0] == ["--code"]
+    assert _refused(lab, {"folder": str(lab.data)}).error_type == "not_offered"
+    with pytest.raises(GatewayRefused):
+        agent_settings.save(lab.hub, {"code_offered": "yes"})
+
+
+def test_the_picker_lists_folders_and_never_opens_keys_or_settings(home):
+    (home / "data" / "papers").mkdir(parents=True)
+    (home / "notes.txt").write_text("a file")
+    found = agent_settings.browse(None)
+    assert found["path"] == str(home)
+    rows = {row["name"]: row for row in found["folders"]}
+    assert "notes.txt" not in rows, "folders only"
+    assert rows["data"]["closed"] is None and rows["data"]["refused"] is None
+    for name in (".ssh", ".claude", ".fibsem"):
+        assert rows[name]["closed"] and rows[name]["refused"]
+    # The home folder opens, but is never a data folder itself.
+    assert found["refused"]
+    labels = [one["label"] for one in found["shortcuts"]]
+    assert labels[0] == "Home" and labels[-1] == "Computer"
+    assert "Experiments" in labels
+    inside = agent_settings.browse(str(home / ".fibsem" / "experiments"))
+    assert inside["refused"] is None
+    for folder in (".ssh", ".fibsem", ".fibsem/hub"):
+        with pytest.raises(GatewayRefused) as refused:
+            agent_settings.browse(str(home / folder))
+        assert refused.value.error_type == "closed_folder"
+
+
+def test_only_whoever_may_change_the_list_sees_the_folders(lab):
+    token_file = lab.tmp / "operator-token.json"
+    token_file.write_text('{"token": "operator-token"}')
+    auth = hub_auth(token_file, lab.tmp / "paired.json")
+    _, paired = auth.pairing.tokens.add("laptop", role=OPERATOR_ROLE)
+    client = TestClient(build_hub_app(lab.hub, auth))
+    asked = {"params": {"path": str(lab.tmp)}}
+    assert client.get("/hub/folders", **asked).status_code == 401
+    browser = client.get(
+        "/hub/folders", headers={"Authorization": f"Bearer {paired}"}, **asked
+    )
+    assert browser.status_code == 403
+    shown = client.get("/hub/folders", headers=OPERATOR, **asked).json()
+    assert {row["name"] for row in shown["folders"]} >= {"data", "other"}

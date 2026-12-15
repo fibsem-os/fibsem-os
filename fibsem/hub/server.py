@@ -420,6 +420,12 @@ def build_hub_app(
         and whether the start form offers them (`fibsem.hub.agent_settings`)."""
         return {**agent_settings.read(hub), "at_this_pc": _sets_up(auth, request)}
 
+    @app.get("/hub/folders", dependencies=[Depends(setup_only)])
+    def get_folders(path: Optional[str] = None) -> dict:
+        """The folders in *path* on this computer, for the data folder picker:
+        names only, to whoever may change the list."""
+        return _act(lambda: agent_settings.browse(path))
+
     @app.put("/hub/agent-settings", dependencies=[Depends(setup_only)])
     def put_agent_settings(body: Dict[str, Any], who: str = Depends(operator)):
         """``{data_folders, allowed_sites, offered}``: changed only at this

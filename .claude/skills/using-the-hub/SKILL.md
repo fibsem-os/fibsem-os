@@ -71,9 +71,11 @@ ran on a microscope computer resumes there.
 - Sign in another browser: **Pair** in the Hub's window, or `agent-hub pair`
   (`agent-hub pair --admin` for one that may also change Settings). Paired
   browsers are listed, and unpaired, under **Browsers**.
-- **Settings** (on the hub computer, or an admin browser): **Data folders** and
-  **Allow Write**, **Allowed sites**, **Allow Code Execution** and
-  **Allow Network Access** in the start form, the agent limit, connectors and keys.
+- **Settings** (on the hub computer, or an admin browser): **Offer data folders and
+  connectors** and **Offer code execution** switch those on in the start form.
+  **Data folders**: **Add folder…** picks one, and **Allow Write** lets agents
+  write there. **Allowed sites** are what code may reach when a start ticks
+  **Allow Network Access**. Also the agent limit, connectors and keys.
   **Changes**, at its bottom, lists what was changed and by whom.
 - **Start a simulator** gives the Hub an instrument with no microscope;
   **Stop the simulator** stops it.
