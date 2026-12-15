@@ -10,8 +10,6 @@ import threading
 
 import pytest
 
-from fibsem import config as cfg
-from fibsem import utils
 from fibsem.devices.core import Device
 from fibsem.drivers.demo.services import DemoSpotBurn
 from fibsem.imaging.spot import SpotBurnSettings, SpotBurnStatus, run_spot_burn
@@ -110,6 +108,7 @@ def test_the_beam_is_put_back_after_a_burn(microscope):
     ion = _ion(microscope)
     assert ion.current.get_value() == IMAGING_CURRENT
     assert ion.scanning_mode.get_value() is ScanMode.FULL_FRAME
+    assert ion.blanked.get_value() is False
 
 
 def test_it_burns_at_the_burn_current(microscope, monkeypatch):
@@ -260,42 +259,6 @@ def test_only_the_ion_beam_burns(microscope, burns):
     assert burns == []
 
 
-def test_a_burn_on_demo_burns_the_points_in_order_and_puts_the_beam_back(
-    monkeypatch,
-):
-    """Through ``run_spot_burn`` on a Demo session: the points inside the image
-    burned in order, a report per second of exposure plus the first and last, and
-    the beam back at its imaging current, scanning full frame."""
-    monkeypatch.setattr("time.sleep", lambda *_: None)
-    settings = _settings(Point(0.2, 0.3), Point(1.5, 0.5), Point(0.7, 0.4))
-    microscope, _ = utils.setup_session(
-        config_path=cfg.DEFAULT_CONFIGURATION_PATH,
-        manufacturer="Demo",
-        setup_logging=False,
-    )
-    microscope.ion.current.value = IMAGING_CURRENT
-    reports, burned = [], []
-    microscope.spot_burn.progress.changed.connect(reports.append)
-    scene_burn = microscope._connection.burn_into_sample_scene
-    monkeypatch.setattr(
-        microscope._connection,
-        "burn_into_sample_scene",
-        lambda bt: (
-            burned.append(microscope.beams[bt].sim_scanning_mode_value),
-            scene_burn(bt),
-        ),
-    )
-
-    microscope.run_spot_burn(settings)
-
-    ion = microscope.beams[BeamType.ION]
-    assert len(reports) == 6 and burned == [Point(0.2, 0.3), Point(0.7, 0.4)]
-    assert reports[-1].status is SpotBurnStatus.FINISHED
-    assert ion.current.get_value() == IMAGING_CURRENT
-    assert ion.scanning_mode.get_value() is ScanMode.FULL_FRAME
-    assert ion.blanked.get_value() is False
-
-
 def test_a_microscope_with_no_spot_burn_service_refuses_to_burn(microscope, reports):
     microscope.spot_burn = None
     with pytest.raises(ValueError, match="no spot burn"):
@@ -307,57 +270,43 @@ def test_a_microscope_with_no_spot_burn_service_refuses_to_burn(microscope, repo
 
 
 @pytest.fixture
-def alignments(microscope, monkeypatch):
-    """Each alignment a run makes: the ion current it aligned at, its reference
-    and its arguments."""
+def alignments(microscope, burns, monkeypatch):
+    """Each alignment a run makes: the ion current it aligned at, the points burned
+    before it, its reference and its arguments."""
     from fibsem import alignment
 
     seen = []
 
     def record(**kwargs):
-        seen.append({"current": _ion(microscope).current.get_value(), **kwargs})
+        current = _ion(microscope).current.get_value()
+        seen.append({"current": current, "burned": list(burns), **kwargs})
 
     monkeypatch.setattr(alignment, "multi_step_alignment_v2", record)
     return seen
 
 
-def test_it_aligns_at_the_burn_current_on_a_full_frame_reference(
-    microscope, alignments, tmp_path
+def test_it_aligns_once_at_the_burn_current_before_the_first_point(
+    microscope, alignments, burns, tmp_path
 ):
+    """On a full-frame reference taken at the imaging current, with the settings'
+    steps, and before anything is burned."""
     _ion(microscope).hfw.write_through(80e-6)
-    microscope.spot_burn.run(_settings(Point(0.5, 0.5), align=True), path=str(tmp_path))
+    settings = _settings(Point(0.2, 0.2), Point(0.8, 0.8), align=True)
+    settings.align_steps = 3
+    microscope.spot_burn.run(settings, path=str(tmp_path))
 
     [aligned] = alignments
     assert aligned["current"] == BURN_CURRENT
-    assert aligned["steps"] == 1
+    assert aligned["burned"] == [] and burns == [Point(0.2, 0.2), Point(0.8, 0.8)]
+    assert aligned["steps"] == 3
     reference = aligned["ref_image"].metadata.image_settings
     assert reference.reduced_area is None
     assert reference.hfw == pytest.approx(80e-6)
-    # taken at the imaging current, before the burn current was set
     assert aligned["ref_image"].metadata.microscope_state.ion_beam.beam_current == (
         pytest.approx(IMAGING_CURRENT)
     )
     assert reference.path == str(tmp_path)
     assert aligned["path"] == str(tmp_path / "Alignment")
-
-
-def test_it_aligns_before_the_first_point(microscope, alignments, burns, monkeypatch):
-    order = []
-    monkeypatch.setattr(
-        microscope.spot_burn,
-        "_align",
-        lambda *a: order.append(("align", list(burns))),
-    )
-    microscope.spot_burn.run(_settings(Point(0.2, 0.2), Point(0.8, 0.8), align=True))
-    assert order == [("align", [])]
-    assert burns == [Point(0.2, 0.2), Point(0.8, 0.8)]
-
-
-def test_the_steps_are_the_settings(microscope, alignments):
-    settings = _settings(Point(0.5, 0.5), align=True)
-    settings.align_steps = 3
-    microscope.spot_burn.run(settings)
-    assert alignments[0]["steps"] == 3
 
 
 def test_it_aligns_unless_told_not_to():
