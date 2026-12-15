@@ -12,6 +12,8 @@ from unittest.mock import MagicMock, patch
 import numpy as np
 import pytest
 
+import fibsem.config as cfg
+from fibsem import utils
 from fibsem.autofunctions.acb import (
     AutoContrastBrightnessIteration,
     AutoContrastBrightnessResult,
@@ -51,14 +53,6 @@ def _sharpness_score(wd: float, best_wd: float) -> float:
     return max(0.01, 1.0 - abs(wd - best_wd) / 0.003)
 
 
-def make_sharp_image(wd: float, best_wd: float, size: int = 64) -> FibsemImage:
-    """Synthetic image. The score is embedded as the mean pixel value so the
-    mock focus function (which reads mean) peaks reliably at best_wd."""
-    score = _sharpness_score(wd, best_wd)
-    data = np.full((size, size), int(score * 65535), dtype=np.uint16)
-    return FibsemImage(data=data, metadata=None)
-
-
 class _Param:
     """A beam parameter's ``value``, recording each write."""
 
@@ -81,22 +75,6 @@ def _with_beam(m, **values):
     beam = SimpleNamespace(**{name: _Param(v) for name, v in values.items()})
     m.beams = defaultdict(lambda: beam)
     return beam
-
-
-def mock_microscope(best_wd: float = 4.5e-3, initial_wd: float = 7.0e-3):
-    m = MagicMock()
-    beam = _with_beam(
-        m,
-        working_distance=initial_wd,
-        detector_brightness=0.3,
-        detector_contrast=0.5,
-    )
-
-    def acquire(image_settings=None):
-        return make_sharp_image(beam.working_distance.value, best_wd)
-
-    m.imaging.acquire.side_effect = acquire
-    return m
 
 
 def make_acb_result(n_iters: int = 3) -> AutoContrastBrightnessResult:
@@ -333,138 +311,144 @@ def test_autofocus_settings_reduced_area_round_trip():
     assert loaded.reduced_area.left == pytest.approx(0.1)
 
 
-# ── run_auto_focus ────────────────────────────────────────────────────────────
+# ── run_auto_focus, on the sim's ion beam ─────────────────────────────────────
+# The sim blurs with defocus; the ion beam at this probe size shows a clear peak.
+
+ARCTIS = os.path.join(cfg.SHIPPED_CONFIG_PATH, "sim-arctis-configuration.yaml")
+# The sim's images are noisy (unseeded): a sweep lands within a few steps of focus.
+NEAR = 300e-6
 
 
-def _mean_focus_fn(arr):
-    """Focus function that returns mean — peaks at best_wd in make_sharp_image."""
-    return np.array([np.mean(arr)])
+@pytest.fixture
+def sim():
+    microscope, _ = utils.setup_session(config_path=ARCTIS)
+    yield microscope
+    microscope.disconnect()
 
 
-def test_run_auto_focus_single_pass():
-    best_wd = 4.5e-3
-    m = mock_microscope(best_wd=best_wd, initial_wd=4.5e-3)
-    settings = AutoFocusSettings(
-        method="laplacian",
-        passes=[FocusSweepPass(search_range=5e-3, step_size=0.5e-3)],
+def _sweep(*passes) -> AutoFocusSettings:
+    return AutoFocusSettings(
+        passes=[FocusSweepPass(*p) for p in passes], probe_resolution=(384, 256)
     )
-    with patch(
-        "fibsem.autofunctions.metrics.get_focus_measure_function",
-        return_value=_mean_focus_fn,
-    ):
-        result = run_auto_focus(m, settings=settings)
 
-    assert result.working_distance == pytest.approx(
-        best_wd, abs=settings.passes[0].step_size
-    )
-    assert result.initial_working_distance == pytest.approx(4.5e-3)
+
+def _ion_wd(sim):
+    return sim.beams[BeamType.ION].working_distance
+
+
+def _acquiring(sim, then):
+    """The sim's acquire, calling *then* with the count before each image."""
+    acquire = sim.imaging.acquire
+    count = [0]
+
+    def counted(*args, **kwargs):
+        count[0] += 1
+        then(count[0])
+        return acquire(*args, **kwargs)
+
+    sim.imaging.acquire = counted
+    return count
+
+
+def test_a_sweep_lands_near_focus_and_leaves_the_beam_there(sim):
+    wd = _ion_wd(sim)
+    focus = wd.value
+    wd.value = focus + 300e-6
+    settings = _sweep((1.2e-3, 100e-6))
+
+    result = run_auto_focus(sim, beam_type=BeamType.ION, hfw=80e-6, settings=settings)
+
+    assert result.working_distance == pytest.approx(focus, abs=NEAR)
+    assert wd.value == pytest.approx(result.working_distance)
+    assert result.initial_working_distance == pytest.approx(focus + 300e-6)
     assert result.settings is settings
     assert len(result.iterations) == settings.passes[0].n_steps + 1
 
 
-def test_run_auto_focus_multi_pass_converges():
-    best_wd = 4.5e-3
-    single = AutoFocusSettings(passes=[FocusSweepPass(20e-3, 2e-3)])
-    multi = AutoFocusSettings(
-        passes=[
-            FocusSweepPass(20e-3, 2e-3),
-            FocusSweepPass(2e-3, 0.2e-3),
-            FocusSweepPass(0.2e-3, 0.02e-3),
-        ]
+def test_each_pass_sweeps_about_the_last_one_s_best(sim):
+    # Away from focus, so the first pass's best is not where it started.
+    _ion_wd(sim).value += 400e-6
+    settings = _sweep((1.2e-3, 200e-6), (200e-6, 50e-6))
+
+    result = run_auto_focus(sim, beam_type=BeamType.ION, hfw=80e-6, settings=settings)
+
+    first, second = (
+        [it for it in result.iterations if it.pass_index == i] for i in (0, 1)
     )
-
-    m_single = mock_microscope(best_wd=best_wd, initial_wd=7.0e-3)
-    m_multi = mock_microscope(best_wd=best_wd, initial_wd=7.0e-3)
-
-    with patch(
-        "fibsem.autofunctions.metrics.get_focus_measure_function",
-        return_value=_mean_focus_fn,
-    ):
-        r_single = run_auto_focus(m_single, settings=single)
-        r_multi = run_auto_focus(m_multi, settings=multi)
-
-    assert abs(r_multi.working_distance - best_wd) <= abs(
-        r_single.working_distance - best_wd
+    assert (len(first), len(second)) == tuple(p.n_steps + 1 for p in settings.passes)
+    best = max(first, key=lambda it: it.focus_score).working_distance
+    positions = [it.working_distance for it in second]
+    assert (min(positions), max(positions)) == pytest.approx(
+        (best - 100e-6, best + 100e-6)
     )
 
 
-def test_run_auto_focus_iteration_count():
-    m = mock_microscope()
-    passes = [FocusSweepPass(5e-3, 1e-3), FocusSweepPass(0.4e-3, 0.1e-3)]
-    settings = AutoFocusSettings(passes=passes)
-    with patch(
-        "fibsem.autofunctions.metrics.get_focus_measure_function",
-        return_value=_mean_focus_fn,
-    ):
-        result = run_auto_focus(m, settings=settings)
-    expected = sum(p.n_steps + 1 for p in passes)
-    assert len(result.iterations) == expected
+def test_a_hardware_error_mid_sweep_puts_the_working_distance_back(sim):
+    start = _ion_wd(sim).value
 
+    def fail_third(n):
+        if n == 3:
+            raise RuntimeError("hardware error")
 
-def test_run_auto_focus_restores_wd_on_error():
-    initial_wd = 7.0e-3
-    m = mock_microscope(initial_wd=initial_wd)
-    m.imaging.acquire.side_effect = RuntimeError("hardware error")
-
-    settings = AutoFocusSettings(passes=[FocusSweepPass(2.5e-3, 0.5e-3)])
+    _acquiring(sim, fail_third)
     with pytest.raises(RuntimeError):
-        run_auto_focus(m, settings=settings)
-
-    last_set = m.beams[BeamType.ELECTRON].working_distance.writes[-1]
-    assert last_set == pytest.approx(initial_wd)
+        run_auto_focus(sim, beam_type=BeamType.ION, settings=_sweep((1.2e-3, 100e-6)))
+    assert _ion_wd(sim).value == pytest.approx(start)
 
 
-def test_run_auto_focus_cancelled_at_entry_restores_wd():
-    """A stop event set before autofocus starts aborts before any sweep and restores the WD."""
+def test_a_stop_before_the_sweep_takes_no_image(sim):
     from fibsem.cancellation import OperationCancelledError
 
-    initial_wd = 7.0e-3
-    m = mock_microscope(initial_wd=initial_wd)
-    ev = threading.Event()
-    ev.set()
-    settings = AutoFocusSettings(passes=[FocusSweepPass(2.5e-3, 0.5e-3)])
-    with patch(
-        "fibsem.autofunctions.metrics.get_focus_measure_function",
-        return_value=_mean_focus_fn,
-    ):
-        with pytest.raises(OperationCancelledError):
-            run_auto_focus(m, settings=settings, stop_event=ev)
-    m.imaging.acquire.assert_not_called()  # aborted before any sweep image
-    assert m.beams[BeamType.ELECTRON].working_distance.writes[-1] == pytest.approx(
-        initial_wd
-    )  # WD restored
+    start = _ion_wd(sim).value
+    stop = threading.Event()
+    stop.set()
+    count = _acquiring(sim, lambda n: None)
+
+    with pytest.raises(OperationCancelledError):
+        run_auto_focus(
+            sim,
+            beam_type=BeamType.ION,
+            settings=_sweep((1.2e-3, 100e-6)),
+            stop_event=stop,
+        )
+    assert count[0] == 0
+    assert _ion_wd(sim).value == pytest.approx(start)
 
 
-def test_run_auto_focus_cancelled_mid_sweep_restores_wd():
-    """A stop event set *during* the sweep aborts partway (not all steps) and restores the WD."""
+def test_a_stop_mid_sweep_ends_it_and_puts_the_working_distance_back(sim):
     from fibsem.cancellation import OperationCancelledError
 
-    initial_wd = 7.0e-3
-    m = mock_microscope(initial_wd=initial_wd)
-    ev = threading.Event()
-    calls = {"n": 0}
-    orig = m.imaging.acquire.side_effect
+    start = _ion_wd(sim).value
+    stop = threading.Event()
+    count = _acquiring(sim, lambda n: stop.set() if n == 2 else None)
+    settings = _sweep((1.2e-3, 100e-6))
 
-    def acquire_then_cancel(image_settings=None):
-        calls["n"] += 1
-        if calls["n"] >= 2:
-            ev.set()  # user clicks Cancel after a couple of steps
-        return orig(image_settings)
+    with pytest.raises(OperationCancelledError):
+        run_auto_focus(sim, beam_type=BeamType.ION, settings=settings, stop_event=stop)
+    assert count[0] < settings.passes[0].n_steps + 1
+    assert _ion_wd(sim).value == pytest.approx(start)
 
-    m.imaging.acquire.side_effect = acquire_then_cancel
-    settings = AutoFocusSettings(passes=[FocusSweepPass(2.5e-3, 0.1e-3)])  # ~26 steps
-    with patch(
-        "fibsem.autofunctions.metrics.get_focus_measure_function",
-        return_value=_mean_focus_fn,
-    ):
-        with pytest.raises(OperationCancelledError):
-            run_auto_focus(m, settings=settings, stop_event=ev)
-    assert (
-        calls["n"] < settings.passes[0].n_steps + 1
-    )  # stopped before completing the sweep
-    assert m.beams[BeamType.ELECTRON].working_distance.writes[-1] == pytest.approx(
-        initial_wd
-    )  # WD restored
+
+def test_a_beam_whose_working_distance_cannot_be_set_is_skipped(monkeypatch, caplog):
+    """On a column with no working-distance control the sweep used to run, score
+    images against a focus that never moved, and log a WD that was never applied."""
+    import logging as _logging
+
+    from tests.fixtures.tescan_sdk import connect
+
+    system = utils.load_microscope_configuration(
+        os.path.join(cfg.SHIPPED_CONFIG_PATH, "tescan-configuration.yaml")
+    ).system
+    tescan, _ = connect(monkeypatch, system)
+    recorded = []
+    tescan.session.record_signal.connect(lambda *line: recorded.append(line))
+
+    with caplog.at_level(_logging.WARNING):
+        assert run_auto_focus(tescan, beam_type=BeamType.ION) is None
+
+    assert any("skipped" in r.getMessage().lower() for r in caplog.records)
+    # Nothing acquired: the one line on the record is the skip.
+    assert [(kind, p["status"]) for kind, p in recorded] == [("autofocus", "skipped")]
 
 
 # ── AutoFocusResult serialisation ─────────────────────────────────────────────
@@ -559,48 +543,6 @@ def test_auto_charge_neutralisation():
     ) as mock_acquire_image:
         auto_charge_neutralisation(m, image_settings, n_iterations=3)
         assert mock_acquire_image.call_count == 4  # 3 discharge + 1 final
-
-
-# ── run_auto_focus: skip-don't-fake on unsupported backends ─────────
-
-
-def test_run_auto_focus_skips_when_wd_not_settable(caplog):
-    """On backends where the working-distance write is a best-effort no-op (TESCAN
-    ION), the sweep used to run to completion, score images against a focus that
-    never moved, and log an applied WD that was never applied. It must instead do
-    nothing at all: no hardware touched beyond the capability query, a None result,
-    and a warning that says why."""
-    import logging as _logging
-    from unittest.mock import call
-
-    m = mock_microscope()
-    m.is_working_distance_settable.return_value = False
-
-    with caplog.at_level(_logging.WARNING):
-        result = run_auto_focus(m, beam_type=BeamType.ION)
-
-    assert result is None
-    # recording the skip is not touching the hardware
-    hardware = [c for c in m.method_calls if c[0] != "record_event"]
-    assert hardware == [call.is_working_distance_settable(BeamType.ION)]
-    assert any("skipped" in r.getMessage().lower() for r in caplog.records)
-
-
-def test_run_auto_focus_queries_capability_for_the_requested_beam():
-    m = mock_microscope()
-    m.is_working_distance_settable.return_value = True
-    settings = AutoFocusSettings(
-        method="laplacian",
-        passes=[FocusSweepPass(search_range=5e-3, step_size=0.5e-3)],
-    )
-    with patch(
-        "fibsem.autofunctions.metrics.get_focus_measure_function",
-        return_value=_mean_focus_fn,
-    ):
-        result = run_auto_focus(m, beam_type=BeamType.ELECTRON, settings=settings)
-
-    assert result is not None
-    m.is_working_distance_settable.assert_called_once_with(BeamType.ELECTRON)
 
 
 def test_wd_settable_capability_matrix(monkeypatch):
