@@ -104,6 +104,17 @@ def test_the_transcript_gives_the_steps_without_the_log(tmp_path):
             },
         ),
         say("assistant", use("mcp__fibsem__experiment_read_file", path="P2b.tif")),
+        say("assistant", use("Bash", command="cd / && ls")),
+        say(
+            "user",
+            {
+                "type": "tool_result",
+                "tool_use_id": "y",
+                "is_error": True,
+                "content": "Permission to use Bash has been denied because Claude "
+                "Code is running in don't ask mode.",
+            },
+        ),
         say("assistant", {"type": "text", "text": "It stays near 340 nm."}),
         # A subagent's line is its own, not the run's.
         say("assistant", use("Skill", skill="other"), isSidechain=True),
@@ -117,5 +128,7 @@ def test_the_transcript_gives_the_steps_without_the_log(tmp_path):
     assert got.skills == ["fibsem-agent"]
     assert got.looked_at == ["task.md", "P2b.tif"]
     assert got.tools == {"plan_set_section": 1, "experiment_read_file": 1}
-    assert got.failed == ["refused (409)"]
+    assert got.failed[0] == "refused (409)" and len(got.failed) == 2
+    # only Claude Code's own refusal counts as refused, not a tool's answer
+    assert len(got.refused) == 1 and "don't ask mode" in got.refused[0]
     assert got.said == ["It stays near 340 nm."]
