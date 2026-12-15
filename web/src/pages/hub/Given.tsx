@@ -206,6 +206,15 @@ function Listed({
       <span className="flex items-center gap-1.5">
         {label}
         <Hint>{hint}</Hint>
+        {folders && (
+          <span className="ml-auto">
+            <FolderPicker
+              listed={entries}
+              disabled={!here || busy}
+              onAdd={(folder) => onSave([...entries, folder], () => undefined)}
+            />
+          </span>
+        )}
       </span>
       {entries.length === 0 && <span className="text-muted-foreground">None listed.</span>}
       {entries.map((entry) => (
@@ -237,15 +246,7 @@ function Listed({
           </Button>
         </span>
       ))}
-      {folders ? (
-        <div className="flex justify-end">
-          <FolderPicker
-            listed={entries}
-            disabled={!here || busy}
-            onAdd={(folder) => onSave([...entries, folder], () => undefined)}
-          />
-        </div>
-      ) : (
+      {!folders && (
         <div className="flex items-center gap-2.5">
           <input
             value={typed}
