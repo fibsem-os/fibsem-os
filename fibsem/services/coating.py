@@ -258,6 +258,7 @@ class Coating(Service):
         gis = self.gis
         start = None
         try:
+            self._refuse_unlinked()
             start = self.parent.stage.position.get_value()
             self._step("Moving to the deposition position")
             self._move_to(target)
@@ -384,6 +385,28 @@ class Coating(Service):
                 "Sample Holder panel on the Microscope tab) first."
             )
         return position
+
+    def _refuse_unlinked(self) -> None:
+        """Refuse on a stage that can be linked but reads unlinked: the
+        instrument refuses the GIS needle until the stage height is linked to
+        the working distance. A stage with no link (a compustage) passes."""
+        stage = self.parent.stage
+        if "linked" not in stage.parameters:
+            return
+        try:
+            linked = stage.linked.get_value()
+        except Exception as e:
+            raise RuntimeError(
+                f"Can't read whether the stage is linked, so the GIS needle "
+                f"stays out: {e}"
+            ) from e
+        if not linked:
+            raise RuntimeError(
+                "The stage is not linked, and the instrument refuses the GIS "
+                "needle until it is. Focus the SEM at the grid centre with the "
+                "stage at the SEM orientation, link the stage (the operator's step), "
+                "then deposit."
+            )
 
     def _refuse_away_from(self, target: FibsemStagePosition) -> None:
         """Refuse unless the stage reached *target*."""

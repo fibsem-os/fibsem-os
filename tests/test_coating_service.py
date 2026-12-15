@@ -188,6 +188,52 @@ def test_it_refuses_where_the_stage_did_not_arrive(arctis, monkeypatch):
     assert calls == []
 
 
+def _a_stage_that_links(microscope, monkeypatch, linked):
+    """The simulator's stage as one that can be linked (not a compustage),
+    reading *linked*."""
+    stage = microscope.stage
+    monkeypatch.setattr(stage, "compustage", False)
+    monkeypatch.setattr(stage, "sim_linked", linked)
+    stage.bind_implemented("linked")
+
+
+def test_it_refuses_an_unlinked_stage_before_anything_moves(arctis, monkeypatch):
+    coating = arctis.coating
+    _without_a_fixed_position(arctis)
+    _a_stage_that_links(arctis, monkeypatch, linked=False)
+    calls = _calls(arctis.devices["gis"], monkeypatch, GIS_STEPS)
+    moves = _moves(arctis, monkeypatch)
+    with pytest.raises(RuntimeError, match="stage is not linked"):
+        coating.deposit(1, grid=GRID)
+    assert calls == []
+    assert moves == []
+    assert coating.progress.get_value().status is CoatingStatus.FAILED
+
+
+def test_a_linked_stage_deposits(arctis, monkeypatch):
+    coating = arctis.coating
+    _without_a_fixed_position(arctis)
+    _a_stage_that_links(arctis, monkeypatch, linked=True)
+    calls = _calls(arctis.devices["gis"], monkeypatch, GIS_STEPS)
+    assert coating.deposit(1, grid=GRID) is CoatingStatus.FINISHED
+    assert calls == list(GIS_STEPS)
+
+
+def test_a_link_that_cannot_be_read_is_refused(arctis, monkeypatch):
+    coating = arctis.coating
+    _without_a_fixed_position(arctis)
+    _a_stage_that_links(arctis, monkeypatch, linked=True)
+    calls = _calls(arctis.devices["gis"], monkeypatch, GIS_STEPS)
+
+    def broken():
+        raise OSError("no answer")
+
+    monkeypatch.setattr(arctis.stage.linked, "get_value", broken)
+    with pytest.raises(RuntimeError, match="Can't read whether the stage is linked"):
+        coating.deposit(1, grid=GRID)
+    assert calls == []
+
+
 def test_it_refuses_with_the_objective_in(arctis, monkeypatch):
     coating = arctis.coating
     gis = arctis.devices["gis"]
