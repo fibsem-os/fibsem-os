@@ -141,6 +141,30 @@ def _admin_paired_here(auth: GatewayAuth, request: HTTPConnection) -> None:
         )
 
 
+def _add_agent_settings_reads(
+    app: FastAPI,
+    hub: Hub,
+    auth: GatewayAuth,
+    operator: Callable[..., str],
+    setup_only: Callable[..., None],
+) -> None:
+    @app.get("/hub/agent-settings")
+    def get_agent_settings(request: Request, who: str = Depends(operator)) -> dict:
+        """What an agent started on this hub computer may be given beyond its own
+        folder: the data folders, the allowed sites, the usable connectors,
+        and whether the start form offers them (`fibsem.hub.agent_settings`)."""
+        return {**agent_settings.read(hub), "at_this_pc": _sets_up(auth, request)}
+
+    @app.get("/hub/folders", dependencies=[Depends(setup_only)])
+    def get_folders(path: Optional[str] = None) -> dict:
+        """The folders in *path* on this computer, for the data folder picker:
+        names only, to whoever may change the list."""
+        try:
+            return agent_settings.browse(path)
+        except GatewayRefused as refusal:
+            raise _refused(refusal.status, refusal.error_type, str(refusal)) from None
+
+
 def build_hub_app(
     hub: Hub,
     auth: GatewayAuth,
@@ -413,18 +437,7 @@ def build_hub_app(
             return {"events": [], "more": False}
         return history.read(limit, [kind for kind in without.split(",") if kind])
 
-    @app.get("/hub/agent-settings")
-    def get_agent_settings(request: Request, who: str = Depends(operator)) -> dict:
-        """What an agent started on this hub computer may be given beyond its own
-        folder: the data folders, the allowed sites, the usable connectors,
-        and whether the start form offers them (`fibsem.hub.agent_settings`)."""
-        return {**agent_settings.read(hub), "at_this_pc": _sets_up(auth, request)}
-
-    @app.get("/hub/folders", dependencies=[Depends(setup_only)])
-    def get_folders(path: Optional[str] = None) -> dict:
-        """The folders in *path* on this computer, for the data folder picker:
-        names only, to whoever may change the list."""
-        return _act(lambda: agent_settings.browse(path))
+    _add_agent_settings_reads(app, hub, auth, operator, setup_only)
 
     @app.put("/hub/agent-settings", dependencies=[Depends(setup_only)])
     def put_agent_settings(body: Dict[str, Any], who: str = Depends(operator)):

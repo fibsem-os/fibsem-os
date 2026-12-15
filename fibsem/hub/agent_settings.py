@@ -192,6 +192,27 @@ def save(hub: Hub, body: Any) -> Dict[str, Any]:
     return read(hub)
 
 
+def _is_offered(now: Dict[str, Any], folders: bool, code: bool) -> None:
+    """Refuses a folder or connectors, or code execution, while the Hub's
+    Settings (*now*) don't offer them."""
+    if folders and not now["offered"]:
+        raise GatewayRefused(
+            403,
+            "not_offered",
+            "A folder and connectors are not switched on for agents on this hub "
+            "computer. They are switched on in the Hub's Settings, at the hub "
+            "computer.",
+        )
+    if code and not now["code_offered"]:
+        raise GatewayRefused(
+            403,
+            "not_offered",
+            "Code execution is not switched on for agents on this hub computer. It "
+            "is switched on in the Hub's Settings, at the hub computer, once the "
+            "sandbox has been tried there.",
+        )
+
+
 def launch(
     hub: Hub, asked: Optional[Dict[str, Any]]
 ) -> Tuple[List[str], Dict[str, Any]]:
@@ -208,22 +229,7 @@ def launch(
     if not (folder or connectors or code or network):
         return [], {}
     now = read(hub)
-    if (folder or connectors) and not now["offered"]:
-        raise GatewayRefused(
-            403,
-            "not_offered",
-            "A folder and connectors are not switched on for agents on this hub "
-            "computer. They are switched on in the Hub's Settings, at the hub "
-            "computer.",
-        )
-    if (code or network) and not now["code_offered"]:
-        raise GatewayRefused(
-            403,
-            "not_offered",
-            "Code execution is not switched on for agents on this hub computer. It "
-            "is switched on in the Hub's Settings, at the hub computer, once the "
-            "sandbox has been tried there.",
-        )
+    _is_offered(now, bool(folder or connectors), code or network)
     args: List[str] = []
     said: Dict[str, Any] = {}
     if code:
