@@ -9,6 +9,7 @@ import os
 
 import pytest
 
+import fibsem.config as cfg
 from fibsem import utils
 from fibsem.autofunctions.autofocus import FocusSweepPass
 from fibsem.fm.acquisition import acquire_image
@@ -35,6 +36,9 @@ CHANNEL = ChannelSettings(
     power=0.2,
     exposure_time=0.1,
 )
+
+
+ARCTIS = os.path.join(cfg.SHIPPED_CONFIG_PATH, "sim-arctis-configuration.yaml")
 
 
 @pytest.fixture
@@ -117,22 +121,23 @@ def _af_settings():
     )
 
 
-def test_fm_autofocus_records_where_it_moved_the_objective(
-    microscope, tmp_path, monkeypatch
-):
-    # The sim's frames can score flat, which records no focus.
-    monkeypatch.setattr("fibsem.fm.calibration.has_peak", lambda scores: True)
+def test_fm_autofocus_records_where_it_moved_the_objective(tmp_path):
+    # The 3D sim, at its focus, so the sweep has a real peak to find.
+    microscope, _ = utils.setup_session(config_path=ARCTIS)
+    objective = microscope.fm.objective
+    objective.move_absolute(objective.focus_position)
     recorder = EventRecorder(microscope, experiment_path=tmp_path)
     try:
         result = run_coarse_fine_autofocus(
             microscope.fm,
             _af_settings(),
-            CHANNEL,
+            microscope.fm.default_channel(),
             path=str(tmp_path / "autofunctions"),
             name="af",
         )
     finally:
         recorder.close()
+        microscope.disconnect()
     (event,) = _recorded(tmp_path, "fm_autofocus")
     payload = event["payload"]
     assert payload["status"] == "completed"

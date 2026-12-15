@@ -1400,8 +1400,9 @@ def _sweep_settings():
 
 def _autofocus_payloads(microscope, monkeypatch, mode):
     _record_tile_positions(microscope, monkeypatch)
-    # The sim's frames score flat, which ends a sweep after its first pass;
-    # these tests are about which passes run.
+    # The plain Demo FM has no 3D scene: its frames are noise and score flat,
+    # which ends a sweep after its first pass. These tests are about which
+    # passes run; the sweep itself is tested on the 3D sim in test_fm_autofocus.
     monkeypatch.setattr("fibsem.fm.calibration.has_peak", lambda scores: True)
     seen = []
     microscope.fm.acquisition_progress_signal.connect(
