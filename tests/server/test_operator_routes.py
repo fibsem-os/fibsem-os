@@ -27,7 +27,7 @@ from fibsem.server import AuthConfig, files
 from fibsem.server.access.levels import AgentLevel
 from fibsem.server.hosting import AppServerHost
 from fibsem.workflows.actions import ACTION, NOTE
-from tests.autolamella.test_select_position_asks import (  # noqa: F401
+from tests.autolamella.test_select_position import (  # noqa: F401
     SETUP,
     _experiment,
     microscope,

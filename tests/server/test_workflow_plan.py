@@ -11,7 +11,7 @@ from fibsem.applications.autolamella.workflows.plan import (
     plan_lamella_run,
 )
 from fibsem.workflows.runner import ITEMS, RunRequest
-from tests.autolamella.test_select_position_asks import (  # noqa: F401
+from tests.autolamella.test_select_position import (  # noqa: F401
     SETUP,
     microscope,
 )
