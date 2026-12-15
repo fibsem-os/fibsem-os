@@ -719,9 +719,9 @@ function RunCard({
     const how = runs && (call.background ? "background" : call.run == null ? "lead waits" : null);
     const now = runs ? runNow(lines) : null;
     return (
-      <div className="col-span-2 my-0.5 flex max-w-[640px] flex-col gap-0.5 text-[13px] text-foreground">
+      <div className="col-span-2 my-1 flex max-w-[640px] flex-col overflow-hidden rounded-md border border-border bg-card text-[13px] text-foreground">
         <button
-          className="-mx-2 grid cursor-pointer grid-cols-[14px_minmax(0,1fr)_auto] items-baseline gap-x-2 rounded-md border-0 bg-transparent px-2 py-1 text-left text-[13px] text-foreground hover:bg-muted/50"
+          className="grid cursor-pointer grid-cols-[14px_minmax(0,1fr)_auto] items-baseline gap-x-2 border-0 bg-transparent px-3 py-1.5 text-left text-[13px] text-foreground hover:bg-muted/50"
           onClick={() => onOpen(call)}
           title="Show this run in the Subagents tab"
         >
@@ -739,11 +739,14 @@ function RunCard({
             {how && <span className="text-muted-foreground">· {how}</span>}
           </span>
         </button>
-        {now && <span className="truncate pl-[22px] text-[12px] text-muted-foreground">{now}</span>}
+        {now && <span className="-mt-1 truncate px-3 pb-1.5 pl-[34px] text-[12px] text-muted-foreground">{now}</span>}
         {answer?.text && (
           <Prose
             text={answer.text}
-            className={cn("pl-[22px] text-[13px]", state.failed ? "text-muted-foreground" : "text-foreground")}
+            className={cn(
+              "-mt-1 px-3 pb-2 pl-[34px] text-[12.5px]",
+              state.failed ? "text-muted-foreground" : "text-foreground/90",
+            )}
           />
         )}
       </div>
