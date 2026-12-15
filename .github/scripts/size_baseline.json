@@ -84,7 +84,7 @@
     "fibsem/applications/autolamella/workflows/tasks/select_position.py::SelectMillingPositionTask._run": 121,
     "fibsem/applications/autolamella/workflows/tasks/undercut.py::MillUndercutTask._run": 101,
     "fibsem/autofunctions/acb.py::run_auto_contrast_brightness": 111,
-    "fibsem/autofunctions/autofocus.py::_auto_focus": 143,
+    "fibsem/autofunctions/autofocus.py::_auto_focus": 139,
     "fibsem/autofunctions/integration.py::adaptive_frame_integration": 115,
     "fibsem/autofunctions/plotting.py::_plot_autofocus_result": 107,
     "fibsem/autofunctions/plotting.py::_plot_brightness_contrast_result": 208,

@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, Optional
 import numpy as np
 
 from fibsem.autofunctions.autofocus import (
+    NO_FOCUS,
     AutoFocusIteration,
     AutoFocusResult,
     has_peak,
@@ -72,10 +73,6 @@ __all__ = [
 if TYPE_CHECKING:
     from fibsem.fm.microscope import FluorescenceMicroscope
     from fibsem.fm.structures import ChannelSettings, ZParameters
-
-
-# What a sweep with flat scores says.
-NO_FOCUS = "no focus found: the scores were flat over the range searched"
 
 
 def run_autofocus(

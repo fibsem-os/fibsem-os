@@ -14,6 +14,7 @@ from fibsem import acquire
 from fibsem.alignment import AlignmentSubsystem, multi_step_alignment_v2
 from fibsem.alignment.coincidence import check_coincidence
 from fibsem.autofunctions.autofocus import (
+    NO_FOCUS,
     AutoFocusSettings,
     FocusSweepPass,
     run_auto_focus,
@@ -181,9 +182,31 @@ def _focus_settings():
     )
 
 
+def _scene_at(microscope, off: float) -> None:
+    """The sim's noise-free sample scene, the electron beam *off* from its focus:
+    the same scores every run."""
+    microscope.system.sim["sample"] = {
+        "enabled": True,
+        "seed": 3,
+        "noise_sigma": 0.0,
+        "noise_fraction": 0.0,
+        "charging": 0.0,
+    }
+    microscope._connection.setup_sample_scene()
+    focus = microscope._connection.scene_focus(BeamType.ELECTRON, here=True)
+    microscope.electron.working_distance.value = focus + off
+
+
+def _through_focus():
+    return AutoFocusSettings(
+        passes=[FocusSweepPass(search_range=50e-6, step_size=5e-6)]
+    )
+
+
 def test_an_autofocus_records_the_working_distance_it_left(microscope, recorded):
+    _scene_at(microscope, 10e-6)
     result = run_auto_focus(
-        microscope, BeamType.ELECTRON, hfw=100e-6, settings=_focus_settings()
+        microscope, BeamType.ELECTRON, hfw=100e-6, settings=_through_focus()
     )
 
     (focus,) = recorded("autofocus")
@@ -201,6 +224,26 @@ def test_an_autofocus_records_the_working_distance_it_left(microscope, recorded)
     assert focus["hfw"] == pytest.approx(100e-6)
     assert focus["status"] == "completed"
     assert focus["path"] is None, "nothing saved without a path"
+
+
+def test_a_flat_sweep_is_recorded_as_no_focus_and_puts_the_working_distance_back(
+    microscope, recorded
+):
+    """2 mm from focus every probe image is equally soft. It used to answer
+    completed, at whichever noisy frame scored highest."""
+    _scene_at(microscope, 2e-3)
+    start = microscope.electron.working_distance.value
+
+    result = run_auto_focus(
+        microscope, BeamType.ELECTRON, hfw=100e-6, settings=_through_focus()
+    )
+
+    assert result.found is False
+    assert result.working_distance == pytest.approx(start)
+    assert microscope.electron.working_distance.value == pytest.approx(start)
+    assert result.check()["verdict"] == "doubtful"
+    (focus,) = recorded("autofocus")
+    assert (focus["status"], focus["error"]) == ("failed", NO_FOCUS)
 
 
 def test_an_autofocus_given_a_path_saves_its_run_and_says_where(
