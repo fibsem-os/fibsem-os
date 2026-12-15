@@ -18,14 +18,24 @@ import { api, ApiError, ownApi, ReachedProvider, useApi } from "@/lib/api";
 import * as fmt from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { plain } from "@/lib/markdown";
-import { AgentCard, Field, FIELD, notReady, StartForm, type AgentState, title } from "@/pages/gateway/AgentCard";
+import {
+  AgentCard,
+  Field,
+  FIELD,
+  LastSession,
+  notReady,
+  type Session,
+  StartForm,
+  type AgentState,
+  title,
+} from "@/pages/gateway/AgentCard";
 import { History } from "@/pages/gateway/History";
 import { SetupAt } from "@/pages/agent/Connectors";
 import { AppCard, type DeviceServerState, type GatewayState } from "@/pages/Gateway";
 import { keyOf } from "@/pages/gateway/RemotePair";
 import { AgentSettingsPart, type Given, GivenFields } from "@/pages/hub/Given";
 import { HubSessions } from "@/pages/hub/Sessions";
-import { agentPagePath, askedOfHub, type Go, hubPath, type Tab } from "@/pages/hub/paths";
+import { agentPagePath, type Ask, askedOfHub, type Go, hubPath, type Tab } from "@/pages/hub/paths";
 import {
   type Colour,
   colour,
@@ -341,10 +351,18 @@ function InstrumentScope({
   );
 }
 
-function InstrumentCards({ instrument, simulated }: { instrument: Instrument; simulated: boolean }) {
+function InstrumentCards({
+  instrument,
+  simulated,
+  ask,
+}: {
+  instrument: Instrument;
+  simulated: boolean;
+  ask?: { what: Ask; at: number } | null;
+}) {
   return (
     <InstrumentScope instrument={instrument} simulated={simulated}>
-      <InstrumentParts instrument={instrument} />
+      <InstrumentParts key={ask?.at} instrument={instrument} ask={ask?.what} />
     </InstrumentScope>
   );
 }
@@ -357,7 +375,7 @@ const PARTS: [Part, string][] = [
 
 /** An instrument as its gateway shows itself: what runs now with what its
  * gateway says of itself beside it, and its history. All read through the Hub. */
-function InstrumentParts({ instrument }: { instrument: Instrument }) {
+function InstrumentParts({ instrument, ask }: { instrument: Instrument; ask?: Ask }) {
   const reach = useApi();
   const [part, setPart] = useState<Part>("now");
   const appRunning = instrument.gateway?.mode === "running";
@@ -375,6 +393,22 @@ function InstrumentParts({ instrument }: { instrument: Instrument }) {
   // its own card, with its start form.
   const agentRunning = !!agent.data?.running;
   const open = agentPagePath(instrument.name);
+  // The last session run from this hub computer, when it is newer than the
+  // microscope computer's own: its record is here, so it is resumed here.
+  const fromHub = useQuery({
+    queryKey: ["hub/sessions", "last", instrument.name],
+    queryFn: () => ownApi<{ sessions: HubRunSession[] }>("/hub/sessions?limit=20"),
+    enabled: agent.data !== undefined && !agentRunning,
+    staleTime: 10_000,
+  });
+  const theirs = agent.data?.sessions.find((s) => s.ended != null);
+  const ours = fromHub.data?.sessions.find(
+    (s) => s.instrument === instrument.name && s.runs_on === "hub" && s.ended != null,
+  );
+  const lastHere =
+    ours && (!theirs || (ours.started ?? "") > (theirs.started ?? "")) ? (
+      <HubLastSession session={ours} ask={ask === "resume"} />
+    ) : undefined;
   return (
     <>
       <Tabs label="Instrument" items={PARTS} value={part} onChange={setPart} rule />
@@ -385,14 +419,14 @@ function InstrumentParts({ instrument }: { instrument: Instrument }) {
               <>
                 <Card className="flex flex-col divide-y divide-border py-0">
                   <InstrumentApp instrument={instrument} rows />
-                  {agentRunning && <AgentCard appRunning rows open={open} />}
+                  {agentRunning && <AgentCard appRunning rows open={open} ask={ask} />}
                 </Card>
-                {!agentRunning && <AgentCard appRunning />}
+                {!agentRunning && <AgentCard appRunning ask={ask} lastLine={lastHere} />}
               </>
             ) : (
               <>
                 <InstrumentApp instrument={instrument} />
-                <AgentCard appRunning={false} open={open} />
+                <AgentCard appRunning={false} open={open} ask={ask} lastLine={lastHere} />
               </>
             )}
           </div>
@@ -406,6 +440,23 @@ function InstrumentParts({ instrument }: { instrument: Instrument }) {
         />
       )}
     </>
+  );
+}
+
+/** A session in the Hub's list (`fibsem.hub.sessions`), as far as the
+ * instrument page needs it. */
+interface HubRunSession extends Session {
+  instrument: string | null;
+  runs_on: "hub" | "pc";
+}
+
+/** The instrument's last session when it ran from this hub computer, and
+ * Resume: carried on here, as the Sessions page does. */
+function HubLastSession({ session, ask }: { session: HubRunSession; ask?: boolean }) {
+  return (
+    <ReachedProvider value={{ prefix: "/hub/agents", pc: "this hub computer" }}>
+      <LastSession session={session} ready={null} ask={ask} path="/resume" where="from this hub computer" />
+    </ReachedProvider>
   );
 }
 
@@ -579,10 +630,12 @@ function InstrumentView({
   instrument,
   simulator,
   onRemoved,
+  ask,
 }: {
   instrument: Instrument;
   simulator: HubState["simulator"];
   onRemoved: () => void;
+  ask?: { what: Ask; at: number } | null;
 }) {
   const simulated = simulator?.name === instrument.name;
   const stop = useSimulator();
@@ -620,7 +673,7 @@ function InstrumentView({
               Its gateway is a different version from this Hub ({instrument.api_version}): update the older one.
             </p>
           )}
-          <InstrumentCards key={instrument.name} instrument={instrument} simulated={simulated} />
+          <InstrumentCards key={instrument.name} instrument={instrument} simulated={simulated} ask={ask} />
         </>
       )}
     </>
@@ -1229,6 +1282,8 @@ export function HubPage() {
   const [tab, setTab] = useState<Tab>(asked.tab);
   const [picked, setPicked] = useState<string | null>(asked.instrument);
   const [adding, setAdding] = useState(asked.add === "instrument");
+  // What the instrument page opens asking, from the sidebar's menu.
+  const [ask, setAsk] = useState<{ what: Ask; at: number } | null>(null);
   const [addingAgent, setAddingAgent] = useState(asked.add === "agent");
   const [stopped, setStopped] = useState<number | null>(null);
   const hub = useQuery({
@@ -1258,6 +1313,7 @@ export function HubPage() {
   if (stopped !== null) return <Stopped at={stopped / 1000} />;
   const go = (to: Go) => {
     if ("add" in to) return to.add === "agent" ? setAddingAgent(true) : setAdding(true);
+    setAsk(to.ask ? { what: to.ask, at: Date.now() } : null);
     if (to.instrument) setPicked(to.instrument);
     if (to.overview) setPicked(null);
     setTab(to.tab);
@@ -1285,6 +1341,7 @@ export function HubPage() {
                 instrument={instrument}
                 simulator={hub.data?.simulator ?? null}
                 onRemoved={() => setPicked(null)}
+                ask={ask}
               />
             ) : instruments.length > 0 ? (
               <HubOverview

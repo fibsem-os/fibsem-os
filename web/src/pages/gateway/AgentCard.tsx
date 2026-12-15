@@ -513,7 +513,18 @@ function Start({
 /** The running agent in one row (its goal, what it runs with, Open and End),
  * with the app's Agent page for the rest:
  * what it is doing, and its questions, live there. */
-function Run({ running, noApp, open }: { running: Running; noApp?: boolean; open?: string }) {
+function Run({
+  running,
+  noApp,
+  open,
+  ask,
+}: {
+  running: Running;
+  noApp?: boolean;
+  open?: string;
+  /** Opens with End's confirmation showing. */
+  ask?: boolean;
+}) {
   const api = useApi();
   const { prefix } = useReached();
   const client = useQueryClient();
@@ -525,7 +536,7 @@ function Run({ running, noApp, open }: { running: Running; noApp?: boolean; open
     enabled: running.state === "running" && !prefix,
     retry: false,
   });
-  const [confirm, setConfirm] = useState(false);
+  const [confirm, setConfirm] = useState(!!ask);
   const end = useMutation({
     mutationFn: () => api<AgentState>("/gateway/agent/end", { method: "POST", body: "{}" }),
     onSuccess: (answer) => {
@@ -635,13 +646,29 @@ function ConnectedAgent({ connected }: { connected: Connected }) {
 }
 
 /** The last session, and Resume when it can carry on. */
-function LastSession({ session, ready }: { session: Session; ready: string | null }) {
-  const [open, setOpen] = useState(false);
+export function LastSession({
+  session,
+  ready,
+  ask,
+  path,
+  where,
+}: {
+  session: Session;
+  ready: string | null;
+  /** Opens with its resume form showing. */
+  ask?: boolean;
+  /** Where it is resumed, when not at the gateway (`ResumeForm`). */
+  path?: string;
+  /** Where it ran, in a few words, when that is not this computer. */
+  where?: string;
+}) {
+  const [open, setOpen] = useState(!!ask);
   const canResume = !!session.session_id && !session.cannot_resume;
   return (
     <div className="flex flex-col gap-1 border-t border-border pt-2.5 text-[13px] text-muted-foreground">
       <span>
-        Last session {fmt.when(session.started)}: {session.playbook ?? "no playbook"}, {session.ended}
+        Last session{where && ` ${where}`} {fmt.when(session.started)}: {session.playbook ?? "no playbook"},{" "}
+        {session.ended}
         {session.spent_usd != null && `, ${dollars(session.spent_usd)}`}
         {canResume && !open && (
           <>
@@ -655,7 +682,7 @@ function LastSession({ session, ready }: { session: Session; ready: string | nul
           </>
         )}
       </span>
-      {open && <ResumeForm session={session} ready={ready} onDone={() => setOpen(false)} />}
+      {open && <ResumeForm session={session} ready={ready} onDone={() => setOpen(false)} path={path} />}
     </div>
   );
 }
@@ -667,6 +694,8 @@ export function AgentCard({
   defaults,
   rows,
   open,
+  ask,
+  lastLine,
 }: {
   appRunning: boolean;
   appStarting?: boolean;
@@ -675,6 +704,10 @@ export function AgentCard({
   rows?: boolean;
   /** Where Open goes: its Agent page, read through the Hub. */
   open?: string;
+  /** What it opens asking: End's confirmation, or the resume form. */
+  ask?: "end" | "resume";
+  /** The last session line to show in place of this computer's own. */
+  lastLine?: ReactNode;
 }) {
   const api = useApi();
   const agent = useQuery({
@@ -691,7 +724,7 @@ export function AgentCard({
       <div className="flex flex-col gap-2 py-2.5">
         <LeftoverHost state={state} />
         {agent.error && <p className="m-0 text-[13px] text-destructive">{(agent.error as Error).message}</p>}
-        <Run running={state.running} noApp={!appRunning || appStarting} open={open} />
+        <Run running={state.running} noApp={!appRunning || appStarting} open={open} ask={ask === "end"} />
       </div>
     );
     if (rows) return <PartRow label="Agent">{row}</PartRow>;
@@ -717,7 +750,10 @@ export function AgentCard({
       {state && (
         <>
           <Start state={state} appRunning={appRunning} appStarting={appStarting} defaults={defaults} />
-          {last && <LastSession session={last} ready={notReady(state, appRunning, appStarting)} />}
+          {lastLine ??
+            (last && (
+              <LastSession session={last} ready={notReady(state, appRunning, appStarting)} ask={ask === "resume"} />
+            ))}
         </>
       )}
     </Card>

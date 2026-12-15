@@ -30,7 +30,11 @@ const TABS: Tab[] = ["instruments", "sessions", "pairing", "customise", "setting
 /** Where the Hub's sidebar leads: a part of the Hub's page (an instrument's,
  * with its name; the overview of all of them with *overview*), or one of its
  * two New forms. */
-export type Go = { tab: Tab; instrument?: string; overview?: boolean } | { add: "instrument" | "agent" };
+export type Go = { tab: Tab; instrument?: string; overview?: boolean; ask?: Ask } | { add: "instrument" | "agent" };
+
+/** What an instrument's page opens asking, from its sidebar menu: End's
+ * confirmation, or the form that resumes its last session. */
+export type Ask = "end" | "resume";
 
 /** The Hub's page, opened at *to*. */
 export function hubPath(to: Go): string {

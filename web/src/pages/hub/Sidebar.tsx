@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 import { Choice } from "@/pages/Events";
 import { Field, FIELD } from "@/pages/gateway/AgentCard";
 import { type Given, givenWords } from "@/pages/hub/Given";
-import { agentPagePath, type Go, sessionPagePath, type Tab } from "@/pages/hub/paths";
+import { agentPagePath, type Ask, type Go, sessionPagePath, type Tab } from "@/pages/hub/paths";
 
 export interface Piece {
   status: string;
@@ -374,7 +374,8 @@ function RenameSession({ sessionId, current, onClose }: { sessionId: string; cur
 
 /** An instrument's row: it opens the instrument; its agent's Agent page is
  * one click away, and the menu (the … button, or a right click) renames the
- * session of an agent on this hub computer. */
+ * session of an agent on this hub computer, or opens the instrument's page at
+ * End's confirmation or at the form that resumes its last session. */
 function InstrumentRow({
   instrument: i,
   agent,
@@ -386,16 +387,22 @@ function InstrumentRow({
   agent?: HubPcAgent;
   lost?: HubPcAgent;
   picked: boolean;
-  open: () => void;
+  open: (ask?: Ask) => void;
 }) {
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const [renaming, setRenaming] = useState(false);
   const named = agent && agent.state !== "ended" ? agent : undefined;
+  const usable = !!(i.paired && i.reachable);
+  const running = !!(named || i.agent);
+  const pick = (what: () => void) => () => {
+    setMenu(null);
+    what();
+  };
   return (
     <div
       className={cn(ROW, (picked || menu) && "bg-accent text-foreground")}
       onContextMenu={(event) => {
-        if (!named) return;
+        if (!usable) return;
         event.preventDefault();
         setMenu({ x: event.clientX, y: event.clientY });
       }}
@@ -403,7 +410,7 @@ function InstrumentRow({
       <button
         aria-current={picked ? "page" : undefined}
         title={agent ? about(agent) : (i.agent?.goal ?? undefined)}
-        onClick={open}
+        onClick={() => open()}
         className={ROW_MAIN}
       >
         <Dot colour={colour(i)} />
@@ -418,10 +425,10 @@ function InstrumentRow({
           )}
         </span>
       </button>
-      {named && (
+      {usable && (
         <button
           title="More"
-          aria-label={`More for ${i.name}'s agent`}
+          aria-label={`More for ${i.name}`}
           aria-haspopup="menu"
           onClick={(event) => {
             const box = event.currentTarget.getBoundingClientRect();
@@ -442,18 +449,22 @@ function InstrumentRow({
           <MessageSquare size={13} />
         </a>
       )}
-      {menu && named && (
+      {menu && (
         <MenuAt at={menu} onClose={() => setMenu(null)}>
-          <button
-            role="menuitem"
-            className={MENU_ITEM}
-            onClick={() => {
-              setMenu(null);
-              setRenaming(true);
-            }}
-          >
-            Rename
-          </button>
+          {named && (
+            <button role="menuitem" className={MENU_ITEM} onClick={pick(() => setRenaming(true))}>
+              Rename
+            </button>
+          )}
+          {running ? (
+            <button role="menuitem" className={MENU_ITEM} onClick={pick(() => open("end"))}>
+              End…
+            </button>
+          ) : (
+            <button role="menuitem" className={MENU_ITEM} onClick={pick(() => open("resume"))}>
+              Resume…
+            </button>
+          )}
         </MenuAt>
       )}
       {renaming && named && (
@@ -837,7 +848,7 @@ export function HubSidebar({
                 agent={agent}
                 lost={lost}
                 picked={current.instrument === i.name}
-                open={() => go({ tab: "instruments", instrument: i.name })}
+                open={(ask) => go({ tab: "instruments", instrument: i.name, ask })}
               />
             );
           })}
