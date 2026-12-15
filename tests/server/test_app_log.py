@@ -67,6 +67,32 @@ def test_the_tail_reads_only_the_end_of_a_long_log(tmp_path, monkeypatch):
     assert out["truncated"] is False
 
 
+def test_older_until_pages_back_through_the_whole_log(tmp_path, monkeypatch):
+    monkeypatch.setattr(log_tail, "TAIL_BYTES", 50_000)
+    log = _a_long_log(tmp_path / "logfile.jsonl", count=3000)
+    seen, until, reads = set(), None, 0
+    while True:
+        out = log_tail.read_json_log(log, until=until, lines=400)
+        seen.update(r["time"] for r in out["records"])
+        reads += 1
+        if "older_until" not in out:
+            break
+        assert out["older_until"] == out["records"][0]["time"]
+        until = datetime.fromisoformat(out["older_until"])
+    # every record, a page at a time, the first page the tail
+    assert len(seen) == 3000
+    assert 8 <= reads <= 20
+
+
+def test_a_read_from_the_start_of_the_file_has_no_older_page(tmp_path):
+    log = _a_long_log(tmp_path / "logfile.jsonl", count=50)
+    assert "older_until" not in log_tail.read_json_log(log)
+    since = T0 + timedelta(seconds=10)
+    # within an asked window, a cut answer pages back toward its start
+    out = log_tail.read_json_log(log, since=since, lines=5)
+    assert out["older_until"] == out["records"][0]["time"]
+
+
 def test_a_window_deep_in_the_file(tmp_path):
     log = _a_long_log(tmp_path / "logfile.jsonl")
     since, until = T0 + timedelta(seconds=5000), T0 + timedelta(seconds=5009)

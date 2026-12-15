@@ -211,11 +211,13 @@ def read_json_log(
     The latest *lines* records are kept when more match. ``truncated`` says
     records were dropped, by that cap or the byte cap; ``read_from`` is the
     time of the first line the read looked at, so a tail that found nothing
-    says how far back it looked.
+    says how far back it looked. ``older_until``, when there may be older
+    lines than these, is the ``until`` that reads the page before: the first
+    record's time, so a line or two at that time may come again.
 
     With no window and a filter, the whole file is read: a call's lines may be
     anywhere in it, and it is rolled over at a bounded size. With neither, it
-    is the tail.
+    is the tail, or with only *until* the stretch of file before it.
     """
     keep = keep or LogFilter()
     minimum = LEVELS[level] if level else 0
@@ -227,7 +229,8 @@ def read_json_log(
         if since is not None:
             start = _offset_before(f, size, since, _json_time)
         elif keep.empty:
-            start = max(0, size - TAIL_BYTES)
+            end = size if until is None else _offset_before(f, size, until, _json_time)
+            start = max(0, end - TAIL_BYTES)
         else:
             start = 0
         f.seek(start)
@@ -252,7 +255,13 @@ def read_json_log(
                 continue
             matched += 1
             kept.append(_json_record(line, time))
-    return _capped(list(kept), matched, read_from)
+    answer = _capped(list(kept), matched, read_from)
+    # Older lines may be there when some were dropped, or when the read began
+    # part way into the file with no start asked for.
+    if answer["truncated"] or (since is None and start > 0):
+        first = answer["records"][0]["time"] if answer["records"] else None
+        answer["older_until"] = first or answer["read_from"]
+    return answer
 
 
 def run_window(

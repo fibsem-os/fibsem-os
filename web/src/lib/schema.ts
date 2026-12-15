@@ -1431,6 +1431,7 @@ export interface components {
         };
         LogRead: {
             level: string | null;
+            older_until: string | null;
             read_from: string | null;
             records: components["schemas"]["LogRecord"][];
             since: string | null;
