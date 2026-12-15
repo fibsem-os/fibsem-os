@@ -140,6 +140,75 @@ def test_a_line_from_before_tools_were_named_is_read_from_its_words():
     assert "model_s" not in found["lead"] and found["notes"]
 
 
+def test_a_subagents_microscope_time_never_outlasts_its_run():
+    # A worker of 60 s: two moves side by side, and a mill its run ended
+    # without answering (stopped), which once ran on to the window's end.
+    entries = [
+        _step(1, 0, "Agent", subagent="fibsem-worker"),
+        _step(2, 5, "stage_stable_move", run=1),
+        _step(3, 5, "stage_vertical_move", run=1),
+        _done(4, 15, 2, 10.0, run=1),
+        _done(5, 15, 3, 10.0, run=1),
+        _step(6, 20, "milling_run_stage", run=1),
+        _done(7, 60, 1, 60.0),
+        _turn(8, 70, 70.0),
+    ]
+    found = time_use.summarise(entries, until=_at(5000))
+    (worker,) = found["subagents"]
+    assert worker["wall_s"] == 60
+    assert worker["microscope_s"] == 50  # 10 s of moves side by side, 40 s of mill
+    assert worker["microscope_s"] <= worker["wall_s"]
+
+
+def test_a_step_its_run_ended_without_answering_ends_with_the_run():
+    # The first run stopped mid mill at 100 s; a resumed run hours later.
+    entries = [
+        _step(1, 0, "milling_run_stage", ended=True, _ended_at=_at(100)),
+        _step(2, 100, "item_get"),
+        _done(3, 101, 2, 1.0),
+        _step(4, 7200, "beam_acquire_image"),
+        _done(5, 7210, 4, 10.0),
+    ]
+    found = time_use.summarise(entries, until=_at(7210))
+    assert found["lead"]["microscope_s"] == 110
+
+
+def test_a_subagent_in_the_background_is_not_the_leads_tool_time():
+    # The lead works for 100 s while a background worker runs 90 s of it.
+    entries = [
+        _step(1, 0, "Agent", subagent="fibsem-worker", background=True),
+        _step(2, 10, "stage_stable_move", run=1),
+        _done(3, 30, 2, 20.0, run=1),
+        _step(4, 40, "item_get"),
+        _done(5, 50, 4, 10.0),
+        _done(6, 90, 1, 90.0),
+        _turn(7, 100, 100.0),
+    ]
+    found = time_use.summarise(entries, until=_at(100))
+    lead = found["lead"]
+    assert lead["tools_s"] == 10 and lead["model_s"] == 90
+    assert lead["subagents_s"] == 90
+    assert found["subagents"][0]["microscope_s"] == 20
+
+
+def test_the_page_never_sees_when_an_unanswered_step_ended(client, tmp_path):
+    lines = [
+        {
+            "seq": 1,
+            "kind": "step",
+            "verb": "Called",
+            "text": "x",
+            "tool": "x",
+            "age_s": 60,
+        },
+        {"seq": 1, "kind": "said", "text": "back", "age_s": 0},
+    ]
+    client.post("/app/agent/transcript", json={"session_id": "s2", "entries": lines})
+    shown = client.get("/app/agent/transcript").json()["entries"]
+    step = next(e for e in shown if e["kind"] == "step")
+    assert step["ended"] is True and "_ended_at" not in step
+
+
 @pytest.fixture
 def client(tmp_path):
     (tmp_path / "exp").mkdir()

@@ -213,19 +213,26 @@ def _runs(entries: List[Dict[str, Any]]) -> None:
     """One session's *entries*, in file order, numbered apart by run: a line
     numbered no higher than one before it starts a new run, whose numbers then
     follow on from the run before. A step a run ended without answering gets
-    ``ended``; the last run's steps may still be running."""
+    ``ended``, and ``_ended_at``, the time of its run's last line (for the time
+    use, never shown); the last run's steps may still be running."""
     offset, top, steps, answered = 0, 0, [], set()
+    last_at = None
 
     def close() -> None:
         for step in steps:
             if step["seq"] not in answered:
                 step["ended"] = True
+                if last_at is not None:
+                    step["_ended_at"] = last_at
 
     for entry in entries:
         seq = entry.get("seq")
         if isinstance(seq, int) and seq + offset <= top:
             close()
             offset, steps, answered = top, [], set()
+        at = entry.get("_at")
+        if at is not None and (last_at is None or at > last_at):
+            last_at = at
         for key in _NUMBERS:
             if isinstance(entry.get(key), int):
                 entry[key] += offset
@@ -299,9 +306,9 @@ def _read_all(folder: Union[Path, Sequence[Path]]) -> List[Dict[str, Any]]:
 
 
 def _public(entries: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """*entries* oldest first, without their ``_at``."""
+    """*entries* oldest first, without their own keys (``_at``, ``_ended_at``)."""
     entries = sorted(entries, key=lambda e: e["_at"])
-    return [{k: v for k, v in e.items() if k != "_at"} for e in entries]
+    return [{k: v for k, v in e.items() if not k.startswith("_")} for e in entries]
 
 
 def read(

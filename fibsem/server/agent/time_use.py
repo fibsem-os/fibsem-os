@@ -20,7 +20,13 @@ site, by the times on its own notes.
   wake-up, or waiting on the operator.
 
 Tools can run side by side, so a turn's tool time is the time any tool was
-running, and the categories can add up to more than it.
+running, and the categories can add up to more than it. A category's time is
+the time any of its tools was running, never more than the window.
+
+A subagent in the background runs while the lead carries on, so its call is
+not the lead's tool time: it counts in the lead's subagents, not against the
+model. A subagent's own steps are cut to its run, and a step its run ended
+without answering ends with the run's last line, not at the window's end.
 """
 
 from collections import Counter
@@ -127,11 +133,12 @@ def _seconds(interval: Interval) -> float:
 
 
 def _split(steps: List[Dict[str, Any]]) -> Dict[str, float]:
-    """Seconds by category of *steps* (each with its ``span``)."""
-    found: Dict[str, float] = dict.fromkeys(CATEGORIES, 0.0)
+    """Seconds by category of *steps* (each with its ``span``): the time any
+    of the category's tools was running."""
+    spans: Dict[str, List[Interval]] = {kind: [] for kind in CATEGORIES}
     for step in steps:
-        found[category(step["name"])] += _seconds(step["span"])
-    return found
+        spans[category(step["name"])].append(step["span"])
+    return {kind: _union(found) for kind, found in spans.items()}
 
 
 def _rounded(values: Dict[str, float]) -> Dict[str, float]:
@@ -166,13 +173,15 @@ def summarise(
     for line in entries:
         if line["kind"] != "step" or not isinstance(line.get("seq"), int):
             continue
-        ended = answers.get(line["seq"])
-        took = ended.get("took_s") if ended else None
-        if took is None:
-            # Still running, or ended unanswered: up to the window's end.
-            finish = end if ended is None else ended["_at"]
+        reply = answers.get(line["seq"])
+        if reply is None:
+            # Ended unanswered: with its run's last line. Still running: up
+            # to the window's end.
+            finish = line.get("_ended_at") or end
+        elif reply.get("took_s") is None:
+            finish = reply["_at"]
         else:
-            finish = line["_at"] + timedelta(seconds=float(took))
+            finish = line["_at"] + timedelta(seconds=float(reply["took_s"]))
         span = _clip((line["_at"], max(finish, line["_at"])), window)
         if span is None:
             continue
@@ -184,7 +193,18 @@ def summarise(
                 "subagent": line.get("subagent"),
             }
         )
+    # A subagent's own steps fall inside its run.
+    calls = {s["seq"]: s["span"] for s in steps if s["name"] in SUBAGENT_TOOLS}
+    steps = [
+        {**s, "span": _clip(s["span"], calls[s["run"]])} if s.get("run") in calls else s
+        for s in steps
+    ]
+    steps = [s for s in steps if s["span"] is not None]
     lead = [s for s in steps if s.get("run") is None]
+    # What the lead waited on: a subagent in the background it did not.
+    waited = [
+        s for s in lead if not (s["name"] in SUBAGENT_TOOLS and s.get("background"))
+    ]
 
     turns = []
     for line in entries:
@@ -197,7 +217,7 @@ def summarise(
                 turns.append(span)
     seconds = _seconds(window)
     tools = _split(lead)
-    busy = _union(s["span"] for s in lead)
+    busy = _union(s["span"] for s in waited)
     answer: Dict[str, Any] = {
         "since": start.isoformat(),
         "until": end.isoformat(),
@@ -286,6 +306,7 @@ def summarise(
     ]
     if sum(tools.values()) > busy + 1:
         answer["notes"].append(
-            "Some tools ran side by side: the categories add up to more than tools_s."
+            "Some tools ran side by side, or subagents in the background: the "
+            "categories add up to more than tools_s."
         )
     return answer
