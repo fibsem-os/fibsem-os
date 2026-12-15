@@ -164,7 +164,7 @@ function DeviceCard({
     return (
       <Card className="flex items-center gap-2 py-3 opacity-60">
         <CardTitle>{slot.title}</CardTitle>
-        <span className="ml-auto text-xs text-muted-foreground">Not Available</span>
+        <span className="ml-auto text-xs text-muted-foreground">Unavailable</span>
       </Card>
     );
   const v = values?.values ?? {};

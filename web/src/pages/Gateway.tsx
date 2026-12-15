@@ -6,6 +6,7 @@ import { Card, CardTitle, PartRow } from "@/components/ui/card";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { api, getToken, ownApi, useApi, useReached } from "@/lib/api";
 import * as fmt from "@/lib/format";
+import { UNWELL_WORDS } from "@/lib/health";
 import { Connections } from "@/shell/Settings";
 import { cn } from "@/lib/utils";
 import type { Connection } from "@/lib/types";
@@ -55,14 +56,7 @@ interface ServersHealth {
 /** The statuses that need the operator's eye. */
 const UNWELL: Health["status"][] = ["slow", "not_answering", "halted", "fault", "shared", "unknown"];
 
-const HEALTH_WORDS: Partial<Record<Health["status"], string>> = {
-  slow: "Slow",
-  not_answering: "Unavailable",
-  halted: "Halted",
-  fault: "Fault",
-  shared: "Shared",
-  unknown: "Can't tell",
-};
+const HEALTH_WORDS: Partial<Record<Health["status"], string>> = UNWELL_WORDS;
 
 export interface GatewayState {
   device_servers?: DeviceServerState[];

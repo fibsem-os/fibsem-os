@@ -6,6 +6,7 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { MENU_ITEM, MenuAt } from "@/components/ui/menu";
 import { ownApi } from "@/lib/api";
 import * as fmt from "@/lib/format";
+import { UNWELL_WORDS } from "@/lib/health";
 import { cn } from "@/lib/utils";
 import { plain } from "@/lib/markdown";
 import { Choice } from "@/pages/Events";
@@ -59,14 +60,7 @@ export interface HubState {
 }
 
 /** The statuses that need someone's eye, and how each reads. */
-export const UNWELL: Record<string, string> = {
-  slow: "Slow",
-  not_answering: "Unavailable",
-  halted: "Halted",
-  fault: "Fault",
-  shared: "Shared",
-  unknown: "Can't tell",
-};
+export const UNWELL: Record<string, string> = UNWELL_WORDS;
 export type Colour = "ok" | "warn" | "bad" | "hold" | "off";
 
 export function Dot({ colour }: { colour: Colour }) {
@@ -169,7 +163,7 @@ const ROW_ACTION =
 export function instrumentLine(i: Instrument, onHubPc?: HubPcAgent): string {
   if (i.reachable === null) return "Reading…";
   // Its agent here keeps going and asks for the slot again once it answers.
-  if (!i.reachable) return onHubPc ? "Link down, trying again" : "Not Available";
+  if (!i.reachable) return onHubPc ? "Link down, trying again" : "Unavailable";
   if (!i.paired) return "Not paired";
   if (!i.agent && !onHubPc) return "No agent";
   if (onHubPc?.state === "away") return "Link down, trying again";
