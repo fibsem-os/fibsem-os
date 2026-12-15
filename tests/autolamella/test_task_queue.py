@@ -202,7 +202,7 @@ def test_counts_excludes_removed_from_pending_but_not_from_total(queue):
 
     tasks_remaining must drop when work is removed — it is what the failure toast
     tells someone at the instrument is still coming. tasks_total must not:
-    test_hook_run_context_is_a_snapshot_not_a_live_view asserts it is a fixed
+    test_how_a_task_ends asserts it is a fixed
     denominator across the run, and a total that shrank mid-run would contradict
     that. Same reason the timeline header counts Removed toward done — otherwise
     the counter can never reach its total.
