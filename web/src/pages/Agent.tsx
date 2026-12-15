@@ -622,48 +622,48 @@ function TabHeader({
   onOpen?: (call: TranscriptLine) => void;
 }) {
   const state = runState(call, answer, runs, clock);
-  const words = runs
-    ? [
-        `Running ${duration((clock - time(call.t)) / 1000)}`,
-        call.background ? "in the background" : call.run == null ? "the lead waits for it" : null,
-      ]
-    : [
-        state.badge?.text ?? (state.failed ? "Failed" : state.text.split(" · ")[0]),
-        took(answer?.took_s),
-        when(call.t, clock),
-      ];
-  const flagged = state.failed || !!state.badge?.warn;
+  const flag = state.failed ? "Failed" : state.badge?.warn ? state.badge.text : null;
+  const stopped = !runs && !flag && state.text.startsWith("Stopped");
+  const word = runs ? "Running" : (flag ?? (stopped ? "Stopped" : (state.badge?.text ?? "Done")));
+  const colour = runs
+    ? "text-link"
+    : state.failed
+      ? "text-destructive"
+      : flag
+        ? "text-[var(--fibsem-warn-color)]"
+        : stopped
+          ? "text-muted-foreground"
+          : "text-[var(--fibsem-ok-color)]";
+  const length = runs ? duration((clock - time(call.t)) / 1000) : took(answer?.took_s);
+  // Said only when it is not the usual: a run the lead waits for in the
+  // foreground, asked by the lead.
+  const how = runs ? (call.background ? "background" : call.run == null ? "lead waits" : null) : when(call.t, clock);
   return (
     <>
       <span className="font-semibold text-foreground">
         {agentName(call.subagent ?? "")}
-        {call.text && ` · ${call.text}`}
+        {call.text && <span className="font-normal text-muted-foreground"> · {call.text}</span>}
       </span>
-      <span className="text-[12px] text-muted-foreground">
-        <span className={cn(flagged && (state.failed ? "text-destructive" : "text-[var(--fibsem-warn-color)]"))}>
-          {words[0]}
-        </span>
-        {words
-          .slice(1)
-          .filter(Boolean)
-          .map((w) => ` · ${w}`)}
-        {" · asked by "}
-        {parent ? (
-          onOpen ? (
-            <button
-              className="cursor-pointer border-0 bg-transparent p-0 text-left text-[12px] text-link hover:underline"
-              onClick={() => onOpen(parent)}
-              title="Show the run that asked for this one"
-            >
-              {runTitle(parent)}
-            </button>
-          ) : (
-            runTitle(parent)
-          )
-        ) : call.run != null ? (
-          "another run"
-        ) : (
-          "the lead"
+      <span className="flex flex-wrap items-center gap-x-1.5 text-[12px]">
+        {runs && <Loader size={11} className="animate-spin text-link" aria-hidden />}
+        <span className={cn("font-medium", colour)}>{word}</span>
+        {length && <span className="text-foreground tabular-nums">{length}</span>}
+        {how && <span className="text-muted-foreground">· {how}</span>}
+        {parent && (
+          <span className="min-w-0 truncate text-muted-foreground">
+            · from{" "}
+            {onOpen ? (
+              <button
+                className="cursor-pointer border-0 bg-transparent p-0 text-left text-[12px] text-link hover:underline"
+                onClick={() => onOpen(parent)}
+                title={runTitle(parent)}
+              >
+                {agentName(parent.subagent ?? "")}
+              </button>
+            ) : (
+              agentName(parent.subagent ?? "")
+            )}
+          </span>
         )}
       </span>
     </>
