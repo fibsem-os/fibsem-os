@@ -22,7 +22,7 @@ import {
   AgentCard,
   Field,
   FIELD,
-  LastSession,
+  type LastFrom,
   notReady,
   type Session,
   StartForm,
@@ -405,10 +405,16 @@ function InstrumentParts({ instrument, ask }: { instrument: Instrument; ask?: As
   const ours = fromHub.data?.sessions.find(
     (s) => s.instrument === instrument.name && s.runs_on === "hub" && s.ended != null,
   );
-  const lastHere =
-    ours && (!theirs || (ours.started ?? "") > (theirs.started ?? "")) ? (
-      <HubLastSession session={ours} ask={ask === "resume"} />
-    ) : undefined;
+  const lastHere: LastFrom | undefined =
+    ours && (!theirs || (ours.started ?? "") > (theirs.started ?? ""))
+      ? {
+          session: ours,
+          where: "from this hub computer",
+          runsOn: "This hub computer",
+          path: "/resume",
+          reached: { prefix: "/hub/agents", pc: "this hub computer" },
+        }
+      : undefined;
   return (
     <>
       <Tabs label="Instrument" items={PARTS} value={part} onChange={setPart} rule />
@@ -421,12 +427,12 @@ function InstrumentParts({ instrument, ask }: { instrument: Instrument; ask?: As
                   <InstrumentApp instrument={instrument} rows />
                   {agentRunning && <AgentCard appRunning rows open={open} ask={ask} />}
                 </Card>
-                {!agentRunning && <AgentCard appRunning ask={ask} lastLine={lastHere} />}
+                {!agentRunning && <AgentCard appRunning ask={ask} lastFrom={lastHere} />}
               </>
             ) : (
               <>
                 <InstrumentApp instrument={instrument} />
-                <AgentCard appRunning={false} open={open} ask={ask} lastLine={lastHere} />
+                <AgentCard appRunning={false} open={open} ask={ask} lastFrom={lastHere} />
               </>
             )}
           </div>
@@ -452,14 +458,6 @@ interface HubRunSession extends Session {
 
 /** The instrument's last session when it ran from this hub computer, and
  * Resume: carried on here, as the Sessions page does. */
-function HubLastSession({ session, ask }: { session: HubRunSession; ask?: boolean }) {
-  return (
-    <ReachedProvider value={{ prefix: "/hub/agents", pc: "this hub computer" }}>
-      <LastSession session={session} ready={null} ask={ask} path="/resume" where="from this hub computer" />
-    </ReachedProvider>
-  );
-}
-
 /** What the instrument's gateway says of itself, read only: it is set at
  * the microscope computer. */
 function InstrumentAbout({ instrument, state }: { instrument: Instrument; state: GatewayState | undefined }) {

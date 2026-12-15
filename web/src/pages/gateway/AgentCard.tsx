@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardTitle, Facts, PartRow } from "@/components/ui/card";
 import { Prose } from "@/lib/markdown";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { ApiError, api as direct, useApi, useReached } from "@/lib/api";
+import { ApiError, api as direct, type Reached, ReachedProvider, useApi, useReached } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { KnowledgeDialog } from "@/pages/agent/Knowledge";
 import * as fmt from "@/lib/format";
@@ -652,6 +652,7 @@ export function LastSession({
   ask,
   path,
   where,
+  onResume,
 }: {
   session: Session;
   ready: string | null;
@@ -661,8 +662,10 @@ export function LastSession({
   path?: string;
   /** Where it ran, in a few words, when that is not this computer. */
   where?: string;
+  /** Resume takes over the card that holds this line, in place of a form under it. */
+  onResume?: () => void;
 }) {
-  const [open, setOpen] = useState(!!ask);
+  const [open, setOpen] = useState(!!ask && !onResume);
   const canResume = !!session.session_id && !session.cannot_resume;
   return (
     <div className="flex flex-col gap-1 border-t border-border pt-2.5 text-[13px] text-muted-foreground">
@@ -674,7 +677,7 @@ export function LastSession({
           <>
             {" · "}
             <button
-              onClick={() => setOpen(true)}
+              onClick={() => (onResume ? onResume() : setOpen(true))}
               className="cursor-pointer border-0 bg-transparent p-0 text-[13px] text-link hover:underline"
             >
               Resume
@@ -695,7 +698,7 @@ export function AgentCard({
   rows,
   open,
   ask,
-  lastLine,
+  lastFrom,
 }: {
   appRunning: boolean;
   appStarting?: boolean;
@@ -706,10 +709,11 @@ export function AgentCard({
   open?: string;
   /** What it opens asking: End's confirmation, or the resume form. */
   ask?: "end" | "resume";
-  /** The last session line to show in place of this computer's own. */
-  lastLine?: ReactNode;
+  /** The last session to offer in place of this computer's own. */
+  lastFrom?: LastFrom;
 }) {
   const api = useApi();
+  const reached = useReached();
   const agent = useQuery({
     queryKey: ["gateway/agent"],
     queryFn: () => api<AgentState>("/gateway/agent"),
@@ -718,6 +722,7 @@ export function AgentCard({
   const state = agent.data;
   const last = state?.sessions.find((s) => s.ended != null);
   const waiting = state?.running?.state === "waiting";
+  const [resuming, setResuming] = useState(ask === "resume");
   if (state?.running) {
     // Its row says who holds the instrument and since when.
     const row = (
@@ -738,6 +743,30 @@ export function AgentCard({
       </Card>
     );
   }
+  const from: LastFrom | undefined = lastFrom ?? (last ? { session: last } : undefined);
+  const ready = state ? notReady(state, appRunning, appStarting) : null;
+  const canResume = !!from?.session.session_id && !from.session.cannot_resume;
+  if (state && from && canResume && resuming) {
+    const form = (
+      <ResumeForm
+        session={from.session}
+        ready={ready}
+        onDone={() => setResuming(false)}
+        path={from.path}
+        runsOn={from.runsOn ?? title(reached.pc)}
+      />
+    );
+    return (
+      <Card className="flex flex-col gap-3">
+        <div className="flex items-center gap-2">
+          <span aria-hidden className={cn("size-2 rounded-full", "bg-[var(--fibsem-pending-color)]")} />
+          <CardTitle>Resume the last session</CardTitle>
+        </div>
+        <Holder slot={state.slot} />
+        {from.reached ? <ReachedProvider value={{ ...reached, ...from.reached }}>{form}</ReachedProvider> : form}
+      </Card>
+    );
+  }
   return (
     <Card className="flex flex-col gap-3">
       <div className="flex items-center gap-2">
@@ -750,14 +779,25 @@ export function AgentCard({
       {state && (
         <>
           <Start state={state} appRunning={appRunning} appStarting={appStarting} defaults={defaults} />
-          {lastLine ??
-            (last && (
-              <LastSession session={last} ready={notReady(state, appRunning, appStarting)} ask={ask === "resume"} />
-            ))}
+          {from && (
+            <LastSession session={from.session} ready={ready} where={from.where} onResume={() => setResuming(true)} />
+          )}
         </>
       )}
     </Card>
   );
+}
+
+/** A last session from somewhere other than this computer's gateway. */
+export interface LastFrom {
+  session: Session;
+  /** Where it ran, in a few words (`LastSession`). */
+  where?: string;
+  /** What Run on shows while it is resumed. */
+  runsOn?: string;
+  /** Where it is resumed (`ResumeForm`), under `reached`'s prefix. */
+  path?: string;
+  reached?: Partial<Reached>;
 }
 
 /** The start form by itself, for a page that picks the instrument first
@@ -791,6 +831,7 @@ export function ResumeForm({
   onDone,
   path = "/gateway/agent/resume",
   noLevel,
+  runsOn,
 }: {
   session: Session;
   ready: string | null;
@@ -800,6 +841,9 @@ export function ResumeForm({
   /** Where the resume is asked: the gateway's own, or on the Hub's page the
    * Hub's route for a session that ran on the hub computer. */
   path?: string;
+  /** Shown as the start form is, the parts that carry on read only: where
+   * it runs, its playbook and its goal. */
+  runsOn?: string;
 }) {
   const api = useApi();
   const client = useQueryClient();
@@ -838,6 +882,16 @@ export function ResumeForm({
   return (
     <div className="flex flex-col gap-2.5 pt-2 sm:col-span-3">
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+        {runsOn && (
+          <>
+            <Field label="Run on">
+              <span className={cn(FIELD, "text-muted-foreground")}>{runsOn}</span>
+            </Field>
+            <Field label="Playbook">
+              <span className={cn(FIELD, "text-muted-foreground")}>{session.playbook ?? "None"}</span>
+            </Field>
+          </>
+        )}
         {!noLevel && (
           <Field label="Level">
             <select value={level} onChange={(event) => setLevel(event.target.value)} className={FIELD}>
@@ -861,7 +915,15 @@ export function ResumeForm({
           />
         </Field>
       </div>
-      <p className="m-0 text-xs text-muted-foreground">Carries on with the same playbook, goal and folder it had.</p>
+      {runsOn ? (
+        <Field label="Goal" wide>
+          <div className={cn(FIELD, "max-h-64 overflow-y-auto text-muted-foreground")}>
+            {session.goal ? <Prose text={session.goal} /> : "None given"}
+          </div>
+        </Field>
+      ) : (
+        <p className="m-0 text-xs text-muted-foreground">Carries on with the same playbook, goal and folder it had.</p>
+      )}
       {resume.error && (
         <p
           className={cn("m-0 text-[13px]", paired ? "text-[var(--fibsem-semantic-warning-color)]" : "text-destructive")}
