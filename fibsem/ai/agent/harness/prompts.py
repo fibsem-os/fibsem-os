@@ -89,6 +89,12 @@ def system_prompt(
     started on after it, so they are read every turn."""
     warn = playbook.session.deadline_warn_min if playbook is not None else None
     prompt = harness_prompt(work, code, words, warn, extras, servers, grants)
+    if playbook is not None and playbook.session.fibsem_tools == "files":
+        prompt += (
+            "\n- Of the mcp__fibsem__* tools, only "
+            + ", ".join(playbooks.FILE_TOOLS_ONLY)
+            + " are on in this session; the others are off."
+        )
     if playbook is not None and playbook.rules:
         prompt += (
             f"\n\nRules of the {playbook.name} playbook you started on, unless "

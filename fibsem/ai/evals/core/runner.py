@@ -341,9 +341,26 @@ def agent_run(
     return command
 
 
+def refuse_tools_off(case: Case, config: RunConfig) -> None:
+    """Refuse an interactive case on an ablation that takes the fibsem tools
+    away (``fibsem_tools: files``): it works the microscope through them."""
+    if config.ablation is None or not case.data.get("sim_run"):
+        return
+    try:
+        tools = ablations.check(config.ablation, checkout())["fibsem_tools"]
+    except ablations.AblationError as error:
+        raise RunnerError(str(error)) from None
+    if tools != "all":
+        raise RunnerError(
+            f"{case.id} is an interactive case: this ablation has fibsem_tools "
+            f"{tools}, for static cases only."
+        )
+
+
 def run_case(case: Case, repeat: int, config: RunConfig) -> Dict[str, Any]:
     """One run of the agent on *case*; its result, also saved in the run's
     folder."""
+    refuse_tools_off(case, config)
     folder = run_dir(config, case, repeat)
     if folder.exists():
         raise RunnerError(f"{folder} exists: give another --out, or remove it.")

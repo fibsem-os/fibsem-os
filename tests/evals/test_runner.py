@@ -137,6 +137,24 @@ def test_code_mode_runs_the_agent_with_code_in_its_work_folder(
     assert (run / result["ablation"]["file"]).read_text() == path.read_text()
 
 
+def test_an_ablation_with_only_the_file_tools_runs_static_cases_only(
+    home, case, tmp_path, monkeypatch
+):
+    monkeypatch.setenv("EVAL_FAKE_ANSWER", json.dumps(STOP_AT_P3))
+    path = tmp_path / f"code-only{ablations.SUFFIX}"
+    path.write_text(
+        "playbook: fibsem-agent\nset: {session: {mode: code, fibsem_tools: files}}\n"
+    )
+    only = ablations.load(path)
+    result = run_case(case, 1, config(tmp_path, timeout_s=20, ablation=only))
+    assert result["status"] == "answered"
+    assert result["ablation"]["fibsem_tools"] == "files"
+    # an interactive case works the microscope through the tools: refused
+    case.data["sim_run"] = {"scene": "x"}
+    with pytest.raises(runner.RunnerError, match="static cases only"):
+        run_case(case, 2, config(tmp_path, timeout_s=20, ablation=only))
+
+
 def test_run_stops_an_agent_that_never_answers(home, case, tmp_path, monkeypatch):
     monkeypatch.delenv("EVAL_FAKE_ANSWER", raising=False)
     result = run_case(case, 1, config(tmp_path, timeout_s=1))
