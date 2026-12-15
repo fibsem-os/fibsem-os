@@ -18,6 +18,9 @@ optional:
       after_task: >-
         Check the task's result before the lamella goes on (autolamella's
         After every task); take its next task out of the queue while you look.
+        A placement (Setup) or a polish ends with its scored item
+        (review_add with score), whoever decided it: file it now if there
+        is none.
       setup_placement: >-
         Ask the quick reviewer about this placement before you decide, and
         the Verifier where autolamella-lead's The Verifier says.

@@ -805,7 +805,38 @@ def build_agent_review_router(
             added = store.add(session_id, item)
             _record(ADDED, _added_record(added, session_id))
             views.append(store.view(added))
+        _remind_unscored(request, store, views)
         return views[0] if body.items is None else {"items": views}
+
+    def _remind_unscored(
+        request: Request, store: ReviewStore, views: List[Dict[str, Any]]
+    ) -> None:
+        """On each unscored item of *views* for an experiment item whose
+        placement or polish (a kind's task) ended in the session with no
+        scored item filed: a ``reminder`` that says which, since only a scored
+        item counts."""
+        unscored = [v for v in views if not v.get("score") and v.get("item_name")]
+        if not unscored:
+            return
+        session = request.app.state.auth.agent_session or {}
+        with store.lock:
+            items = store.current(session.get("session_id"))
+            known = [k for k in _kinds(request) if k.task_types and not k.per_grid]
+            ended = _reached(_since(session, items), known)
+        filed = {(i["score"], _key(i)) for i in items if i.get("score")}
+        for view in unscored:
+            key = view.get("item_id") or same(view["item_name"])
+            due = [
+                kind
+                for kind in known
+                if (kind.name, key) not in filed
+                and any(
+                    (r.get("item_id") or same(r.get("item_name") or "")) == key
+                    for r in ended.get(kind.name, ())
+                )
+            ]
+            if due:
+                view["reminder"] = due_reminder(view["item_name"], due)
 
     @router.post("/review/{item_id}/close")
     def close_review(request: Request, item_id: str, body: ReviewCloseBody):
@@ -818,6 +849,18 @@ def build_agent_review_router(
         return store.view(closed)
 
     return router
+
+
+def due_reminder(item_name: str, due: Sequence[ScoreKind]) -> str:
+    """What the agent is told when it files an unscored item for *item_name*,
+    which is due a scored item of each of *due* and has none."""
+    named = ", ".join(f"{k.label} (score {k.name})" for k in due)
+    first = due[0].name
+    return (
+        f"{item_name} is due a scored item for {named} and has none yet; this "
+        "item has no score, so it doesn't count, and a missing one counts as a "
+        f"fail. Add one: review_add with score {first} and item_name {item_name}."
+    )
 
 
 def answered_text(

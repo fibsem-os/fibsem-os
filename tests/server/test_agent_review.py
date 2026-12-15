@@ -435,6 +435,37 @@ def test_a_lamella_polished_with_no_scored_item_counts_as_a_fail(server):
     assert polishing["missing"] == ["Lamella 02"]
 
 
+def test_an_unscored_item_for_a_polish_with_no_scored_item_reminds_the_agent(server):
+    agent, _, _, _, fake = server
+    fake.reached = {
+        "milling-polishing": [{"item_id": "id-01", "item_name": "Lamella 01"}],
+        "site-outcome": [{"item_id": "id-01", "item_name": "Lamella 01"}],
+    }
+    said = add(agent, title="Polished to 190 nm", item_name="Lamella 01").json()
+    assert "score milling-polishing" in said["reminder"]
+    assert "score site-outcome" in said["reminder"]
+    assert "Lamella 01" in said["reminder"]
+    # Once one kind is filed, only the other is said.
+    add(agent, title="Polished", item_name="Lamella 01", score="milling-polishing")
+    said = add(agent, title="Pictures", item_name="Lamella 01").json()
+    assert "site-outcome" in said["reminder"]
+    assert "milling-polishing" not in said["reminder"]
+
+
+def test_no_reminder_where_nothing_is_due(server):
+    agent, _, _, _, fake = server
+    fake.reached = {
+        "milling-polishing": [{"item_id": "id-01", "item_name": "Lamella 01"}]
+    }
+    # Another lamella, an item with no lamella, and a scored item.
+    assert "reminder" not in add(agent, title="x", item_name="Lamella 02").json()
+    assert "reminder" not in add(agent, title="x", about="Lamella 01").json()
+    scored = add(
+        agent, title="x", item_name="Lamella 01", score="milling-polishing"
+    ).json()
+    assert "reminder" not in scored
+
+
 def test_which_lamellae_reached_polishing_is_read_from_their_tasks():
     from types import SimpleNamespace as NS
 
