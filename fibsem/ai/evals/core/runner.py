@@ -457,20 +457,7 @@ def run_case(case: Case, repeat: int, config: RunConfig) -> Dict[str, Any]:
                     end(agent, 10)
         result["agent_exit"] = agent.returncode
         result.update(_collect_session(session, folder / "session"))
-        api_error = None if answered else last_api_error(folder / TRANSCRIPT)
-        result["status"] = (
-            OUT_OF_BUDGET
-            if over_budget(result)
-            else "answered"
-            if answered
-            else API_ERROR
-            if api_error
-            else "timeout"
-            if timed_out
-            else "no_answer"
-        )
-        if api_error:
-            result["api_error"] = api_error
+        result.update(_status(result, folder, answered, timed_out))
         if sim_run:
             record = live.record(
                 found_at, home, experiment, folder / live.SIM_RECORD, prepared
@@ -498,6 +485,20 @@ TRANSCRIPT = "session/transcript.jsonl"
 # Tries more for such a run, each after a wait, before its result is kept.
 API_RETRIES = 2
 API_WAIT_S = 60.0
+
+
+def _status(
+    result: Dict[str, Any], folder: Path, answered: bool, timed_out: bool
+) -> Dict[str, Any]:
+    """How the run ended, and the model's error when it couldn't answer."""
+    if over_budget(result):
+        return {"status": OUT_OF_BUDGET}
+    if answered:
+        return {"status": "answered"}
+    error = last_api_error(folder / TRANSCRIPT)
+    if error:
+        return {"status": API_ERROR, "api_error": error}
+    return {"status": "timeout" if timed_out else "no_answer"}
 
 
 def last_api_error(transcript: Path) -> Optional[str]:
