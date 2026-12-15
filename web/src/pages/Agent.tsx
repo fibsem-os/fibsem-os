@@ -702,6 +702,53 @@ function RunCard({
   const state = runState(call, answer, runs, clock);
   const shown = tab || open;
   const follow = useFollowNewest(tab, stepKey(call.session_id, call.seq), lines.length);
+  if (!tab && shared.onOpen) {
+    // In the chat, one line where the lead started it, and its answer once it
+    // gives one; its brief and steps are in the Subagents tab.
+    const onOpen = shared.onOpen;
+    const flag = state.failed ? "Failed" : state.badge?.warn ? state.badge.text : null;
+    const stopped = !runs && !flag && state.text.startsWith("Stopped");
+    const colour = state.failed
+      ? "var(--destructive)"
+      : flag
+        ? "var(--fibsem-warn-color)"
+        : stopped
+          ? "var(--fibsem-text-muted-color)"
+          : "var(--fibsem-ok-color)";
+    const length = runs ? duration((clock - time(call.t)) / 1000) : took(answer?.took_s);
+    const how = runs && (call.background ? "background" : call.run == null ? "lead waits" : null);
+    const now = runs ? runNow(lines) : null;
+    return (
+      <div className="col-span-2 my-0.5 flex max-w-[640px] flex-col gap-0.5 text-[13px] text-foreground">
+        <button
+          className="-mx-2 grid cursor-pointer grid-cols-[14px_minmax(0,1fr)_auto] items-baseline gap-x-2 rounded-md border-0 bg-transparent px-2 py-1 text-left text-[13px] text-foreground hover:bg-muted/50"
+          onClick={() => onOpen(call)}
+          title="Show this run in the Subagents tab"
+        >
+          <RunMark running={runs} colour={colour} />
+          <span className="min-w-0 truncate">
+            <span className="font-medium">{agentName(call.subagent ?? "")}</span>
+            {call.text && <span className="text-muted-foreground"> · {call.text}</span>}
+          </span>
+          <span className="flex items-baseline gap-1.5 text-[12px] whitespace-nowrap">
+            {flag && (
+              <span className={state.failed ? "text-destructive" : "text-[var(--fibsem-warn-color)]"}>{flag}</span>
+            )}
+            {stopped && <span className="text-muted-foreground">Stopped</span>}
+            {length && <span className="text-muted-foreground tabular-nums">{length}</span>}
+            {how && <span className="text-muted-foreground">· {how}</span>}
+          </span>
+        </button>
+        {now && <span className="truncate pl-[22px] text-[12px] text-muted-foreground">{now}</span>}
+        {answer?.text && (
+          <Prose
+            text={answer.text}
+            className={cn("pl-[22px] text-[13px]", state.failed ? "text-muted-foreground" : "text-foreground")}
+          />
+        )}
+      </div>
+    );
+  }
   return (
     <div
       ref={follow.ref}
