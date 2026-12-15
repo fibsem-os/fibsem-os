@@ -57,7 +57,7 @@ const UNWELL: Health["status"][] = ["slow", "not_answering", "halted", "fault", 
 
 const HEALTH_WORDS: Partial<Record<Health["status"], string>> = {
   slow: "Slow",
-  not_answering: "Not answering",
+  not_answering: "Unavailable",
   halted: "Halted",
   fault: "Fault",
   shared: "Shared",
