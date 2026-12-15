@@ -719,10 +719,17 @@ function RunCard({
     const how = runs && (call.background ? "background" : call.run == null ? "lead waits" : null);
     const now = runs ? runNow(lines) : null;
     return (
-      <div className="col-span-2 my-1 flex max-w-[640px] flex-col overflow-hidden rounded-md border border-border bg-card text-[13px] text-foreground">
+      <div
+        className="col-span-2 my-1 flex max-w-[640px] cursor-pointer flex-col overflow-hidden rounded-md border border-border bg-card text-[13px] text-foreground hover:bg-muted/40"
+        // The whole card opens the run; a link in its answer, or text being
+        // selected, does not.
+        onClick={(event) => {
+          if ((event.target as HTMLElement).closest("a") || window.getSelection()?.toString()) return;
+          onOpen(call);
+        }}
+      >
         <button
-          className="grid cursor-pointer grid-cols-[14px_minmax(0,1fr)_auto] items-baseline gap-x-2 border-0 bg-transparent px-3 py-1.5 text-left text-[13px] text-foreground hover:bg-muted/50"
-          onClick={() => onOpen(call)}
+          className="grid cursor-pointer grid-cols-[14px_minmax(0,1fr)_auto] items-baseline gap-x-2 border-0 bg-transparent px-3 py-1.5 text-left text-[13px] text-foreground"
           title="Show this run in the Subagents tab"
         >
           <RunMark running={runs} colour={colour} />
