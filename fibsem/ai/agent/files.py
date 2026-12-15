@@ -1,5 +1,5 @@
-"""Where an agent session's own files go: its plan, its transcript, its
-review list and its handoff notes.
+"""Where an agent session's own files go: its plan, its transcript and its
+review list.
 
 They are the agent's record, not the experiment's: what ran the experiment,
 kept apart from the data the experiment made. Each session's files live in

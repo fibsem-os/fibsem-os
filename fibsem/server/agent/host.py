@@ -71,7 +71,6 @@ from fibsem.client.transport import HOST_TOKEN_ENV
 from fibsem.imaging.evidence import EVIDENCE
 from fibsem.keystore import get_secret
 from fibsem.server import gateway_secret
-from fibsem.server.agent.handoff import build_agent_handoff_router
 from fibsem.server.agent.library import build_library_router
 from fibsem.server.agent.operator import build_operator_router
 from fibsem.server.agent.plan import (
@@ -572,7 +571,6 @@ def build_agent_host(
     app.include_router(build_agent_plan_router(lambda: None, host.record))
     app.include_router(build_agent_review_router(lambda: None, host.record))
     app.include_router(build_agent_transcript_router(lambda: None, host.record))
-    app.include_router(build_agent_handoff_router(lambda: None))
     # The operator's side, what the Agent page does: the App Server's own
     # routes, over the host as a session (`_HostSession`).
     app.include_router(

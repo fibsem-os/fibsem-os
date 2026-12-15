@@ -2,9 +2,7 @@
 the handoff note it writes, and the context sizes it is told of.
 
 The agent calls ``context_reset`` with its note; when that turn ends the
-harness keeps the note (``handoff.md`` in the session folder, and
-``agent/handoff-<session id>.md`` in the session's folder on the App
-Server's PC, beside the plan),
+harness keeps the note (``handoff.md`` in the session folder),
 starts a new CLI conversation under the same session, and gives it the
 instrument kind's ``handoff.md`` ``start`` text with the note as its first
 prompt. The session's id, chat, budget, spend and plan stay as they were.
@@ -649,26 +647,6 @@ def skills_to_read(
         ]
     skills = list(dict.fromkeys(skills))
     return skills, [name for name in read if name not in skills]
-
-
-def post(client, session_id: str, text: str) -> Optional[str]:
-    """*text* added to the session's handoff file at the App Server; the
-    file's name in the session's folder as it answers, or None."""
-    try:
-        response = client.request(
-            "POST",
-            "/app/agent/handoff",
-            json={"session_id": session_id, "text": text},
-            timeout=10.0,
-        )
-        if response.status_code == 200:
-            return response.json().get("path")
-        log.warning(
-            "The App Server didn't keep the handoff note (%s).", response.status_code
-        )
-    except Exception:  # noqa: BLE001 - kept in the session's folder anyway
-        log.warning("Sending the handoff note failed.", exc_info=True)
-    return None
 
 
 def compact_hooks(hooks: Optional[dict], instructions: str) -> Optional[dict]:

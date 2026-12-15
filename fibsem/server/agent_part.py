@@ -53,7 +53,7 @@ class AgentPart(Protocol):
         """Mount the agent's routes on *app*, over *app_context*: its
         requests (run through the server's *mounted* parts, a path argument
         refused as *refused_path* says), session, plan, review list,
-        transcript and handoff."""
+        and transcript."""
         ...
 
     def operator_router(self, operator: Any) -> Optional[APIRouter]:
