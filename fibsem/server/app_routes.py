@@ -797,7 +797,7 @@ def build_app_router(context: "AppContext", agent: AgentPart) -> APIRouter:
     def protocol():
         return context.protocol()
 
-    # A text log line has none of the JSON log's fields: left out, not nulls.
+    # A line nobody marked has none of who-caused-it fields: left out, not nulls.
     @router.get("/log", response_model=LogRead, response_model_exclude_none=True)
     def log(
         since: Optional[str] = None,

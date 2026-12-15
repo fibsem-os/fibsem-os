@@ -32,8 +32,10 @@ Loading an experiment does not touch your script's logging, so `logging.info(...
 exp = Experiment.load("/path/to/my-experiment/experiment.yaml")
 exp.configure_logging()          # now logging.info(...) lands in the experiment folder
 
-logging.info("this shows up in <experiment>/logfile.log")
+logging.info("this shows up in <experiment>/logfile.jsonl")
 ```
+
+The log is JSON, one line per record; `python -m fibsem.util.log_fields <experiment>/logfile.jsonl` prints it as text.
 
 This reconfigures the root logger for the whole process, so a script that already logs somewhere will stop. Read-only scripts are usually better off leaving it alone — writing into the logfile of a run that may still be going mixes your lines into its record.
 

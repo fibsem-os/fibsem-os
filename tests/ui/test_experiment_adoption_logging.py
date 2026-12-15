@@ -60,7 +60,7 @@ def test_adopting_an_experiment_points_logging_at_its_logfile(
     experiment = Experiment.create(path=tmp_path, name="exp")
     AppSession().adopt(experiment)
 
-    logfile = Path(experiment.path) / "logfile.log"
+    logfile = Path(experiment.path) / "logfile.jsonl"
     assert logfile.is_file()
     assert str(logfile) in [
         getattr(h, "baseFilename", "") for h in logging.getLogger().handlers
@@ -107,10 +107,10 @@ def test_a_second_adoption_moves_logging_to_the_new_experiment(
         handler.flush()
 
     assert "belongs to the second experiment" in (
-        Path(second.path) / "logfile.log"
+        Path(second.path) / "logfile.jsonl"
     ).read_text(encoding="utf-8")
     assert "belongs to the second experiment" not in (
-        Path(first.path) / "logfile.log"
+        Path(first.path) / "logfile.jsonl"
     ).read_text(encoding="utf-8")
 
 
@@ -155,7 +155,7 @@ def test_adopting_an_experiment_logs_the_connected_microscopes_versions(
     for handler in logging.getLogger().handlers:
         handler.flush()
 
-    text = (Path(experiment.path) / "logfile.log").read_text(encoding="utf-8")
+    text = (Path(experiment.path) / "logfile.jsonl").read_text(encoding="utf-8")
     assert (
         "ThermoFisher Aquilos 2, serial 1234; xT 32.1.1.21605, "
         "AutoScript client 4.9.0.902, AutoScript server 4.8.1.1234"

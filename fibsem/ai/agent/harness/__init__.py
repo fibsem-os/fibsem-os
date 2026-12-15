@@ -75,7 +75,6 @@ from fibsem.ai.agent.harness.cli import (
     _about,
     _budget,
     _failed,
-    _Formatter,
     _from_record,
     _log_to,
     _main,

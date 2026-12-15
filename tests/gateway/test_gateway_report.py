@@ -43,13 +43,13 @@ def test_with_no_app_the_bundle_describes_this_pc(auth):
     bundle, names = _bundle(answer)
     assert "it stopped" in bundle.read("report.md").decode()
     assert "fibsem_version" in json.loads(bundle.read("system_info.json"))
-    assert not any(name.endswith("logfile.log") for name in names)
+    assert not any(name.endswith("logfile.jsonl") for name in names)
 
 
 def test_with_an_app_the_bundle_has_its_microscope_and_experiment(auth, tmp_path):
     root = tmp_path / "exp"
     root.mkdir()
-    (root / "logfile.log").write_text("the run stopped")
+    (root / "logfile.jsonl").write_text("the run stopped")
     asked = []
 
     async def ask_app(path, authorization):
@@ -74,7 +74,7 @@ def test_with_an_app_the_bundle_has_its_microscope_and_experiment(auth, tmp_path
     assert asked == [(report.CONTEXT, OPERATOR["Authorization"])]
     assert "after the second lamella" in bundle.read("report.md").decode()
     assert json.loads(bundle.read("system_info.json"))["microscope_model"] == "Demo"
-    assert "exp/logfile.log" in names
+    assert "exp/logfile.jsonl" in names
     assert not any(name.endswith((".tif", ".tiff")) for name in names)
 
 

@@ -622,7 +622,7 @@ def write_html(out: Path, cases_root: Optional[Path] = None) -> Path:
                 f"<a href='{rel}/{name}'>{label}</a>"
                 for name, label in (
                     ("agent.log", "agent"),
-                    ("session/fibsem-agent.log", "session"),
+                    ("session/fibsem-agent.jsonl", "session"),
                     (f"work/{ANSWER}", "answer"),
                     (RESULT, "result"),
                 )

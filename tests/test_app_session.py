@@ -76,7 +76,7 @@ def test_adopting_an_experiment_logs_to_its_logfile(session, experiment):
     logger.info("after adoption")
     for handler in logging.getLogger().handlers:
         handler.flush()
-    logfile = Path(experiment.path) / "logfile.log"
+    logfile = Path(experiment.path) / "logfile.jsonl"
     assert "after adoption" in logfile.read_text(encoding="utf-8")
 
 

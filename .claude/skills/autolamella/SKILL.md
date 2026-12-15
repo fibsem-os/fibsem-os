@@ -561,8 +561,8 @@ Things to know when reading a record:
   the protocol and are not marked `REWORK` or `FAILED`. Say how you counted if the
   user means something else (for example, only up to Rough Milling).
 - **A failed run's reason** is the task's own error message. The log around
-  it often says more (`app_get_log`, or `logfile.log` for a past one). A
-  folder without `logfile.log` has only the reason.
+  it often says more (`app_get_log`, or `logfile.jsonl` for a past one). A
+  folder without `logfile.jsonl` has only the reason.
 - **No `events.jsonl`** (an experiment from before it was recorded): you get
   item states and task history, but no timings, decisions, edits or notes.
   Say so.

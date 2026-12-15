@@ -60,14 +60,7 @@ from fibsem.extras import missing_extra_message
 from fibsem.keystore import get_secret
 from fibsem.logo import print_fibsem_logo
 from fibsem.unreleased import refuse
-from fibsem.util import log_fields, timestamps
-
-
-class _Formatter(logging.Formatter):
-    """A log line's time as an aware ISO 8601 instant, with its offset."""
-
-    def formatTime(self, record, datefmt=None):
-        return timestamps.from_posix(record.created).isoformat(timespec="seconds")
+from fibsem.util import log_fields
 
 
 def _log_to(path: Path, session_id: Optional[str] = None) -> None:
@@ -77,11 +70,7 @@ def _log_to(path: Path, session_id: Optional[str] = None) -> None:
     console.setLevel(logging.INFO)
     console.setFormatter(logging.Formatter("%(asctime)s %(message)s", "%H:%M:%S"))
     log.addHandler(console)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    file = logging.FileHandler(path, encoding="utf-8")
-    file.setFormatter(_Formatter("%(asctime)s %(levelname)s %(message)s"))
-    log.addHandler(file)
-    # The same lines as JSON beside it, each naming this session.
+    # The log file is JSON, each line naming this session (fibsem.util.log_fields).
     log_fields.set_fields(program="fibsem-agent", session=session_id)
     json_file = log_fields.json_handler(path)
     if json_file is not None:
@@ -183,7 +172,7 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--log",
         default=None,
-        help="log file (default: in the session's folder, "
+        help="JSON log file (default: in the session's folder, "
         "~/.fibsem/agent/sessions/<date>-<session id>/)",
     )
     parser.add_argument(

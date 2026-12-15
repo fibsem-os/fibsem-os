@@ -1,9 +1,10 @@
-"""Log lines as JSON, one object a line, in a ``.jsonl`` file beside each text log.
+"""Log lines as JSON, one object a line, in a ``.jsonl`` file.
 
-The text logs stay as they are, for people and for everything that reads them.
-The JSON file says the same lines with what a program needs to follow one call
-across processes and PCs: who acted, the call that caused it, the PC, the
-process and the program.
+The logs are written only as JSON: each line says what a program needs to
+follow one call across processes and computers -- who acted, the call that
+caused it, the computer, the process and the program -- and a person reads the
+same lines as text with ``python -m fibsem.util.log_fields <file>``
+(:func:`text_of`).
 
 Every field is read when the line is written, on the thread that wrote it, so
 it describes that thread and not whatever else is running. A field with no
@@ -22,16 +23,15 @@ import json
 import logging
 import os
 import socket
+import sys
 import threading
 from pathlib import Path
-from typing import Any, Callable, Dict, Mapping, Optional, Union
+from typing import Any, Callable, Dict, Iterator, List, Mapping, Optional, Union
 
-import fibsem.config as cfg
 from fibsem.acting import current_actor, current_call_id
 from fibsem.util import timestamps
 
-# A JSON log past this when it is opened is kept as ``<name>.1.jsonl``. Its lines
-# are about twice the text log's.
+# A JSON log past this when it is opened is kept as ``<name>.1.jsonl``.
 MAX_BYTES = 20_000_000
 SUFFIX = ".jsonl"
 
@@ -128,27 +128,50 @@ class JsonFormatter(logging.Formatter):
         return json.dumps(fields, ensure_ascii=False, default=str)
 
 
-def json_path(text_path: Union[str, Path]) -> Path:
-    """The JSON log beside the text log at *text_path*."""
-    return Path(text_path).with_suffix(SUFFIX)
+def json_path(path: Union[str, Path]) -> Path:
+    """*path* with the JSON log's suffix: ``logfile`` or ``logfile.log`` is
+    ``logfile.jsonl``."""
+    return Path(path).with_suffix(SUFFIX)
 
 
-def enabled() -> bool:
-    """Whether to write JSON logs on this PC: the preferences'
-    ``install.json_logs``, on when they can't be read."""
-    try:
-        return bool(cfg.load_user_preferences().install.json_logs)
-    except Exception:  # noqa: BLE001 - unreadable preferences are the default
-        return True
+def body_of(line: Mapping[str, Any]) -> str:
+    """A JSON log line without its time and level, as text: where it was
+    logged and what, with any traceback on the lines after."""
+    text = f"{line.get('logger')} — {line.get('func')}:{line.get('line')} — {line.get('msg', '')}"
+    for name in ("exc", "stack"):
+        if line.get(name):
+            text += "\n" + str(line[name])
+    return text
 
 
-def roll_over(path: Path, max_bytes: int = MAX_BYTES) -> None:
+def text_of(line: Mapping[str, Any]) -> str:
+    """A JSON log line as one record of text, the way the text logs wrote it."""
+    return f"{line.get('ts')} — {line.get('level')} — {body_of(line)}"
+
+
+def text_lines(path: Union[str, Path]) -> Iterator[str]:
+    """The JSON log at *path* as text, a record at a time. A line that isn't
+    JSON (one cut short by a crash) is given as it is."""
+    with open(path, encoding="utf-8", errors="replace") as f:
+        for raw in f:
+            raw = raw.rstrip("\r\n")
+            if not raw:
+                continue
+            try:
+                line = json.loads(raw)
+            except ValueError:
+                yield raw
+                continue
+            yield text_of(line) if isinstance(line, dict) else raw
+
+
+def roll_over(path: Path, max_bytes: Optional[int] = None) -> None:
     """Keep one older file once *path* is past *max_bytes*. Done when the file
     is opened and not while writing: another process may hold it open, and
     Windows will not rename it then, in which case this one goes on in the same
     file."""
     try:
-        if path.stat().st_size < max_bytes:
+        if path.stat().st_size < (MAX_BYTES if max_bytes is None else max_bytes):
             return
         os.replace(path, path.with_name(f"{path.stem}.1{SUFFIX}"))
     except OSError:
@@ -172,17 +195,15 @@ class ClosedFileHandler(logging.FileHandler):
 
 
 def json_handler(
-    text_path: Union[str, Path],
+    path: Union[str, Path],
     level: int = logging.NOTSET,
     reopens: bool = False,
 ) -> Optional[logging.Handler]:
-    """A handler writing the JSON log beside *text_path*, or None when JSON logs
-    are off or the file can't be opened. Once closed it stays closed
+    """A handler writing the JSON log at *path* (its suffix made ``.jsonl``),
+    or None when the file can't be opened. Once closed it stays closed
     (`ClosedFileHandler`), unless *reopens*: then, put back on a logger, it opens
     its file again at the next record."""
-    if not enabled():
-        return None
-    path = json_path(text_path)
+    path = json_path(path)
     kind = logging.FileHandler if reopens else ClosedFileHandler
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -196,3 +217,25 @@ def json_handler(
     handler.setLevel(level)
     handler.setFormatter(JsonFormatter())
     return handler
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    """Print JSON logs as text: ``python -m fibsem.util.log_fields <file>...``."""
+    paths = sys.argv[1:] if argv is None else argv
+    if not paths:
+        print("usage: python -m fibsem.util.log_fields <log.jsonl>...", file=sys.stderr)
+        return 2
+    try:
+        for path in paths:
+            for text in text_lines(path):
+                print(text)
+    except BrokenPipeError:  # piped into head or less and closed
+        pass
+    except OSError as e:
+        print(e, file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
