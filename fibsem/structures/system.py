@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import os
 from copy import deepcopy
-from dataclasses import InitVar, dataclass, field, replace
+from dataclasses import InitVar, dataclass, field, fields, replace
 from datetime import tzinfo
 from enum import Enum
 from typing import (
@@ -959,9 +959,9 @@ class FluorescenceSystemSettings:
     enabled: Optional[bool] = None
 
     # Which driver the FM comes from. `None` follows the microscope's own driver -- the
-    # iFLM and the Arctis FM are on the AutoScript connection, the Odemis stack drives
-    # its own. An FM on its own computer (a METEOR beside natively driven beams) names
-    # its Device Server in `remote`.
+    # Arctis FM is on the AutoScript connection, the Odemis stack drives its own. The
+    # iFLM, on controllers of its own, names its driver. An FM on its own computer (a
+    # METEOR beside natively driven beams) names its Device Server in `remote`.
     driver: Optional[str] = None
     # ``<address>:<port>`` of the Device Server it runs behind, where `driver` is
     # the FM's own (`DeviceEntry.is_remote`); `tunnel`, the gateway's ssh to it.
@@ -999,6 +999,10 @@ class FluorescenceSystemSettings:
     # Axes an absolute move holds with the objective in: absent, (z, t); a METEOR, [t].
     objective_blocked_axes: Optional[List[str]] = None
 
+    # The keys of the entry's own `driver` (its ports, its calibrated positions), kept
+    # as written for that driver's builder. With no driver named, none are kept.
+    driver_keys: Dict[str, Any] = field(default_factory=dict)
+
     def __post_init__(self) -> None:
         if self.mount_transform is None:
             self.mount_transform = CameraImageTransform.NONE
@@ -1012,6 +1016,7 @@ class FluorescenceSystemSettings:
         ``calibration.objective`` (`objective_to_dict`)."""
         data = encode(self)
         del data["focus_position"], data["limit_position"]
+        data.update(data.pop("driver_keys"))
         # By value (`flip-x`), as a Device Server's file spells it too.
         if self.mount_transform is CameraImageTransform.NONE:
             del data["mount_transform"]
@@ -1032,6 +1037,9 @@ class FluorescenceSystemSettings:
     def from_dict(cls, settings: dict) -> "FluorescenceSystemSettings":
         settings = dict(settings or {})
         settings["mount_transform"] = _mount_transform(settings.get("mount_transform"))
+        own = {f.name for f in fields(cls)}
+        extra = {key: value for key, value in settings.items() if key not in own}
+        settings["driver_keys"] = extra if settings.get("driver") else {}
         return decode(cls, settings)
 
 

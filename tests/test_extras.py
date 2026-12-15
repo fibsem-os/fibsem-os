@@ -29,6 +29,7 @@ HOMES = {
     ),
     "mcp": (("mcp",), ("ai/agent/",)),
     "agent": (("claude_agent_sdk",), ("ai/agent/",)),
+    "iflm": (("pypylon", "serial"), ("drivers/iflm/",)),
 }
 
 

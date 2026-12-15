@@ -91,6 +91,9 @@ ui = [
     "qtawesome>=1.4.0", # bundled Material Design Icons font (offline icon rendering); >=1.4.0 guards Spin.start/stop before first paint
 ]
 odemis = ["pylibtiff", "shapely"]
+# The iFLM's camera (pylon) and its serial controllers, for a site whose `fm` entry
+# says `driver: iFLM`.
+iflm = ["pypylon", "pyserial"]
 
 # Image labelling and model-assisted segmentation (`fibsem_label`,
 # FibsemLabellingUI, FibsemSegmentationModelWidget) -- the one part of the tree

@@ -227,6 +227,13 @@ _BUILT_IN: Dict[str, str] = {
     "Demo": "fibsem.drivers.demo:DRIVER",
 }
 
+# The built-in drivers that only build devices, by where each one's DRIVER record
+# lives: named on a device entry's ``driver:``, never as a manufacturer.
+_BUILT_IN_DEVICE_ONLY: Dict[str, str] = {
+    "iFLM": "fibsem.drivers.iflm:DRIVER",
+}
+_BUILT_IN_RECORDS: Dict[str, str] = {**_BUILT_IN, **_BUILT_IN_DEVICE_ONLY}
+
 # The built-in drivers that build devices and are no microscope, by name, with where
 # their builders by type live. ``remote`` is a device on its own PC, reached through
 # its device server; it is named only on a device entry, never as a manufacturer.
@@ -253,22 +260,22 @@ class _BuiltInDrivers(Mapping[str, DriverEntry]):
     """The built-in records by manufacturer, each imported when it is looked up."""
 
     def __getitem__(self, manufacturer: str) -> DriverEntry:
-        return _import(_BUILT_IN[manufacturer])
+        return _import(_BUILT_IN_RECORDS[manufacturer])
 
     def __contains__(self, manufacturer: object) -> bool:
-        return manufacturer in _BUILT_IN
+        return manufacturer in _BUILT_IN_RECORDS
 
     def __iter__(self) -> Iterator[str]:
-        return iter(_BUILT_IN)
+        return iter(_BUILT_IN_RECORDS)
 
     def __len__(self) -> int:
-        return len(_BUILT_IN)
+        return len(_BUILT_IN_RECORDS)
 
 
 class _DriverRegistry(PluginRegistry[DriverEntry]):
     def describe_builtin(self, name: str) -> str:
         # Where the record lives, so a listing imports no driver.
-        return _BUILT_IN[name]
+        return _BUILT_IN_RECORDS[name]
 
 
 def _resolve_driver(function: Any) -> Tuple[str, DriverEntry]:
@@ -328,7 +335,7 @@ def normalize_name(raw: Optional[str]) -> Optional[str]:
         return REMOTE_DRIVER
     if not wanted:
         return raw
-    for name in _BUILT_IN:
+    for name in _BUILT_IN_RECORDS:
         if _matches(name, DRIVER_PLUGINS.builtins[name], wanted):
             return name
     for drivers in (DRIVER_PLUGINS.registered, DRIVER_PLUGINS.plugins()):
