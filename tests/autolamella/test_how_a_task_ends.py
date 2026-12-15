@@ -23,7 +23,7 @@ from fibsem.workflows.quality import Verdict
 from fibsem.workflows.status import TaskState, TaskStatus, WorkflowStatusUpdate
 from tests.protocols import planned, task_protocol
 
-TRENCH, UNDERCUT = "Trench", "Undercut"
+TRENCH, UNDERCUT, POLISHING = "Trench", "Undercut", "Polishing"
 
 
 class Run:
@@ -55,16 +55,28 @@ class Run:
     def of(self, kind: str) -> List[HookContext]:
         return [c for c in self.events if c.event == kind]
 
+    def started(self) -> List[tuple]:
+        return [(c.item_name, c.task_name) for c in self.of("task_started")]
+
+    def on(self, event: HookEvent, callback) -> None:
+        """Call *callback* with each *event* the run fires, as a hook would."""
+        self.manager.hook_manager.register(
+            FunctionHook(name=f"on-{event.value}", events=[event], callback=callback)
+        )
+
 
 def _experiment(
     microscope, tmp_path: Path, lamellae: Dict[str, dict], required: bool = True
 ) -> Experiment:
-    """An experiment on the Trench/Undercut plan with *lamellae*: name -> options
-    ``done`` (tasks already completed), ``pose`` (False: none) and ``verdict``."""
+    """An experiment on the Trench/Undercut plan, and Polishing, which nothing
+    requires, with *lamellae*: name -> options ``done`` (tasks already
+    completed), ``history`` ((task, status) pairs), ``pose`` (False: none) and
+    ``verdict``."""
     exp = Experiment(path=tmp_path, name="ends")
     exp.task_protocol = task_protocol(
         planned(name=TRENCH, required=required),
         planned(name=UNDERCUT, required=required, requires=[TRENCH]),
+        planned(name=POLISHING, required=False),
     )
     configs = EventedDict(deepcopy(dict(exp.task_protocol.task_config)))
     for name, options in lamellae.items():
@@ -72,10 +84,9 @@ def _experiment(
         lamella = exp.positions[-1]
         if not options.get("pose", True):
             lamella.poses.pop(MILLING_POSE)
-        for task in options.get("done", []):
-            lamella.task_history.append(
-                TaskState(name=task, status=TaskStatus.Completed)
-            )
+        history = [(t, TaskStatus.Completed) for t in options.get("done", [])]
+        for task, status in history + list(options.get("history", [])):
+            lamella.task_history.append(TaskState(name=task, status=status))
         if "verdict" in options:
             lamella.defect.verdict = options["verdict"]
     return exp

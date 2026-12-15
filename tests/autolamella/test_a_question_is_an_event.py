@@ -7,12 +7,31 @@ it is let go, through the microscope's ``record_event``, which is what the
 event stream taps. A microscope without one records nothing.
 """
 
+from fibsem.applications.autolamella.structures import Experiment, Lamella
 from fibsem.applications.autolamella.workflows.tasks.manager import TaskManager
-from tests.autolamella.test_task_manager_status import (
-    NoMicroscope,
-    _listened,
-    make_experiment,
-)
+from tests.protocols import planned, task_protocol
+
+
+class NoMicroscope:
+    """Enough microscope to make a TaskManager; registration sets attributes on it."""
+
+    fm = None
+
+
+def make_experiment(tmp_path, lamella_names):
+    experiment = Experiment(path=tmp_path, name="test-exp")
+    experiment.task_protocol = task_protocol(planned(name="Trench", required=False))
+    for number, name in enumerate(lamella_names, start=1):
+        experiment.positions.append(
+            Lamella(path=tmp_path / name, number=number, petname=name)
+        )
+    return experiment
+
+
+def _listened(manager: TaskManager) -> TaskManager:
+    """Something hears the run's status, as the window does."""
+    manager.status.connect(lambda payload: None)
+    return manager
 
 
 class RecordingMicroscope(NoMicroscope):
