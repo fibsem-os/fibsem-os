@@ -192,6 +192,12 @@ export function Field({ label, wide, children }: { label: ReactNode; wide?: bool
   );
 }
 
+/** Where an agent runs, on a line of its own above how it is set up, one
+ * column wide. */
+function OwnLine({ children }: { children: ReactNode }) {
+  return <div className="grid grid-cols-1 gap-2.5 sm:col-span-3 sm:grid-cols-3">{children}</div>;
+}
+
 export function ConfigurationFacts({ name }: { name: string }) {
   const api = useApi();
   const config = useQuery({
@@ -391,15 +397,17 @@ function Start({
       )}
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
         {places && places.length > 1 && (
-          <Field label="Run on">
-            <select value={place} onChange={(event) => setPlace(event.target.value)} className={FIELD}>
-              {places.map((p) => (
-                <option key={p.key} value={p.key}>
-                  {p.label}
-                </option>
-              ))}
-            </select>
-          </Field>
+          <OwnLine>
+            <Field label="Run on">
+              <select value={place} onChange={(event) => setPlace(event.target.value)} className={FIELD}>
+                {places.map((p) => (
+                  <option key={p.key} value={p.key}>
+                    {p.label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </OwnLine>
         )}
         <Field label="Playbook">
           <select
@@ -884,9 +892,11 @@ export function ResumeForm({
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
         {runsOn && (
           <>
-            <Field label="Run on">
-              <span className={cn(FIELD, "text-muted-foreground")}>{runsOn}</span>
-            </Field>
+            <OwnLine>
+              <Field label="Run on">
+                <span className={cn(FIELD, "text-muted-foreground")}>{runsOn}</span>
+              </Field>
+            </OwnLine>
             <Field label="Playbook">
               <span className={cn(FIELD, "text-muted-foreground")}>{session.playbook ?? "None"}</span>
             </Field>
