@@ -37,6 +37,7 @@ from fibsem.ai.agent.harness.sdk_agent import SdkAgent
 from fibsem.ai.agent.harness.settings import (
     API_KEY,
     EFFORTS,
+    RECORD_SERVER,
     SERVER,
     SERVER_WAIT_S,
     SetupRefused,
@@ -562,6 +563,7 @@ def _main(argv, opened: List["sessions.SessionFolder"]) -> int:
             work if work is not None else run,
             loaded.agents,
             playbook.instrument != instruments.NONE,
+            RECORD_SERVER,
         )
 
     alarm = Alarm(playbook.session.wake_max_min)

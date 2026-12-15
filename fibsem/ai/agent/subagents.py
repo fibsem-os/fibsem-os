@@ -254,17 +254,16 @@ def add_tools(folder: Path, agents: Iterable[str], tools: Iterable[str]) -> None
             path.write_text(render(data, body), encoding="utf-8")
 
 
-def record_on_host(folder: Path, agents: Iterable[str], instrument: bool) -> None:
+def record_on_host(
+    folder: Path, agents: Iterable[str], instrument: bool, server: str
+) -> None:
     """Name the record tools on the ``tools`` line of each of *agents* copied
     into ``folder/.claude/agents/`` by the server that offers them with an
-    agent host: the record server's (``fibsem_record``), not the
-    instrument's. With an *instrument*, a note stays on its experiment
+    agent host: the record server's (*server*), not the instrument's. With
+    an *instrument*, a note stays on its experiment
     (`INSTRUMENT_RECORD_TOOLS`). Only a session folder's copies change."""
-    # The harness imports this module: its name is read here, when called.
-    from fibsem.ai.agent.harness.settings import RECORD_SERVER
-
     moved = RECORD_TOOLS - (INSTRUMENT_RECORD_TOOLS if instrument else frozenset())
-    renames = {f"mcp__{SERVER}__{t}": f"mcp__{RECORD_SERVER}__{t}" for t in moved}
+    renames = {f"mcp__{SERVER}__{t}": f"mcp__{server}__{t}" for t in moved}
     for name in agents:
         path = folder / sources.CLAUDE / "agents" / f"{name}.md"
         if not path.is_file():

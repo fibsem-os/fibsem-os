@@ -208,7 +208,7 @@ def test_with_a_host_the_record_tools_are_named_by_its_server(checkout, tmp_path
     agents = ["autolamella-auditor", "autolamella-verifier"]
     sources.assemble(run, checkout, ["fibsem-agent"], agents)
     copied = run / ".claude" / "agents"
-    subagents.record_on_host(run, agents, instrument=True)
+    subagents.record_on_host(run, agents, instrument=True, server="fibsem_record")
     auditor, _ = subagents.front_matter((copied / "autolamella-auditor.md").read_text())
     verifier, _ = subagents.front_matter(
         (copied / "autolamella-verifier.md").read_text()
@@ -219,7 +219,7 @@ def test_with_a_host_the_record_tools_are_named_by_its_server(checkout, tmp_path
     assert "mcp__fibsem__app_get_log" in tools
     # A note stays on the instrument's experiment.
     assert "mcp__fibsem__experiment_add_note" in subagents.names(verifier["tools"])
-    subagents.record_on_host(run, agents, instrument=False)
+    subagents.record_on_host(run, agents, instrument=False, server="fibsem_record")
     verifier, _ = subagents.front_matter(
         (copied / "autolamella-verifier.md").read_text()
     )
