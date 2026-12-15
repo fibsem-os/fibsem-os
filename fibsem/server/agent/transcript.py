@@ -40,10 +40,13 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, Union, cast
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import FileResponse
+from fastapi.encoders import jsonable_encoder
+from fastapi.responses import FileResponse, JSONResponse
 
 from fibsem.ai.agent.files import PICTURES, AgentFiles
 from fibsem.ai.agent.subagents import CHECKS
+from fibsem.analysis.root import FileRefusal
+from fibsem.server import files
 from fibsem.server.access.levels import AgentLevel
 from fibsem.server.agent import time_use
 from fibsem.server.auth import AuthConfig, refusal_error, require_level
@@ -368,6 +371,28 @@ def read_run(
     )
 
 
+def _picture_file(folders: List[Path], name: str) -> Path:
+    """Picture *name* in the first of *folders* that has it; 404 if none."""
+    found = [f / PICTURES / name for f in folders] if _PICTURE_NAME.match(name) else []
+    path = next((p for p in found if p.is_file()), None)
+    if path is None:
+        raise refusal_error(404, "not_found", f"No picture {name}.")
+    return path
+
+
+def _read_picture(path: Path, width: Optional[int]) -> Dict[str, Any]:
+    """A picture read as an experiment's file is: its preview at *width* and
+    what is known of it."""
+    try:
+        return files.read(
+            str(path.parent), path.name, max_width=files.preview_width(width)
+        )
+    except FileRefusal as refusal:
+        raise refusal_error(
+            refusal.status, refusal.error_type, refusal.message
+        ) from refusal
+
+
 def build_agent_transcript_router(
     experiment_path: Callable[[], Optional[str]],
     emit: Optional[Callable[[str, Dict[str, Any]], None]] = None,
@@ -480,16 +505,15 @@ def build_agent_transcript_router(
             **time_use.summarise(own, when(since, "since"), when(until, "until"), now),
         }
 
+    @router.get("/transcript/pictures/{name}/read")
+    def read_picture(request: Request, name: str, width: Optional[int] = None):
+        """A picture as the image viewer reads an experiment's file."""
+        path = _picture_file(_folders(request), name)
+        return JSONResponse(jsonable_encoder(_read_picture(path, width)))
+
     @router.get("/transcript/pictures/{name}")
     def get_picture(request: Request, name: str):
-        found = (
-            [f / PICTURES / name for f in _folders(request)]
-            if _PICTURE_NAME.match(name)
-            else []
-        )
-        path = next((p for p in found if p.is_file()), None)
-        if path is None:
-            raise refusal_error(404, "not_found", f"No picture {name}.")
+        path = _picture_file(_folders(request), name)
         media_type = next(
             kind for kind, ext in PICTURE_TYPES.items() if name.endswith("." + ext)
         )
