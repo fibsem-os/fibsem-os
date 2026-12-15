@@ -145,25 +145,10 @@ def _rounded(values: Dict[str, float]) -> Dict[str, float]:
     return {key: round(value) for key, value in values.items()}
 
 
-def summarise(
-    entries: List[Dict[str, Any]],
-    since: Optional[datetime] = None,
-    until: Optional[datetime] = None,
-    now: Optional[datetime] = None,
-) -> Dict[str, Any]:
-    """Where one session's time went between *since* and *until* (the first
-    line and *now*, else the last line, when not given), from its transcript
-    *entries* (each with its ``_at``, as `transcript` reads them), in
-    seconds."""
-    entries = sorted(entries, key=lambda e: e["_at"])
-    if not entries:
-        return {"seconds": 0, "turns": 0, "notes": ["Nothing on the transcript yet."]}
-    start = since or entries[0]["_at"]
-    end = until or now or entries[-1]["_at"]
-    if end <= start:
-        return {"seconds": 0, "turns": 0, "notes": ["The window is empty."]}
-    window = (start, end)
-
+def _steps(entries: List[Dict[str, Any]], window: Interval) -> List[Dict[str, Any]]:
+    """Each step line of *entries* with its tool's ``name`` and its ``span``
+    in *window*: from its line to its answer, a subagent's cut to its run."""
+    end = window[1]
     answers = {
         e["step"]: e
         for e in entries
@@ -199,7 +184,29 @@ def summarise(
         {**s, "span": _clip(s["span"], calls[s["run"]])} if s.get("run") in calls else s
         for s in steps
     ]
-    steps = [s for s in steps if s["span"] is not None]
+    return [s for s in steps if s["span"] is not None]
+
+
+def summarise(
+    entries: List[Dict[str, Any]],
+    since: Optional[datetime] = None,
+    until: Optional[datetime] = None,
+    now: Optional[datetime] = None,
+) -> Dict[str, Any]:
+    """Where one session's time went between *since* and *until* (the first
+    line and *now*, else the last line, when not given), from its transcript
+    *entries* (each with its ``_at``, as `transcript` reads them), in
+    seconds."""
+    entries = sorted(entries, key=lambda e: e["_at"])
+    if not entries:
+        return {"seconds": 0, "turns": 0, "notes": ["Nothing on the transcript yet."]}
+    start = since or entries[0]["_at"]
+    end = until or now or entries[-1]["_at"]
+    if end <= start:
+        return {"seconds": 0, "turns": 0, "notes": ["The window is empty."]}
+    window = (start, end)
+
+    steps = _steps(entries, window)
     lead = [s for s in steps if s.get("run") is None]
     # What the lead waited on: a subagent in the background it did not.
     waited = [

@@ -659,18 +659,8 @@ def build_files_router(
         # comma-separated ("B3,C4"), crop those cells.
         show_cells = (cells or "").strip().lower() == "true"
         crops = None if show_cells or not cells else [c for c in cells.split(",") if c]
-        tag = _files_answer(
-            experiment,
-            files.read_etag,
-            path,
-            box,
-            fraction,
-            width,
-            z,
-            channels,
-            cells,
-            offset,
-        )
+        query = (box, fraction, width, z, channels, cells, offset)
+        tag = _files_answer(experiment, files.read_etag, path, *query)
         # kept by the browser, but asked about each time: an unchanged file answers 304
         cache = {"ETag": tag, "Cache-Control": "no-cache"} if tag else {}
         if tag is not None and request.headers.get("if-none-match") == tag:

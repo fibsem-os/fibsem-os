@@ -805,38 +805,15 @@ def build_agent_review_router(
             added = store.add(session_id, item)
             _record(ADDED, _added_record(added, session_id))
             views.append(store.view(added))
-        _remind_unscored(request, store, views)
+        remind_unscored(views, lambda: _scores_due(request, store))
         return views[0] if body.items is None else {"items": views}
 
-    def _remind_unscored(
-        request: Request, store: ReviewStore, views: List[Dict[str, Any]]
-    ) -> None:
-        """On each unscored item of *views* for an experiment item whose
-        placement or polish (a kind's task) ended in the session with no
-        scored item filed: a ``reminder`` that says which, since only a scored
-        item counts."""
-        unscored = [v for v in views if not v.get("score") and v.get("item_name")]
-        if not unscored:
-            return
+    def _scores_due(request: Request, store: ReviewStore):
         session = request.app.state.auth.agent_session or {}
         with store.lock:
             items = store.current(session.get("session_id"))
-            known = [k for k in _kinds(request) if k.task_types and not k.per_grid]
-            ended = _reached(_since(session, items), known)
-        filed = {(i["score"], _key(i)) for i in items if i.get("score")}
-        for view in unscored:
-            key = view.get("item_id") or same(view["item_name"])
-            due = [
-                kind
-                for kind in known
-                if (kind.name, key) not in filed
-                and any(
-                    (r.get("item_id") or same(r.get("item_name") or "")) == key
-                    for r in ended.get(kind.name, ())
-                )
-            ]
-            if due:
-                view["reminder"] = due_reminder(view["item_name"], due)
+        known = [k for k in _kinds(request) if k.task_types and not k.per_grid]
+        return items, known, _reached(_since(session, items), known)
 
     @router.post("/review/{item_id}/close")
     def close_review(request: Request, item_id: str, body: ReviewCloseBody):
@@ -849,6 +826,35 @@ def build_agent_review_router(
         return store.view(closed)
 
     return router
+
+
+def remind_unscored(
+    views: List[Dict[str, Any]],
+    read: Callable[[], Tuple[List[Dict[str, Any]], Sequence[ScoreKind], Dict]],
+) -> None:
+    """On each unscored item of *views* for an experiment item whose placement
+    or polish (a kind's task) ended in the session with no scored item filed:
+    a ``reminder`` that says which, since only a scored item counts. *read*
+    answers the session's items, the kinds with tasks, and per kind the items
+    whose task ended; it is called only when an item is unscored."""
+    unscored = [v for v in views if not v.get("score") and v.get("item_name")]
+    if not unscored:
+        return
+    items, known, ended = read()
+    filed = {(i["score"], _key(i)) for i in items if i.get("score")}
+    for view in unscored:
+        key = view.get("item_id") or same(view["item_name"])
+        due = [
+            kind
+            for kind in known
+            if (kind.name, key) not in filed
+            and any(
+                (r.get("item_id") or same(r.get("item_name") or "")) == key
+                for r in ended.get(kind.name, ())
+            )
+        ]
+        if due:
+            view["reminder"] = due_reminder(view["item_name"], due)
 
 
 def due_reminder(item_name: str, due: Sequence[ScoreKind]) -> str:
