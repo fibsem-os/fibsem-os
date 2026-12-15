@@ -22,3 +22,14 @@ export function Facts({ rows, className }: { rows: [string, ReactNode][]; classN
     </dl>
   );
 }
+
+/** One part of a card that lists parts (Microscope, App, Agent), its label
+ * muted on the left. Its content brings its own vertical padding. */
+export function PartRow({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="grid grid-cols-1 sm:grid-cols-[96px_minmax(0,1fr)] sm:gap-3">
+      <span className="pt-2.5 text-[13px] text-muted-foreground">{label}</span>
+      <div className="flex min-w-0 flex-col">{children}</div>
+    </div>
+  );
+}

@@ -7,6 +7,7 @@ import { MENU_ITEM, MenuAt } from "@/components/ui/menu";
 import { ownApi } from "@/lib/api";
 import * as fmt from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { plain } from "@/lib/markdown";
 import { Choice } from "@/pages/Events";
 import { Field, FIELD } from "@/pages/gateway/AgentCard";
 import { type Given, givenWords } from "@/pages/hub/Given";
@@ -172,7 +173,7 @@ export function instrumentLine(i: Instrument, onHubPc?: HubPcAgent): string {
   if (!i.paired) return "Not paired";
   if (!i.agent && !onHubPc) return "No agent";
   if (onHubPc?.state === "away") return "Link down, trying again";
-  const goal = (onHubPc?.goal ?? i.agent?.goal ?? "").split("\n")[0];
+  const goal = plain(onHubPc?.goal ?? i.agent?.goal ?? "");
   if ((onHubPc?.state ?? i.agent?.state) === "waiting") return goal ? `Paused · ${goal}` : "Agent paused";
   return goal ? `Agent · ${goal}` : "Agent running";
 }

@@ -2,7 +2,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Card, CardTitle, Facts } from "@/components/ui/card";
+import { Card, CardTitle, Facts, PartRow } from "@/components/ui/card";
+import { Prose } from "@/lib/markdown";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { ApiError, api as direct, useApi, useReached } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -134,7 +135,7 @@ const CAME_IN = {
 /** Who holds this instrument's agent slot, while someone does. */
 function Holder({ slot }: { slot?: Slot }) {
   if (!slot?.holder || slot.state === "ended") return null;
-  const since = slot.since ? ` since ${slot.since.slice(11, 16)}` : "";
+  const since = slot.since ? ` since ${fmt.clock(slot.since)}` : "";
   const how = slot.came_in ? `, ${CAME_IN[slot.came_in]}` : "";
   const level = slot.level ? `, at ${slot.level}` : "";
   return (
@@ -512,7 +513,7 @@ function Start({
 /** The running agent in one row (its goal, what it runs with, Open and End),
  * with the app's Agent page for the rest:
  * what it is doing, and its questions, live there. */
-function Run({ running, noApp }: { running: Running; noApp?: boolean }) {
+function Run({ running, noApp, open }: { running: Running; noApp?: boolean; open?: string }) {
   const api = useApi();
   const { prefix } = useReached();
   const client = useQueryClient();
@@ -544,21 +545,24 @@ function Run({ running, noApp }: { running: Running; noApp?: boolean }) {
   const lastRestart = running.restarts[running.restarts.length - 1];
   return (
     <>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[13px]">
+      <div className="flex flex-wrap items-start gap-x-3 gap-y-2 text-[13px]">
         <span
           aria-hidden
           className={cn(
-            "size-2 shrink-0 rounded-full",
+            "mt-1.5 size-2 shrink-0 rounded-full",
             running.state === "waiting" ? "bg-[var(--fibsem-semantic-warning-color)]" : "bg-[var(--fibsem-ok-color)]",
           )}
         />
         <div className="min-w-0 flex-1">
-          <p className="m-0 truncate text-foreground" title={running.goal ?? ""}>
-            {running.goal ?? "No goal given"}
-          </p>
-          <p className="m-0 text-muted-foreground">{about.join(" · ")}</p>
+          {running.goal ? (
+            <Prose text={running.goal} fold className="text-foreground" />
+          ) : (
+            <p className="m-0 text-foreground">No goal given</p>
+          )}
+          <p className="m-0 mt-1 text-muted-foreground">{about.join(" · ")}</p>
         </div>
         <span className="flex gap-2.5">
+          {open && <Button onClick={() => location.assign(open)}>Open</Button>}
           {page.data && (
             <Button onClick={() => window.open(page.data.url, "_blank", "noopener")}>Open the Agent page</Button>
           )}
@@ -661,10 +665,16 @@ export function AgentCard({
   appRunning,
   appStarting,
   defaults,
+  rows,
+  open,
 }: {
   appRunning: boolean;
   appStarting?: boolean;
   defaults?: AgentDefaults;
+  /** A running agent as its Agent row alone, for a card that holds it. */
+  rows?: boolean;
+  /** Where Open goes: its Agent page, read through the Hub. */
+  open?: string;
 }) {
   const api = useApi();
   const agent = useQuery({
@@ -675,21 +685,26 @@ export function AgentCard({
   const state = agent.data;
   const last = state?.sessions.find((s) => s.ended != null);
   const waiting = state?.running?.state === "waiting";
-  if (state?.running)
+  if (state?.running) {
+    // Its row says who holds the instrument and since when.
+    const row = (
+      <div className="flex flex-col gap-2 py-2.5">
+        <LeftoverHost state={state} />
+        {agent.error && <p className="m-0 text-[13px] text-destructive">{(agent.error as Error).message}</p>}
+        <Run running={state.running} noApp={!appRunning || appStarting} open={open} />
+      </div>
+    );
+    if (rows) return <PartRow label="Agent">{row}</PartRow>;
     // While one runs, a card like the app's: its title, then one row.
     return (
       <Card className="flex flex-col gap-0 py-0">
         <div className="flex min-h-12 items-center border-b border-border py-2">
           <CardTitle>{waiting ? "Agent, waiting for the app" : "Agent"}</CardTitle>
         </div>
-        <div className="flex flex-col gap-2 py-2.5">
-          <Holder slot={state.slot} />
-          <LeftoverHost state={state} />
-          {agent.error && <p className="m-0 text-[13px] text-destructive">{(agent.error as Error).message}</p>}
-          <Run running={state.running} noApp={!appRunning || appStarting} />
-        </div>
+        {row}
       </Card>
     );
+  }
   return (
     <Card className="flex flex-col gap-3">
       <div className="flex items-center gap-2">

@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Loader, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardTitle } from "@/components/ui/card";
+import { Card, CardTitle, PartRow } from "@/components/ui/card";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { api, getToken, ownApi, useApi, useReached } from "@/lib/api";
 import * as fmt from "@/lib/format";
@@ -730,7 +730,8 @@ function AppRow({
 /** The microscope, the app and the device computers, a card each: the start
  * form while nothing runs, else one row each. On the Hub's page (`useReached`) its calls go to that
  * instrument's gateway, and *microscope* is the Hub's own row for the
- * microscope, which it reads but never connects. */
+ * microscope, which it reads but never connects. With *rows*, a running app is
+ * its Microscope and App rows alone, for a card that holds them. */
 export function AppCard({
   state,
   defaults,
@@ -738,6 +739,7 @@ export function AppCard({
   starting,
   up,
   microscope: microscopeRow,
+  rows,
 }: {
   state: GatewayState;
   defaults: Defaults | undefined;
@@ -745,6 +747,7 @@ export function AppCard({
   starting: boolean;
   up: boolean;
   microscope?: ReactNode;
+  rows?: boolean;
 }) {
   const client = useQueryClient();
   const reach = useApi();
@@ -813,18 +816,36 @@ export function AppCard({
       {act.error && <p className="m-0 text-[13px] text-destructive">{(act.error as Error).message}</p>}
     </>
   );
+  const microscopeNow = microscopeRow ?? (
+    <MicroscopeRow connection={connection} starting={starting} health={state.health?.microscope} />
+  );
+  const appNow = (
+    <AppRow
+      state={state}
+      starting={starting}
+      up={up}
+      busy={busy}
+      stop={() => act.mutate({ path: "/gateway/stop", body: {} })}
+    />
+  );
+  if (rows && !off)
+    return (
+      <>
+        <PartRow label="Microscope">
+          <div className="py-2.5">{microscopeNow}</div>
+        </PartRow>
+        <PartRow label="App">
+          {appNow}
+          <div className="flex flex-col gap-2 pb-2.5 empty:hidden">{problems}</div>
+        </PartRow>
+      </>
+    );
   return (
     <div className="flex flex-col gap-3">
       {(connects || !off) && (
         <TitledCard title="Microscope" right={!remote && <ConfigurationsLink state={state} shown={shown} />}>
           <div className="py-2.5">
-            {off ? (
-              <MicroscopeStart state={state} choice={choice} setChoice={setChoice} />
-            ) : (
-              (microscopeRow ?? (
-                <MicroscopeRow connection={connection} starting={starting} health={state.health?.microscope} />
-              ))
-            )}
+            {off ? <MicroscopeStart state={state} choice={choice} setChoice={setChoice} /> : microscopeNow}
           </div>
         </TitledCard>
       )}
@@ -864,13 +885,7 @@ export function AppCard({
       ) : (
         <TitledCard title="App">
           <div className="flex flex-col gap-2 pb-1">
-            <AppRow
-              state={state}
-              starting={starting}
-              up={up}
-              busy={busy}
-              stop={() => act.mutate({ path: "/gateway/stop", body: {} })}
-            />
+            {appNow}
             {problems}
           </div>
         </TitledCard>
