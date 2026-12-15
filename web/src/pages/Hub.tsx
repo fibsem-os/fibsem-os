@@ -1118,7 +1118,7 @@ function OverviewRow({
   right?: string | null;
 }) {
   return (
-    <span className="grid grid-cols-[84px_minmax(0,1fr)_auto] items-center gap-2.5 border-t border-border px-4 py-2 text-[13px]">
+    <span className="grid grid-cols-[84px_minmax(0,1fr)_auto] items-center gap-2.5 px-4 py-1 text-[13px]">
       <span className="text-muted-foreground">{label}</span>
       <span className="flex min-w-0 items-center gap-2">
         <Dot colour={colour} />
@@ -1141,7 +1141,7 @@ function OverviewCard({ instrument: i, onHubPc }: { instrument: Instrument; onHu
   const goal = agent?.goal ? plain(agent.goal) : null;
   return (
     <>
-      <span className="flex items-center gap-2 px-4 py-3 text-[15px] font-semibold">
+      <span className="flex items-center gap-2 px-4 pt-3 pb-1.5 text-[15px] font-semibold">
         <Dot colour={colour(i)} />
         {i.name}
       </span>
@@ -1209,7 +1209,7 @@ function HubOverview({
             type="button"
             onClick={() => open(i.name)}
             className={cn(
-              "flex cursor-pointer flex-col overflow-hidden rounded-lg border border-border bg-card p-0 text-left text-inherit hover:border-foreground/40",
+              "flex cursor-pointer flex-col overflow-hidden rounded-lg border border-border bg-card p-0 pb-2.5 text-left text-inherit hover:border-foreground/40",
               !(i.reachable && i.paired) && "opacity-60",
             )}
           >
