@@ -28,6 +28,7 @@ from fibsem.ai.evals.core.cases import (
 )
 from fibsem.ai.evals.core.runner import (
     ANSWER,
+    API_ERROR,
     OUT_OF_BUDGET,
     RESULT,
     run_answer,
@@ -497,7 +498,10 @@ def compare_table(
                     hits[score.part].append(score.result == "hit")
             cost = sum(float(r.get("spent_usd") or 0) for r, _ in pairs) / len(pairs)
             over = sum(r.get("status") == OUT_OF_BUDGET for r, _ in pairs)
-            spent = f", {over} out of budget" if over else ""
+            failed = sum(r.get("status") == API_ERROR for r, _ in pairs)
+            spent = (f", {over} out of budget" if over else "") + (
+                f", {failed} API error" if failed else ""
+            )
             for part, got in hits.items():
                 name = f"{case_kind(case)}: {case_id}" + (f" ({part})" if part else "")
                 cells[name][n] = f"{sum(got)}/{len(got)} (${cost:.2f}{spent})"

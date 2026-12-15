@@ -87,7 +87,7 @@ def plan(roots: Roots, ask: Dict[str, Any]) -> Dict[str, Any]:
     if not models:
         raise LaunchError("pick a model")
     repeats = int(ask.get("repeats") or 3)
-    budget = float(ask.get("budget_usd") or 1.0)
+    budget = float(ask.get("budget_usd") or 3.0)
     jobs = int(ask.get("jobs") or 1)
     if repeats < 1 or budget <= 0:
         raise LaunchError("repeats and the cap must be above nothing")
@@ -257,7 +257,7 @@ class Ask(BaseModel):
     models: List[str] = []
     ablations: List[str] = []
     repeats: int = 3
-    budget_usd: float = 1.0
+    budget_usd: float = 3.0
     jobs: int = 1
     label: str = ""
 

@@ -341,3 +341,56 @@ def test_a_live_run_ends_when_the_turn_ends_not_at_the_first_answer(tmp_path):
         "21:47 Turn ended: success, 30 steps, $0.81 ($2.75 so far).\n"
     )
     assert runner._turn_ended(log)
+
+
+def _transcript(path: Path, *entries) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(json.dumps(e) for e in entries))
+    return path
+
+
+def test_a_model_call_that_failed_for_good_is_read_from_the_transcript(tmp_path):
+    said = {
+        "type": "assistant",
+        "message": {"content": [{"type": "text", "text": "ok"}]},
+    }
+    failed = {
+        "type": "assistant",
+        "isApiErrorMessage": True,
+        "message": {"content": [{"type": "text", "text": "API Error: 429 rate limit"}]},
+    }
+    path = tmp_path / "t.jsonl"
+    assert runner.last_api_error(_transcript(path, said)) is None
+    # a subagent's failed call is its own; the run's agent may carry on
+    assert (
+        runner.last_api_error(_transcript(path, {**failed, "isSidechain": True}))
+        is None
+    )
+    assert runner.last_api_error(_transcript(path, said, failed)) == (
+        "API Error: 429 rate limit"
+    )
+    assert runner.last_api_error(tmp_path / "missing.jsonl") is None
+
+
+def test_a_run_the_model_could_not_answer_is_not_scored(case):
+    scores = runner.run_scores(case, {}, {"status": runner.API_ERROR})
+    assert scores and {s.result for s in scores} == {"invalid"}
+    assert all(s.details["api_error"] for s in scores)
+
+
+def test_a_run_that_hit_an_api_error_runs_again(case, tmp_path, monkeypatch):
+    tries = []
+
+    def run(case, repeat, config):
+        folder = runner.run_dir(config, case, repeat)
+        folder.mkdir(parents=True)
+        tries.append(folder)
+        status = runner.API_ERROR if len(tries) == 1 else "answered"
+        return {"case": case.id, "repeat": repeat, "status": status}
+
+    monkeypatch.setattr(runner, "run_case", run)
+    monkeypatch.setattr(runner, "API_WAIT_S", 0)
+    results = run_cases([case], config(tmp_path))
+    assert [r["status"] for r in results] == ["answered"]
+    assert len(tries) == 2
+    assert (tmp_path / "out" / "polish" / "r1.api-error").is_dir()
