@@ -1175,7 +1175,7 @@ function OverviewCard({ instrument: i, onHubPc }: { instrument: Instrument; onHu
             colour={!agent ? "off" : state === "away" ? "warn" : state === "waiting" ? "hold" : "ok"}
             main={!agent ? "None" : state === "away" ? "Link down" : state === "waiting" ? "Paused" : "Running"}
             mainClass={agent ? undefined : muted}
-            more={agent?.goal ? plain(agent.goal) : null}
+            more={onHubPc?.title ?? (agent?.goal ? plain(agent.goal) : null)}
             right={agent ? since(onHubPc?.started) : null}
           />
         </>

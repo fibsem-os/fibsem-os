@@ -8,7 +8,6 @@ import { ownApi } from "@/lib/api";
 import * as fmt from "@/lib/format";
 import { UNWELL_WORDS } from "@/lib/health";
 import { cn } from "@/lib/utils";
-import { plain } from "@/lib/markdown";
 import { Choice } from "@/pages/Events";
 import { Field, FIELD } from "@/pages/gateway/AgentCard";
 import { type Given, givenWords } from "@/pages/hub/Given";
@@ -117,6 +116,8 @@ export interface HubPcAgent {
   waits?: boolean;
   /** Once ended: whether a person asked for the end. */
   asked?: boolean;
+  /** The name a person gave its session on this Hub. */
+  title?: string | null;
 }
 
 export interface HubPcAgents {
@@ -167,9 +168,11 @@ export function instrumentLine(i: Instrument, onHubPc?: HubPcAgent): string {
   if (!i.paired) return "Not paired";
   if (!i.agent && !onHubPc) return "No agent";
   if (onHubPc?.state === "away") return "Link down, trying again";
-  const goal = plain(onHubPc?.goal ?? i.agent?.goal ?? "");
-  if ((onHubPc?.state ?? i.agent?.state) === "waiting") return goal ? `Paused · ${goal}` : "Agent paused";
-  return goal ? `Agent · ${goal}` : "Agent running";
+  // Its session's name once a person gave it one; never the goal, which is
+  // too long for a line.
+  const name = onHubPc?.title;
+  if ((onHubPc?.state ?? i.agent?.state) === "waiting") return name ? `Paused · ${name}` : "Agent paused";
+  return name ?? "Agent running";
 }
 
 /** Everything else about an instrument's agent on the hub computer, said on hover. */
@@ -317,6 +320,148 @@ const startedShort = (started: string | null) =>
   !started ? "" : fmt.day(started) === "Today" ? fmt.clock(started, true) : fmt.day(started);
 
 type Asked = "rename" | "resume" | "end" | null;
+
+/** Name the session *sessionId* on this Hub, in a dialog: an empty name
+ * takes the name away. */
+function RenameSession({ sessionId, current, onClose }: { sessionId: string; current: string; onClose: () => void }) {
+  const client = useQueryClient();
+  const [title, setTitle] = useState(current);
+  const mark = useMutation({
+    mutationFn: () =>
+      ownApi<unknown>(`/hub/sessions/${encodeURIComponent(sessionId)}/mark`, {
+        method: "PUT",
+        body: JSON.stringify({ title }),
+      }),
+    onSuccess: () => {
+      client.invalidateQueries({ queryKey: ["hub/agents"] });
+      client.invalidateQueries({ queryKey: ["hub/sessions"] });
+      onClose();
+    },
+  });
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent title="Rename" className="w-[min(460px,calc(100vw-32px))]">
+        <form
+          className="flex flex-col gap-2 px-4 py-3.5 text-[13px] text-foreground"
+          onSubmit={(event) => {
+            event.preventDefault();
+            mark.mutate();
+          }}
+        >
+          <input
+            autoFocus
+            value={title}
+            maxLength={80}
+            aria-label="Name"
+            placeholder="Name"
+            onChange={(event) => setTitle(event.target.value)}
+            className={FIELD}
+          />
+          {mark.error && <p className="m-0 text-destructive">{(mark.error as Error).message}</p>}
+          <div className="flex justify-end gap-2.5 pt-2">
+            <Button type="button" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" disabled={mark.isPending}>
+              Save
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** An instrument's row: it opens the instrument; its agent's Agent page is
+ * one click away, and the menu (the … button, or a right click) renames the
+ * session of an agent on this hub computer. */
+function InstrumentRow({
+  instrument: i,
+  agent,
+  lost,
+  picked,
+  open,
+}: {
+  instrument: Instrument;
+  agent?: HubPcAgent;
+  lost?: HubPcAgent;
+  picked: boolean;
+  open: () => void;
+}) {
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const [renaming, setRenaming] = useState(false);
+  const named = agent && agent.state !== "ended" ? agent : undefined;
+  return (
+    <div
+      className={cn(ROW, (picked || menu) && "bg-accent text-foreground")}
+      onContextMenu={(event) => {
+        if (!named) return;
+        event.preventDefault();
+        setMenu({ x: event.clientX, y: event.clientY });
+      }}
+    >
+      <button
+        aria-current={picked ? "page" : undefined}
+        title={agent ? about(agent) : (i.agent?.goal ?? undefined)}
+        onClick={open}
+        className={ROW_MAIN}
+      >
+        <Dot colour={colour(i)} />
+        <span className="flex min-w-0 flex-col">
+          <span className="truncate text-foreground">{i.name}</span>
+          {lost ? (
+            <span className="truncate text-xs text-destructive" title={lost.why ?? undefined}>
+              Agent ended: {lost.why ?? "no reason given"}
+            </span>
+          ) : (
+            <span className="truncate text-xs text-muted-foreground">{instrumentLine(i, agent)}</span>
+          )}
+        </span>
+      </button>
+      {named && (
+        <button
+          title="More"
+          aria-label={`More for ${i.name}'s agent`}
+          aria-haspopup="menu"
+          onClick={(event) => {
+            const box = event.currentTarget.getBoundingClientRect();
+            setMenu({ x: box.right + 4, y: box.top });
+          }}
+          className={cn(ROW_ACTION, "opacity-0 group-hover:opacity-100 focus:opacity-100", menu && "opacity-100")}
+        >
+          <MoreHorizontal size={13} />
+        </button>
+      )}
+      {(agent || i.agent) && i.paired && i.reachable && (
+        <a
+          href={agentPagePath(i.name)}
+          title="Open the Agent page"
+          aria-label={`Open the Agent page of ${i.name}`}
+          className={ROW_ACTION}
+        >
+          <MessageSquare size={13} />
+        </a>
+      )}
+      {menu && named && (
+        <MenuAt at={menu} onClose={() => setMenu(null)}>
+          <button
+            role="menuitem"
+            className={MENU_ITEM}
+            onClick={() => {
+              setMenu(null);
+              setRenaming(true);
+            }}
+          >
+            Rename
+          </button>
+        </MenuAt>
+      )}
+      {renaming && named && (
+        <RenameSession sessionId={named.session_id} current={named.title ?? ""} onClose={() => setRenaming(false)} />
+      )}
+    </div>
+  );
+}
 
 /** An agent with no instrument: its row opens its Agent page, and its menu
  * (the … button, or a right click) renames, pins, resumes or ends it. */
@@ -685,38 +830,15 @@ export function HubSidebar({
           {instruments.map((i) => {
             const agent = onHubPc(i.name);
             const lost = !agent && !i.agent && i.reachable !== null ? lostOn(i.name) : undefined;
-            const picked = current.instrument === i.name;
             return (
-              <div key={i.name} className={cn(ROW, picked && "bg-accent text-foreground")}>
-                <button
-                  aria-current={picked ? "page" : undefined}
-                  title={agent ? about(agent) : (i.agent?.goal ?? undefined)}
-                  onClick={() => go({ tab: "instruments", instrument: i.name })}
-                  className={ROW_MAIN}
-                >
-                  <Dot colour={colour(i)} />
-                  <span className="flex min-w-0 flex-col">
-                    <span className="truncate text-foreground">{i.name}</span>
-                    {lost ? (
-                      <span className="truncate text-xs text-destructive" title={lost.why ?? undefined}>
-                        Agent ended: {lost.why ?? "no reason given"}
-                      </span>
-                    ) : (
-                      <span className="truncate text-xs text-muted-foreground">{instrumentLine(i, agent)}</span>
-                    )}
-                  </span>
-                </button>
-                {(agent || i.agent) && i.paired && i.reachable && (
-                  <a
-                    href={agentPagePath(i.name)}
-                    title="Open the Agent page"
-                    aria-label={`Open the Agent page of ${i.name}`}
-                    className={ROW_ACTION}
-                  >
-                    <MessageSquare size={13} />
-                  </a>
-                )}
-              </div>
+              <InstrumentRow
+                key={i.name}
+                instrument={i}
+                agent={agent}
+                lost={lost}
+                picked={current.instrument === i.name}
+                open={() => go({ tab: "instruments", instrument: i.name })}
+              />
             );
           })}
           {hub.data && instruments.length === 0 && (

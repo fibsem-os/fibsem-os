@@ -482,8 +482,15 @@ def build_hub_app(
             agents this hub computer runs, each for an instrument or for none,
             then what ended while this Hub ran; and how many with no
             instrument may run at once."""
+            state = agents.state()
+            # The name a person gave each here, for the sidebar and the cards.
+            named = marks.all()
+            for row in state.get("agents", []):
+                row["title"] = (named.get(row.get("session_id") or "") or {}).get(
+                    "title"
+                ) or None
             return {
-                **agents.state(),
+                **state,
                 "at_this_pc": _sets_up(auth, request),
                 "default_budget_usd": default_budget(),
             }
