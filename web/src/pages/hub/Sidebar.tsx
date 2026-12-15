@@ -61,7 +61,7 @@ export interface HubState {
 /** The statuses that need someone's eye, and how each reads. */
 export const UNWELL: Record<string, string> = {
   slow: "Slow",
-  not_answering: "Not answering",
+  not_answering: "Unavailable",
   halted: "Halted",
   fault: "Fault",
   shared: "Shared",
