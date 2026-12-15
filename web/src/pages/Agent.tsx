@@ -712,9 +712,7 @@ function RunCard({
       ? "var(--destructive)"
       : flag
         ? "var(--fibsem-warn-color)"
-        : stopped
-          ? "var(--fibsem-text-muted-color)"
-          : "var(--fibsem-ok-color)";
+        : "var(--fibsem-text-muted-color)";
     const length = runs ? duration((clock - time(call.t)) / 1000) : took(answer?.took_s);
     const how = runs && (call.background ? "background" : call.run == null ? "lead waits" : null);
     const now = runs ? runNow(lines) : null;
@@ -924,7 +922,8 @@ function useFollowNewest(on: boolean, run: string, count: number) {
 }
 
 /** A run's mark in the list: a spinner while it runs, else a dot for how it
- * ended (red failed, amber flagged, green done, grey stopped). */
+ * ended: red failed, amber flagged, grey otherwise, so only a problem
+ * stands out. */
 function RunMark({ running, colour }: { running: boolean; colour: string }) {
   if (running) return <Loader size={11} className="animate-spin self-center text-link" aria-label="running" />;
   return <span aria-hidden className="size-[7px] self-center rounded-full" style={{ background: colour }} />;
@@ -967,9 +966,7 @@ function SubagentList({
       ? "var(--destructive)"
       : flag
         ? "var(--fibsem-warn-color)"
-        : stopped
-          ? "var(--fibsem-text-muted-color)"
-          : "var(--fibsem-ok-color)";
+        : "var(--fibsem-text-muted-color)";
     const right = going
       ? duration((clock - time(c.t)) / 1000)
       : flag
