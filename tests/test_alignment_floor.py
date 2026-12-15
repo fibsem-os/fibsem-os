@@ -8,12 +8,7 @@ import pytest
 from fibsem import alignment
 from fibsem.milling.base import FibsemMillingStage
 from fibsem.milling.core import AlignmentNotFound, setup_milling
-from fibsem.structures.settings import (
-    ALIGNMENT_MIN_SCORE,
-    BeamType,
-    MillingAlignment,
-    Point,
-)
+from fibsem.structures.settings import BeamType, Point
 from tests.fixtures.microscopes import demo_microscope
 
 REF = SimpleNamespace(metadata=SimpleNamespace(beam_type=BeamType.ION))
@@ -73,13 +68,6 @@ def test_a_weak_step_ends_the_run(monkeypatch):
     assert run.check()["verdict"] == "doubtful"
 
 
-def test_the_floor_is_on_by_default_and_for_protocols_predating_it():
-    assert MillingAlignment().min_score == ALIGNMENT_MIN_SCORE
-    assert (
-        MillingAlignment.from_dict({"enabled": True}).min_score == ALIGNMENT_MIN_SCORE
-    )
-
-
 microscope = demo_microscope(scope="function")
 
 
@@ -105,9 +93,9 @@ def _aligned_with(monkeypatch, score):
     return calls
 
 
-def _stage(tmp_path, min_score):
+def _stage(tmp_path, enabled=True):
     stage = FibsemMillingStage(name="polish")
-    stage.alignment.min_score = min_score
+    stage.alignment.enabled = enabled
     stage.output_dir = str(tmp_path)
     return stage
 
@@ -116,20 +104,22 @@ def test_a_mill_whose_alignment_was_not_found_stops(tmp_path, microscope, monkey
     _aligned_with(monkeypatch, 0.05)
 
     with pytest.raises(AlignmentNotFound, match="scored 0.05, under the 0.10"):
-        setup_milling(microscope, _stage(tmp_path, 0.1))
+        setup_milling(microscope, _stage(tmp_path))
 
 
 def test_a_good_match_mills(tmp_path, microscope, monkeypatch):
     calls = _aligned_with(monkeypatch, 0.6)
 
-    setup_milling(microscope, _stage(tmp_path, 0.1))
+    setup_milling(microscope, _stage(tmp_path))
 
-    assert calls[0]["min_score"] == pytest.approx(0.1)
+    assert calls[0]["min_score"] == alignment.MIN_SCORE
 
 
-def test_a_floor_of_zero_is_off(tmp_path, microscope, monkeypatch):
+def test_a_stage_with_its_alignment_off_mills_without_one(
+    tmp_path, microscope, monkeypatch
+):
     calls = _aligned_with(monkeypatch, 0.05)
 
-    setup_milling(microscope, _stage(tmp_path, 0.0))
+    setup_milling(microscope, _stage(tmp_path, enabled=False))
 
-    assert calls[0]["min_score"] is None
+    assert calls == []

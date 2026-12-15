@@ -102,15 +102,15 @@ def setup_milling(
             acquire_final_image=True,
             stop_event=stop_event,  # abort between alignment steps
             path=alignment_path,
-            min_score=alignment_settings.min_score or None,
+            min_score=alignment.MIN_SCORE,
         )  # high current -> damaging
         if result.weak_steps:
             score = result.results[-1].score
             raise AlignmentNotFound(
                 f"{milling_stage.name}: the alignment before milling scored "
-                f"{score:.2f}, under the {alignment_settings.min_score:.2f} floor, "
-                "so the reference was not found and nothing was milled. Check the "
-                "alignment area and the image, or lower alignment.min_score."
+                f"{score:.2f}, under the {alignment.MIN_SCORE:.2f} floor, so the "
+                "reference was not found and nothing was milled. Check the "
+                "alignment area and the image, or turn this stage's alignment off."
             )
 
 

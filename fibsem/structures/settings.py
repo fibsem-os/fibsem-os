@@ -2102,11 +2102,6 @@ class FibsemMillingSettings(Configurable):
 DEFAULT_ALIGNMENT_AREA = {"left": 0.7, "top": 0.3, "width": 0.25, "height": 0.4}
 
 
-# The lowest score an alignment step moves on. Wrong matches on a real run
-# scored about 0.05; unrelated images score near 0 and a good match well above.
-ALIGNMENT_MIN_SCORE = 0.1
-
-
 @saved(absent={"enabled": False})
 @dataclass
 class MillingAlignment(Configurable):
@@ -2158,14 +2153,6 @@ class MillingAlignment(Configurable):
         doc="Align on the whole frame instead of the alignment area when the "
         "milling current is at or below this. Off at 0.",
         display=Display("Full Frame At Or Below", scale=1e12, step=10, decimals=0),
-    )
-    min_score: float = param(
-        ALIGNMENT_MIN_SCORE,
-        limits=RangeLimit(0.0, 1.0),
-        doc="The lowest alignment score milling goes on from. A step scoring "
-        "under it does not move the beam, and the mill stops before it starts, "
-        "so a wrong match is never milled. Off at 0.",
-        display=Display("Minimum Alignment Score", step=0.05, decimals=2),
     )
 
     def to_dict(self) -> dict:

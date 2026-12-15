@@ -57,6 +57,10 @@ class AlignmentMethod(Enum):
 
 
 DEFAULT_ALIGNMENT_METHOD = AlignmentMethod.CROSS_CORRELATION
+# The lowest score the tasks' alignments move on, and mill after. Wrong matches
+# on a real run scored about 0.05; unrelated images score near 0 and a good
+# match well above.
+MIN_SCORE = 0.1
 
 
 @dataclass
