@@ -62,6 +62,10 @@ Either way, stop at once on a stop sign below.
   `alignment.full_frame_below` (80 pA, say) so the low-current passes align
   on the full frame. By hand (`milling_run_stage`), you align
   (fibsem-microscope, *Just before a mill*).
+- After you centre the lamella or correct coincidence by moving the stage, set
+  its MILLING pose there (`item_set_pose`): it also retakes the alignment
+  reference, so the next pass starts where you left it. The Polishing task
+  does this itself when the stage moved during it.
 - After every step, a FIB image and an SEM image, both saved as files, not
   previews, so the operator can review them later. Read the faces only on
   FIB images 3072 px wide: on a real run, faces read on 1536 px images led

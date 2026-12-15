@@ -1,9 +1,11 @@
 ######## POLISHING TASK DEFINITIONS ########
 
+import logging
 from copy import deepcopy
 from dataclasses import dataclass
 from typing import ClassVar, Type
 
+from fibsem.applications.autolamella.poses import set_lamella_pose, stage_moved
 from fibsem.applications.autolamella.protocol.constants import MILL_POLISHING_KEY
 from fibsem.applications.autolamella.structures import AutoLamellaTaskConfig
 from fibsem.applications.autolamella.workflows._default_milling_config import (
@@ -13,8 +15,11 @@ from fibsem.applications.autolamella.workflows.tasks.base import (
     AutoLamellaTask,
 )
 from fibsem.structures.params import Display, param
+from fibsem.structures.settings import FibsemStagePosition
 from fibsem.workflows.proposals import MILLING
 from fibsem.workflows.task import ALIGNMENT_REFERENCE_IMAGE_FILENAME
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -58,6 +63,7 @@ class MillPolishingTask(AutoLamellaTask):
         image_settings = self.config.imaging
 
         self._move_to_pose()
+        arrived = self.microscope.stage.position.get_value()
 
         # beam_shift alignment
         self._align_reference_image(ALIGNMENT_REFERENCE_IMAGE_FILENAME)
@@ -79,3 +85,20 @@ class MillPolishingTask(AutoLamellaTask):
         self.config.milling[MILL_POLISHING_KEY] = deepcopy(milling_task_config)
 
         self._acquire_set_of_reference_images(image_settings)
+        self._keep_moves_made_during_the_task(arrived)
+
+    def _keep_moves_made_during_the_task(self, arrived: FibsemStagePosition) -> None:
+        """Save where the stage is now as the milling pose when someone moved
+        it during the task, centring the lamella or correcting coincidence by
+        hand, so the next polish starts there and aligns to a reference taken
+        there. Only the stage position: the pose's beam settings are kept."""
+        here = self.microscope.stage.position.get_value()
+        if not stage_moved(arrived, here) or self.lamella.milling_pose is None:
+            return
+        state = deepcopy(self.lamella.milling_pose)
+        state.stage_position = here
+        set_lamella_pose(None, self.microscope, self.lamella, "MILLING", state)
+        logger.info(
+            f"{self.lamella.name}: the stage moved during {self.task_name}; "
+            f"saved {here.pretty} as its milling pose."
+        )
