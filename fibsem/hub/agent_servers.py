@@ -1,11 +1,14 @@
-"""The Agent Server of each session with no instrument on this hub computer.
+"""The Agent Server of each session an agent runs on this hub computer.
 
-An agent for an instrument keeps its chat, plan and record at its
-instrument's own servers. One with no instrument has no such server, so the
-Hub gives its session one (`fibsem.server.agent.host`), served under
-``/hub/agent-server/<session id>/``: the agent hears from it and keeps its
-chat, plan and record through it, and the Hub's page shows the same Agent
-page over it. Everything is in the session's folder, so the server of a
+An agent keeps its chat, plan and record on the computer it runs on, so the
+Hub gives each of its sessions an Agent Server (`fibsem.server.agent.host`),
+served under ``/hub/agent-server/<session id>/``: the agent hears from it and
+keeps its chat, plan and record through it, and the Hub's page shows the
+same Agent page over it. For an instrument, the server follows the
+instrument's events through its gateway, with the token that gateway gave
+this Hub, and the agent acts on the instrument there with its slot's token.
+The page and a message to the agent so work while the gateway is out of
+reach. Everything is in the session's folder, so the server of a
 session that isn't running is made when its page is opened and let go
 again: nothing of an ended session is held in memory.
 
@@ -26,7 +29,7 @@ from collections import OrderedDict
 from pathlib import Path
 from typing import Any, Callable, Optional
 
-from fibsem.server.agent.host import build_agent_host
+from fibsem.server.agent.host import InstrumentLink, build_agent_host
 from fibsem.server.auth import AuthConfig
 from fibsem.server.pairing import AGENT, OPERATOR
 from fibsem.workflows.actions import NOTE
@@ -66,14 +69,20 @@ class AgentServers:
         self._running: dict = {}
         self._reading: "OrderedDict[str, Any]" = OrderedDict()
 
-    def _build(self, folder: Path, token: str) -> Any:
+    def _build(
+        self, folder: Path, token: str, link: Optional[InstrumentLink] = None
+    ) -> Any:
         auth = AuthConfig(
             token=token,
             operator_token=self._auth.token,
             pairing=self._auth.pairing,
         )
         return build_agent_host(
-            auth, folder / HOST_FOLDER, name="Agent Hub", sessions=self._root
+            auth,
+            folder / HOST_FOLDER,
+            name="Agent Hub",
+            instrument=link,
+            sessions=self._root,
         )
 
     @staticmethod
@@ -83,13 +92,17 @@ class AgentServers:
         except Exception:  # noqa: BLE001 - closing never stops the rest
             log.debug("Closing an Agent Server failed.", exc_info=True)
 
-    def open(self, session_id: str, folder: Path) -> str:
+    def open(
+        self, session_id: str, folder: Path, link: Optional[InstrumentLink] = None
+    ) -> str:
         """A new Agent Server for a running *session_id*, over its *folder*:
-        the agent's token there. An earlier one of the session is closed."""
+        the agent's token there. With *link*, the agent's instrument: its
+        events come onto the server's, and its Stop is pressed from here. An
+        earlier one of the session is closed."""
         with self._lock:
             self.close(session_id)
             token = secrets.token_urlsafe(32)
-            self._running[session_id] = self._build(folder, token)
+            self._running[session_id] = self._build(folder, token, link)
             return token
 
     def close(self, session_id: str) -> None:

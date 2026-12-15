@@ -43,6 +43,7 @@ __all__ = [
     "GROUP_TITLES",
     "NOT_TOOLS",
     "RECORD_TOOLS",
+    "INSTRUMENT_RECORD_TOOLS",
     "Devices",
     "ToolSpec",
     "needs",
@@ -74,6 +75,9 @@ RECORD_TOOLS = frozenset(
         "plan_get_time_use",
     )
 )
+# The record tools that stay with the instrument when there is one: a note
+# goes on its experiment, beside the items it names.
+INSTRUMENT_RECORD_TOOLS = frozenset(("experiment_add_note",))
 
 CATALOG: Tuple[ToolSpec, ...] = (
     microscope.TOOLS

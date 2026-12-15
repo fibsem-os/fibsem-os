@@ -551,6 +551,20 @@ class Hub:
             return self._open(instrument).url
         return instrument.url or ""
 
+    def kept_reach(self, instrument: Instrument) -> Optional[str]:
+        """Where *instrument*'s gateway was last reached, without opening
+        anything: through the port its tunnel last had, for one reached by
+        SSH. None when it never was."""
+        if not instrument.ssh:
+            return instrument.url or None
+        try:
+            kept = json.loads((self._tokens / PORTS_FILE).read_text())
+        except (OSError, ValueError):
+            return None
+        port = kept.get(instrument.name) if isinstance(kept, dict) else None
+        port = port[0] if isinstance(port, list) and port else port
+        return Tunnel(instrument.ssh, port).url if isinstance(port, int) else None
+
     def _open(self, instrument: Instrument) -> Tunnel:
         """*instrument*'s tunnel, on the port it had in an earlier run when
         it is free; the port it has is kept for the next."""

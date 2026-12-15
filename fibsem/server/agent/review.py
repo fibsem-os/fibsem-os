@@ -560,10 +560,15 @@ def store_of(
     request: Request, experiment_path: Callable[[], Optional[str]]
 ) -> ReviewStore:
     """The app's review store, made on first use."""
-    store = getattr(request.app.state, "agent_review", None)
+    return store_in(request.app.state, experiment_path)
+
+
+def store_in(state: Any, experiment_path: Callable[[], Optional[str]]) -> ReviewStore:
+    """`store_of` for an app's *state*, outside a request."""
+    store = getattr(state, "agent_review", None)
     if store is None:
-        store = request.app.state.agent_review = ReviewStore(
-            experiment_path, files=getattr(request.app.state, "agent_files", None)
+        store = state.agent_review = ReviewStore(
+            experiment_path, files=getattr(state, "agent_files", None)
         )
     return store
 

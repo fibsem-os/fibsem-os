@@ -11,6 +11,7 @@ import sys
 import threading
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 import uvicorn
@@ -354,6 +355,145 @@ def test_the_instrument_s_events_are_passed_on(linked):
     assert relayed[0]["instrument"] == "fib-1"
     assert relayed[0]["actor"] == "task"
     assert relayed[0]["payload"] == {"item_name": "01"}
+
+
+def test_an_instrument_found_again_at_another_address_is_followed(
+    tmp_path, monkeypatch
+):
+    # A tunnel opened again may have another port: the relay asks where the
+    # instrument is at each new connection.
+    monkeypatch.setenv("FIBSEM_HOME", str(tmp_path / "home"))
+    monkeypatch.setattr("fibsem.server.agent.host.RELAY_RETRY_S", 0.1)
+    monkeypatch.setattr("fibsem.server.agent.host.RELAY_POLL_S", 1.0)
+    instrument = build_agent_host(
+        AuthConfig(token="its-agent", operator_token="its-operator"),
+        tmp_path / "instrument",
+    )
+    server, thread, url = _serve(instrument)
+    where = ["http://127.0.0.1:9"]
+    link = InstrumentLink(where[0], "its-operator", name="fib-1", find=lambda: where[0])
+    host = build_agent_host(
+        AuthConfig(token=AGENT, operator_token=OPERATOR),
+        tmp_path / "host",
+        instrument=link,
+    )
+    try:
+        time.sleep(0.3)
+        assert not host.state.host.following
+        where[0] = url
+        _wait_for(lambda: host.state.host.following)
+        instrument.state.host.record("task_started", {"item_name": "01"})
+        _wait_for(lambda: _kinds(host, "task_started"))
+    finally:
+        host.state.host.close()
+        server.should_exit = True
+        thread.join(timeout=5)
+        instrument.state.host.close()
+
+
+@pytest.fixture
+def moving(tmp_path, monkeypatch):
+    """A host following an instrument whose address the test changes:
+    (the host, the instrument, where it is, serve)."""
+    monkeypatch.setenv("FIBSEM_HOME", str(tmp_path / "home"))
+    monkeypatch.setattr("fibsem.server.agent.host.RELAY_RETRY_S", 0.1)
+    monkeypatch.setattr("fibsem.server.agent.host.RELAY_POLL_S", 0.5)
+    monkeypatch.setattr("fibsem.server.agent.host.LINK_DOWN_S", 0.3)
+    served = []
+
+    def serve(app):
+        server, thread, url = _serve(app)
+        served.append((server, thread))
+        return url
+
+    def stop_serving():
+        server, thread = served.pop()
+        server.should_exit = True
+        thread.join(timeout=5)
+
+    def instrument_at(folder):
+        return build_agent_host(
+            AuthConfig(token="its-agent", operator_token="its-operator"),
+            tmp_path / folder,
+        )
+
+    instrument = instrument_at("instrument")
+    where = [serve(instrument)]
+    link = InstrumentLink(where[0], "its-operator", name="fib-1", find=lambda: where[0])
+    host = build_agent_host(
+        AuthConfig(token=AGENT, operator_token=OPERATOR),
+        tmp_path / "host",
+        instrument=link,
+    )
+    _wait_for(lambda: host.state.host.following)
+    made = SimpleNamespace(
+        host=host,
+        instrument=instrument,
+        where=where,
+        serve=serve,
+        stop_serving=stop_serving,
+        instrument_at=instrument_at,
+    )
+    yield made
+    host.state.host.close()
+    while served:
+        stop_serving()
+    instrument.state.host.close()
+
+
+def _links(host):
+    return [e["payload"] for e in _kinds(host, "instrument_link")]
+
+
+def test_the_agent_is_told_the_link_went_down_and_came_back(moving):
+    host = moving.host
+    moving.stop_serving()
+    moving.where[0] = "http://127.0.0.1:9"
+    _wait_for(lambda: _links(host))
+    (down,) = _links(host)
+    assert down["state"] == "down" and down["instrument"] == "fib-1"
+    # What happened while it was out of reach still comes through.
+    moving.instrument.state.host.record("task_started", {"item_name": "01"})
+    moving.where[0] = moving.serve(moving.instrument)
+    _wait_for(lambda: _kinds(host, "task_started"))
+    back = _links(host)[1]
+    assert back["state"] == "back" and back["away_s"] >= 0.3
+    assert "restarted" not in back and "gap" not in back
+
+
+def test_an_app_started_again_is_followed_from_its_first_event(moving):
+    host = moving.host
+    again = moving.instrument_at("again")
+    try:
+        again.state.host.record("task_started", {"item_name": "02"})
+        moving.stop_serving()
+        moving.where[0] = moving.serve(again)
+        _wait_for(lambda: _kinds(host, "task_started"))
+        # Back after a short drop (a slow computer may say it was down too).
+        restarted = _links(host)[-1]
+        assert restarted["state"] in ("restarted", "back")
+        assert restarted["restarted"]
+    finally:
+        again.state.host.close()
+
+
+def test_the_instrument_s_level_is_the_level_here(linked):
+    host, instrument = linked
+    operator = TestClient(instrument, headers=_as("its-operator"))
+    operator.put("/app/agent/level", json={"level": "assist"})
+    _wait_for(lambda: host.state.auth.level is AgentLevel.ASSIST)
+    operator.put("/app/agent/level", json={"level": "watch"})
+    _wait_for(lambda: host.state.auth.level is AgentLevel.WATCH)
+
+
+def test_the_level_is_read_when_the_instrument_is_found(moving):
+    moving.stop_serving()
+    moving.where[0] = "http://127.0.0.1:9"
+    _wait_for(lambda: _links(moving.host))
+    # Changed with no event, as a gateway's own grace may.
+    moving.instrument.state.auth.set_level(AgentLevel.DRIVE)
+    moving.where[0] = moving.serve(moving.instrument)
+    _wait_for(lambda: moving.host.state.auth.level is AgentLevel.DRIVE)
 
 
 def test_stop_here_presses_the_instrument_s_stop(linked):

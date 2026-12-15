@@ -57,6 +57,7 @@ from fibsem.ai.agent.aside import ASIDE
 from fibsem.ai.agent.wake_lines import item_of
 from fibsem.client.transport import Transport
 from fibsem.server.access.levels import AgentLevel
+from fibsem.util.durations import format_duration_rounded
 from fibsem.workflows.actions import ACTION, is_message
 from fibsem.workflows.actions import OPERATOR_STOP as STOPPED_NO_REASON
 from fibsem.workflows.events import event_id
@@ -157,6 +158,8 @@ WORKFLOW_ENDED = "workflow_ended"
 WORKFLOW_FAILED = "workflow_failed"
 QUIET = "quiet"
 GAP = "gap"
+# The instrument an Agent Server follows was lost or found again.
+LINK = "link"
 RESTARTED = "restarted"
 AGENT_BACK = "agent_back"
 SERVER_UNAVAILABLE = "server_unavailable"
@@ -367,6 +370,31 @@ def _note(event, data, p, marked):
 def _plan_edited(event, data, p, marked):
     sections = ", ".join(str(s) for s in p.sections or [])
     return Wake(PLAN_EDITED, f"PLAN EDITED by the operator: {sections}")
+
+
+@_on(event_kinds.INSTRUMENT_LINK)
+def _instrument_link(event, data, p, marked):
+    name = p.instrument or "the instrument"
+    away = format_duration_rounded(p.away_s)
+    if p.state == "down":
+        return Wake(
+            LINK,
+            f"LINK DOWN: {name} has not answered for {away}; its tools fail "
+            "until it is back. Your plan, notes and messages still work, and "
+            "a mill already running carries on there.",
+        )
+    parts = [f"LINK: {name}."]
+    if p.state == "back":
+        parts = [
+            f"LINK BACK: {name} answers again after {away}. Before acting, "
+            "check what it did meanwhile (the workflow, the stage, a mill); "
+            "never repeat a relative move or a mill unchecked."
+        ]
+    if p.restarted or p.state == "restarted":
+        parts.append("Its app started again: what it did since follows.")
+    if p.gap or p.state == "gap":
+        parts.append(str(GAP_LINE))
+    return Wake(LINK, " ".join(parts))
 
 
 @_on(event_kinds.AGENT_CONTEXT_RESET_ASKED)

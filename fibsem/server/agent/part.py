@@ -35,10 +35,10 @@ class AgentRoutes:
         return second_looks(auth)
 
     def flag_unchecked_decision(
-        self, request, experiment_path, item_name, task_name, asked_at
+        self, request, experiment_path, item_name, task_name, asked_at, emit=None
     ) -> None:
         flag_unchecked_decision(
-            request, experiment_path, item_name, task_name, asked_at
+            request, experiment_path, item_name, task_name, asked_at, emit
         )
 
 

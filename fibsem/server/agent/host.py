@@ -71,6 +71,7 @@ from fibsem.client.transport import HOST_TOKEN_ENV
 from fibsem.imaging.evidence import EVIDENCE
 from fibsem.keystore import get_secret
 from fibsem.server import gateway_secret
+from fibsem.server.access.levels import AgentLevel
 from fibsem.server.agent.handoff import build_agent_handoff_router
 from fibsem.server.agent.library import build_library_router
 from fibsem.server.agent.operator import build_operator_router
@@ -80,9 +81,16 @@ from fibsem.server.agent.plan import (
     running_session,
 )
 from fibsem.server.agent.record import build_evidence_router, cited_evidence
-from fibsem.server.agent.review import build_agent_review_router
-from fibsem.server.agent.session import build_agent_session_router
+from fibsem.server.agent.review import build_agent_review_router, store_in
+from fibsem.server.agent.session import (
+    SESSION_BUDGET,
+    SESSION_ENDED,
+    SESSION_GOAL,
+    SESSION_STARTED,
+    build_agent_session_router,
+)
 from fibsem.server.agent.transcript import build_agent_transcript_router
+from fibsem.server.agent.unchecked import flag_in
 from fibsem.server.app_routes import build_analysis_router, build_files_router
 from fibsem.server.auth import (
     AuthConfig,
@@ -115,6 +123,11 @@ EVENTS_FILENAME = "events.jsonl"
 # The host's own Stop coming back from the instrument within this long is
 # not recorded again.
 STOP_ECHO_S = 30.0
+# What the instrument records of a session it is told: this host records
+# its own session's itself.
+_OWN_SESSION_KINDS = frozenset(
+    (SESSION_STARTED, SESSION_GOAL, SESSION_BUDGET, SESSION_ENDED)
+)
 
 
 # The instrument's routes the host calls: the App Server's paths.
@@ -124,6 +137,11 @@ INSTRUMENT_STOP = "/app/agent/stop"
 # fails before the next.
 RELAY_POLL_S = 25.0
 RELAY_RETRY_S = 5.0
+# How long the instrument doesn't answer before the agent is told its link
+# is down: a blip says nothing.
+LINK_DOWN_S = 60.0
+# What the record of the link says (`AgentHost.link_changed`).
+DOWN, BACK, RESTARTED, GAP = "down", "back", "restarted", "gap"
 
 
 @dataclass
@@ -137,10 +155,24 @@ class InstrumentLink:
     name: str = "instrument"
     events_path: str = INSTRUMENT_EVENTS
     stop_path: str = INSTRUMENT_STOP
+    # Where its agent level is read.
+    level_path: str = "/capabilities"
+    # Where the instrument is now, when that can change (a tunnel opened
+    # again on another port): asked each time a client is made, *url* when
+    # it fails.
+    find: Optional[Callable[[], str]] = None
+
+    def address(self) -> str:
+        if self.find is not None:
+            try:
+                return self.find()
+            except Exception as error:  # noqa: BLE001 - the last address is tried
+                logger.info("%s isn't reachable now: %s", self.name, error)
+        return self.url
 
     def client(self, timeout: float) -> httpx.Client:
         return httpx.Client(
-            base_url=self.url.rstrip("/"),
+            base_url=self.address().rstrip("/"),
             headers={"Authorization": f"Bearer {self.token}"},
             timeout=timeout,
         )
@@ -182,10 +214,35 @@ class _Relay:
         if self._thread.is_alive() and self._thread is not threading.current_thread():
             self._thread.join(2.0)
 
+    def _reconnect(self) -> None:
+        """A new client after a failed poll, for an instrument whose address
+        can change."""
+        if self._link.find is None or self._stopping.is_set():
+            return
+        old, self._client = self._client, self._link.client(RELAY_POLL_S + 10.0)
+        for client in (old, self._client if self._stopping.is_set() else None):
+            try:
+                if client is not None:
+                    client.close()
+            except Exception:  # noqa: BLE001 - a client is let go anyway
+                pass
+
+    def _level(self) -> Optional[str]:
+        """The instrument's agent level, None when it can't be read."""
+        try:
+            response = self._client.get(self._link.level_path, timeout=10.0)
+            level = response.json().get("level") if response.status_code < 400 else None
+        except (httpx.HTTPError, ValueError, AttributeError) as error:
+            logger.info("%s's level wasn't read: %s", self._link.name, error)
+            return None
+        return level if isinstance(level, str) else None
+
     def _poll(self, since: int, timeout: float) -> Optional[Dict[str, Any]]:
         try:
             response = self._client.get(
-                self._link.events_path, params={"since": since, "timeout": timeout}
+                self._link.events_path,
+                params={"since": since, "timeout": timeout},
+                timeout=timeout + 10.0,
             )
             if response.status_code >= 400:
                 logger.warning(
@@ -203,17 +260,56 @@ class _Relay:
     def _run(self) -> None:
         stream: Optional[str] = None
         since = 0
+        # Since when the instrument hasn't answered, and whether the agent
+        # was told.
+        lost: Optional[float] = None
+        said = False
         while not self._stopping.is_set():
-            # A new stream (the instrument started again) is followed from
-            # its tail, as the watch does.
-            answer_ = self._poll(since, 0.0 if stream is None else RELAY_POLL_S)
+            # No parking until it answers: a parked ask sent while it stalls
+            # is answered late and would count as one more miss.
+            parks = stream is not None and lost is None
+            asked = time.monotonic()
+            answer_ = self._poll(since, RELAY_POLL_S if parks else 0.0)
             if answer_ is None or not answer_.get("available", True):
+                now = time.monotonic()
+                # Lost from when it should have answered, not from when the
+                # ask gave up.
+                due = min(now, asked + (RELAY_POLL_S if parks else 0.0))
+                lost = due if lost is None else lost
+                if not said and now - lost >= LINK_DOWN_S:
+                    self._host.link_changed(DOWN, now - lost)
+                    said = True
                 self._stopping.wait(RELAY_RETRY_S)
+                if answer_ is None:
+                    self._reconnect()
                 continue
+            back = (time.monotonic() - lost) if said and lost is not None else None
+            lost, said = None, False
+            if back is not None or answer_.get("stream") != stream:
+                # The level may have changed while nothing was followed.
+                self._host.mirror_level(self._level())
             if answer_.get("stream") != stream:
-                stream, since = answer_.get("stream"), answer_.get("latest_seq") or 0
+                first = stream is None
+                stream = answer_.get("stream")
                 self.following.set()
+                if first:
+                    # Followed from its tail: what came before is not news.
+                    since = answer_.get("latest_seq") or 0
+                    if back is not None:
+                        self._host.link_changed(BACK, back)
+                else:
+                    # Its app started again: all of the new stream is news.
+                    since = 0
+                    self._host.link_changed(
+                        BACK if back is not None else RESTARTED, back, restarted=True
+                    )
                 continue
+            oldest = answer_.get("oldest_available")
+            gap = oldest is not None and oldest > since + 1
+            if back is not None or gap:
+                self._host.link_changed(
+                    BACK if back is not None else GAP, back, gap=gap
+                )
             for record in answer_.get("events") or []:
                 since = max(since, record.get("seq") or since)
                 self._host.relayed(record, self._link.name)
@@ -239,6 +335,8 @@ class AgentHost:
         self.auth = auth
         self.name = name
         self.instrument = instrument
+        # The app serving this host, once built: its review list is kept there.
+        self.state: Optional[Any] = None
         self.folder = Path(folder) if folder is not None else default_folder()
         self.folder.mkdir(parents=True, exist_ok=True)
         self.events_file = self.folder / EVENTS_FILENAME
@@ -322,6 +420,41 @@ class AgentHost:
         """Whether the host follows the instrument's events now."""
         return self._relay is not None and self._relay.following.is_set()
 
+    def link_changed(
+        self,
+        state: str,
+        away_s: Optional[float] = None,
+        restarted: bool = False,
+        gap: bool = False,
+    ) -> None:
+        """Put on the record that the instrument followed was lost (``down``,
+        *away_s* after it stopped answering) or found again (``back``), or
+        that its app started again or events were lost meanwhile: the agent
+        wakes on it."""
+        link = cast("InstrumentLink", self.instrument)
+        logger.info("%s link %s", link.name, state)
+        said = {
+            "state": state,
+            "instrument": link.name,
+            "away_s": round(away_s, 1) if away_s is not None else None,
+            "restarted": restarted or None,
+            "gap": gap or None,
+        }
+        self.record(
+            event_kinds.INSTRUMENT_LINK,
+            {key: value for key, value in said.items() if value is not None},
+        )
+
+    def mirror_level(self, level: Optional[str]) -> None:
+        """The instrument's agent *level*, here too: the instrument's gateway
+        decides it, and the agent and its page read it here."""
+        try:
+            wanted = AgentLevel(level) if level else None
+        except ValueError:
+            wanted = None
+        if wanted is not None and wanted is not self.auth.level:
+            self.auth.set_level(wanted)
+
     def relayed(self, record: Dict[str, Any], source: str) -> None:
         """A record from the instrument's stream, onto the host's: its kind,
         payload and envelope (who acted, the item, the task), with the
@@ -330,6 +463,17 @@ class AgentHost:
         kind = record.get("kind")
         if not kind or kind in event_kinds.LIVE_KINDS:
             return
+        payload = record.get("payload") or {}
+        if kind in _OWN_SESSION_KINDS and payload.get("session_id") == running_session(
+            self.auth
+        ):
+            # This host's session, as told to the instrument too: its own
+            # record already says so.
+            return
+        if kind == event_kinds.AGENT_LEVEL_SET:
+            self.mirror_level(payload.get("level"))
+        if kind == event_kinds.AGENT_SECOND_LOOK_DUE:
+            self._second_look(payload)
         if _is_agent_stop(record):
             self.auth.stop_agent()
             # The host's own Stop, coming back: its record is already here.
@@ -337,10 +481,33 @@ class AgentHost:
                 return
         self.buffer.append(
             kind,
-            record.get("payload") or {},
+            payload,
             actor=record.get("actor"),
             envelope={**record, "instrument": source},
         )
+
+    def _second_look(self, due: Dict[str, Any]) -> None:
+        """A decision the instrument says wants a second look: checked here,
+        where the session's transcript is, and flagged on its review list
+        when none ran. Never raises."""
+        session_id = running_session(self.auth)
+        if (
+            self.state is None
+            or session_id is None
+            or due.get("session_id") != session_id
+        ):
+            return
+        try:
+            flag_in(
+                session_id,
+                self.files,
+                store_in(self.state, lambda: None),
+                str(due.get("item_name") or ""),
+                str(due.get("task_name") or ""),
+                due.get("asked_at"),
+            )
+        except Exception:  # noqa: BLE001 - the record goes on without the flag
+            logger.warning("could not check the decision's second look", exc_info=True)
 
     # --- the agent's notes, messages and evidence (`fibsem.server.record_routes`) ---
 
@@ -512,6 +679,7 @@ def build_agent_host(
     host = AgentHost(auth, folder, name, instrument, sessions)
     app = FastAPI(title="fibsemOS Agent Server", version=__version__)
     app.state.host = host
+    host.state = app.state
     app.state.auth = auth
     app.state.app_name = name
     # The routes shared with the App Server read these.

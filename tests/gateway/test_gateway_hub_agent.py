@@ -122,6 +122,18 @@ def test_a_hub_takes_the_slot_with_a_token_made_here(made):
     assert answer["token"] not in (made.tmp_path / "paired.json").read_text()
 
 
+def test_the_page_says_when_its_chat_is_kept_on_the_hub(made):
+    agent, _ = made.make()
+    first = _take(agent, record_at="hub")
+    assert agent.state().running["record_at"] == "hub"
+    _lapse(made, agent)
+    agent.hub.rejoin("hub-pc", "s-1", first["token"])
+    assert agent.state().running["record_at"] == "hub"
+    agent.hub.release("hub-pc", "s-1")
+    _take(agent, session="s-2")
+    assert agent.state().running["record_at"] is None
+
+
 def test_one_holder_at_a_time(made):
     agent, tokens = made.make()
     _take(agent)

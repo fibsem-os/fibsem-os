@@ -94,6 +94,8 @@ class _Held:
     lapsed: bool = False
     # Whether it has been quiet for more than a lease (logged once).
     quiet: bool = False
+    # "hub": its chat, plan and record are kept on the Hub, not here.
+    record_at: Optional[str] = None
 
 
 class HubAgents:
@@ -155,6 +157,7 @@ class HubAgents:
             "state": "running",
             "via": HUB,
             "hub": held.hub,
+            "record_at": held.record_at,
             "renewed_s": round(self._clock() - held.renewed, 1),
         }
 
@@ -174,9 +177,11 @@ class HubAgents:
         level: str,
         budget_usd: Optional[float] = None,
         replace: bool = False,
+        record_at: Optional[str] = None,
     ) -> Dict[str, Any]:
         """The slot for *session_id*: the checks, a fresh token, the level.
-        Raises `GatewayRefused`."""
+        *record_at* "hub": the agent keeps its record on the Hub. Raises
+        `GatewayRefused`."""
         session_id = _session(session_id)
         with self._agent._lock, self._lock:
             held = self._held
@@ -196,6 +201,7 @@ class HubAgents:
                 url,
                 budget_usd,
                 why=f"started by {hub} (hub)",
+                record_at=record_at,
             )
 
     def rejoin(self, hub: str, session_id: Any, token: Optional[str]) -> Dict[str, Any]:
@@ -274,6 +280,7 @@ class HubAgents:
                 if token is not None
                 else f"rejoined by {hub} (hub, after its restart)",
                 started=held.started,
+                record_at=held.record_at,
             )
             logger.info(
                 "Hub %s's agent rejoined after %.0f s away (session %s, %s)",
@@ -394,6 +401,7 @@ class HubAgents:
         budget_usd: Optional[float],
         why: str,
         started: Optional[str] = None,
+        record_at: Optional[str] = None,
     ) -> Dict[str, Any]:
         holder = f"{playbook} via {hub}"
         computer, token = self._tokens.add(holder, role=AGENT)
@@ -414,6 +422,7 @@ class HubAgents:
             budget_usd=budget_usd,
             started=started or timestamps.now().isoformat(),
             renewed=self._clock(),
+            record_at=record_at,
         )
         self._level_read = self._clock()
         self._agent.slot.take(holder, HUB, why, session_id=session_id, level=level)

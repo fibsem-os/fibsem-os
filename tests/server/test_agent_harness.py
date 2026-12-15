@@ -1788,6 +1788,34 @@ def test_the_harness_reports_the_goal_once_and_leaves_later_ones_to_the_agent():
     assert "explicitly" in harness_mod.texts().prompt
 
 
+def test_a_record_kept_elsewhere_still_tells_the_instrument_whose_session_it_is():
+    """With the record on an agent host, the instrument's App Server is told
+    the session as well; one that fails is asked again with the next report."""
+
+    class Client:
+        def __init__(self, fails=False):
+            self.bodies, self.fails = [], fails
+
+        def request(self, method, path, json=None, timeout=None):
+            if self.fails:
+                raise OSError("away")
+            self.bodies.append((path, json))
+            return SimpleNamespace(status_code=200, json=lambda: {})
+
+    instrument = [Client(fails=True)]
+    agent = ScriptedAgent()
+    agent.session_id = "s-on-hub"
+    harness = Harness(agent, lambda: None, also_report=lambda: instrument[-1])
+    harness._client = host = Client()
+    asyncio.run(harness._report())
+    instrument.append(Client())
+    asyncio.run(harness._report(ended=True))
+    assert len(host.bodies) == 2
+    [(path, body)] = instrument[-1].bodies
+    assert path == "/app/agent/session"
+    assert body["session_id"] == "s-on-hub" and body["ended"] is True
+
+
 def test_a_report_that_does_not_read_still_names_the_session(caplog):
     """A goal the report can't hold never costs the session: the App Server
     still learns it (else every plan write is refused), and the log says so."""

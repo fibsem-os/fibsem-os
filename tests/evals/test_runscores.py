@@ -237,3 +237,10 @@ def test_reads_copied_sessions_and_experiments_from_the_folder_list(
         folders.add(folder)
     rows = TestClient(build_app(None)).get("/evals/folders").json()["folders"]
     assert [(r["sessions"], r["experiments"]) for r in rows] == [(1, 0), (0, 1)]
+
+
+def test_reads_the_sessions_an_agent_hub_ran_on_this_computer(tmp_path, sessions_root):
+    home = tmp_path / "home-sessions"
+    sessions = runscores.Sessions(home=home, hub=sessions_root)
+    assert sessions.roots() == [home, sessions_root]
+    assert [row["id"] for row in sessions.list()] == [SESSION]
