@@ -139,6 +139,7 @@ class Runs:
         record = runlog.summarise(folder, self.cases)
         return {
             "id": record["id"],
+            "folder": folder.name,
             "label": record["label"],
             "started": record["started"],
             "setups": [n for n, _ in setups],

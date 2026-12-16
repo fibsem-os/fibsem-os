@@ -17,6 +17,7 @@ import re
 import signal
 import subprocess
 import sys
+import time
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
@@ -28,7 +29,8 @@ from fibsem.ai.agent.harness.settings import EFFORTS
 from fibsem.ai.evals.core import ablations, casesets
 from fibsem.ai.evals.core.cases import find_cases
 from fibsem.ai.evals.core.folders import Roots, paths
-from fibsem.ai.evals.core.runner import RESULT, code_version
+from fibsem.ai.evals.core.matrix import MATRIX
+from fibsem.ai.evals.core.runner import API_ERROR, RESULT, code_version
 from fibsem.util import process, timestamps
 
 LAUNCH = "launch.json"
@@ -190,6 +192,7 @@ def start(roots: Roots, ask: Dict[str, Any]) -> Dict[str, Any]:
         "started": timestamps.now_iso(),
         "runs": planned["runs"],
         "most_usd": planned["most_usd"],
+        "jobs": int(ask.get("jobs") or 1),
         "command": planned["command"],
     }
     (out / LAUNCH).write_text(json.dumps(record, indent=2), encoding="utf-8")
@@ -211,10 +214,96 @@ def _runs(record: Dict[str, Any]) -> bool:
     return process.same_process(pid, record.get("started_at"))
 
 
+# A run's folder in a matrix: <setup>/<case>/r<repeat>; one set aside to run
+# again is r1.stopped or r1.api-error, and isn't counted.
+_REPEAT = re.compile(r"r(\d+)")
+
+
+def _repeats(out: Path) -> List[Path]:
+    return [p for p in out.glob("*/*/r*") if p.is_dir() and _REPEAT.fullmatch(p.name)]
+
+
+def _result(folder: Path) -> Optional[Dict[str, Any]]:
+    try:
+        return json.loads((folder / RESULT).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def _since(folder: Path) -> float:
+    """When the run in *folder* started: the folder's birth where the system
+    keeps it, else the oldest of the files it starts with."""
+    stat = folder.stat()
+    born = getattr(stat, "st_birthtime", None)
+    if born:
+        return float(born)
+    times = [stat.st_mtime]
+    for name in ("home", "work", "server.log"):
+        try:
+            times.append((folder / name).stat().st_mtime)
+        except OSError:
+            pass
+    return min(times)
+
+
+def _columns(out: Path) -> Dict[str, str]:
+    """Each setup folder's ablation (or playbook), from the matrix record."""
+    try:
+        cells = json.loads((out / MATRIX).read_text(encoding="utf-8"))["cells"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return {}
+    return {name: str(c.get("column") or name) for name, c in cells.items()}
+
+
+def _progress(out: Path, record: Dict[str, Any], running: bool) -> Dict[str, Any]:
+    """What the runs have spent, their API errors, the time left at the pace
+    so far, and the runs going now with how long each has run."""
+    results, going = [], []
+    for folder in _repeats(out):
+        result = _result(folder)
+        if result is not None:
+            results.append(result)
+        elif running:
+            going.append(folder)
+    jobs = int(record.get("jobs") or _jobs(record.get("command") or []) or 1)
+    seconds = [float(r["seconds"]) for r in results if r.get("seconds")]
+    left = max(int(record.get("runs") or 0) - len(results), 0)
+    eta = (
+        round(sum(seconds) / len(seconds) * left / jobs)
+        if running and seconds and left
+        else None
+    )
+    columns, now = _columns(out), time.time()
+    going.sort(key=_since)
+    return {
+        "finished": len(results),
+        "spent_usd": round(sum(float(r.get("spent_usd") or 0) for r in results), 2),
+        "api_errors": sum(1 for r in results if r.get("status") == API_ERROR),
+        "left_s": eta,
+        "now": [
+            {
+                "case": f.parent.name,
+                "column": columns.get(f.parent.parent.name, f.parent.parent.name),
+                "repeat": int(f.name[1:]),
+                "for_s": round(now - _since(f)),
+            }
+            for f in going[-jobs:]
+        ],
+    }
+
+
+def _jobs(command: List[str]) -> Optional[int]:
+    if "--jobs" in command:
+        try:
+            return int(command[command.index("--jobs") + 1])
+        except (IndexError, ValueError):
+            return None
+    return None
+
+
 def state(out: Path) -> Optional[Dict[str, Any]]:
-    """A run started from the page: running, done or ended early, how many
-    runs have their result, and the log's last line; None for a run started
-    elsewhere."""
+    """A run started from the page: running, done or ended early, how far it
+    has got, and the log's last line; None for a run started elsewhere."""
     try:
         record = json.loads((out / LAUNCH).read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -225,11 +314,11 @@ def state(out: Path) -> Optional[Dict[str, Any]]:
         "out": str(out),
         "name": out.name,
         "state": "running" if running else "done" if done else "ended",
-        "finished": sum(1 for _ in out.rglob(RESULT)),
         "runs": record.get("runs"),
         "most_usd": record.get("most_usd"),
         "started": record.get("started"),
         "said": _last_line(out / LOG),
+        **_progress(out, record, running),
     }
 
 

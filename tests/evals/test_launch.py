@@ -2,6 +2,7 @@
 refused when they can't start, started as a process of their own, listed
 while they run, and stopped. No run here starts an agent."""
 
+import json
 import sys
 import time
 
@@ -164,3 +165,50 @@ def test_a_plan_leaves_drafts_out_unless_asked(evals):
     assert (plan["cases"], plan["left_out"]) == (2, 1)
     plan = launch.plan(roots, {**ASK, "drafts": True})
     assert (plan["cases"], plan["left_out"]) == (3, 0)
+
+
+def _repeat(out, setup, case, n, result=None):
+    folder = out / setup / case / f"r{n}"
+    (folder / "work").mkdir(parents=True)
+    if result is not None:
+        (folder / "result.json").write_text(json.dumps(result))
+    return folder
+
+
+def test_a_running_run_says_its_spend_errors_time_left_and_what_runs_now(
+    tmp_path, monkeypatch
+):
+    out = tmp_path / "paper"
+    out.mkdir()
+    (out / launch.LAUNCH).write_text(json.dumps({"runs": 6, "jobs": 2}))
+    (out / "matrix.json").write_text(
+        json.dumps({"cells": {"opus-model-only": {"column": "model-only"}}})
+    )
+    done = {"spent_usd": 1.5, "seconds": 100}
+    _repeat(out, "opus-model-only", "grid-03", 1, done)
+    _repeat(out, "opus-model-only", "grid-03", 2, {**done, "status": "api_error"})
+    # set aside to run again: not counted
+    _repeat(out, "opus-model-only", "grid-03", 3, done).rename(
+        out / "opus-model-only" / "grid-03" / "r3.api-error"
+    )
+    _repeat(out, "opus-model-only", "sim-0001", 1)
+    monkeypatch.setattr(launch, "_runs", lambda record: True)
+
+    s = launch.state(out)
+
+    assert (s["finished"], s["spent_usd"], s["api_errors"]) == (2, 3.0, 1)
+    assert s["left_s"] == 200  # 4 left x 100 s, 2 at once
+    assert [(n["case"], n["column"], n["repeat"]) for n in s["now"]] == [
+        ("sim-0001", "model-only", 1)
+    ]
+    assert s["now"][0]["for_s"] >= 0
+
+
+def test_an_ended_run_lists_nothing_running(tmp_path, monkeypatch):
+    out = tmp_path / "paper"
+    out.mkdir()
+    (out / launch.LAUNCH).write_text(json.dumps({"runs": 2}))
+    _repeat(out, "opus-full", "grid-03", 1)
+    monkeypatch.setattr(launch, "_runs", lambda record: False)
+    s = launch.state(out)
+    assert (s["state"], s["now"], s["left_s"]) == ("ended", [], None)
