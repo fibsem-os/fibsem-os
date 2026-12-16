@@ -602,12 +602,13 @@ def run_cases(
     on_result: Optional[Callable[[Dict[str, Any]], None]] = None,
     on_start: Optional[Callable[[Case, int], None]] = None,
 ) -> List[Dict[str, Any]]:
-    """Every keyed case, *config.repeats* times each, *config.jobs* at a
-    time; the results in the order they finish. *on_start* hears of each
+    """Every case but a parked one, *config.repeats* times each, *config.jobs*
+    at a time; the results in the order they finish. A case with no key yet
+    (a draft) is scored invalid until it has one. *on_start* hears of each
     run as it starts: its case and repeat."""
     runs = []
     for case in cases:
-        if case.status != "keyed":
+        if case.status == "parked":
             log.info("Skipping %s: %s", case.id, case.status)
             continue
         for repeat in range(1, config.repeats + 1):

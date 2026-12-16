@@ -677,7 +677,12 @@ def main(argv=None) -> int:
     if args.agent:
         # Windows paths keep their backslashes.
         config.agent_command = shlex.split(args.agent, posix=os.name != "nt")
-    keyed = [c for c in cases if c.status == "keyed"]
+    # a draft with no key yet runs only when drafts are asked for
+    keyed = [
+        c
+        for c in cases
+        if c.status == "keyed" or (args.drafts and c.status == "unkeyed")
+    ]
 
     def said(result):
         results = ", ".join(s["result"] for s in result["scores"])

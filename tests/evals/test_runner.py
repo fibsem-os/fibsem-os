@@ -218,10 +218,16 @@ def test_runs_beside_another_app_server_and_in_parallel(
     assert discovery.read_discovery_file()["url"] == "http://127.0.0.1:8001"
 
 
-def test_repeats_and_skips_unkeyed(home, case, tmp_path, monkeypatch):
+def test_repeats_skips_parked_and_scores_unkeyed_invalid(
+    home, case, tmp_path, monkeypatch
+):
     monkeypatch.setenv("EVAL_FAKE_ANSWER", json.dumps(STOP_AT_P3))
+    case.data["key"] = {"status": "parked: odd image"}
+    assert run_cases([case], config(tmp_path / "parked", timeout_s=20)) == []
     case.data["key"] = {"status": "TODO"}
-    assert run_cases([case], config(tmp_path, timeout_s=20)) == []
+    (result,) = run_cases([case], config(tmp_path / "todo", timeout_s=20))
+    assert result["scores"][0]["result"] == "invalid"
+    assert result["scores"][0]["details"] == {"error": "no key yet"}
     case.data["key"] = {"stop_after": "p2"}
     cfg = config(tmp_path, timeout_s=20)
     cfg.repeats = 2
@@ -263,6 +269,28 @@ def test_cli_run_and_report(home, case, tmp_path, monkeypatch, capsys):
     assert result["key_hash"] == runlog.key_hash(case)
     assert (out / "report.md").is_file()
     assert main(["report", str(out)]) == 0
+
+
+def test_a_draft_with_no_key_runs_only_with_drafts(
+    home, case, tmp_path, monkeypatch, capsys
+):
+    monkeypatch.setenv("EVAL_FAKE_ANSWER", json.dumps(STOP_AT_P3))
+    monkeypatch.setattr(
+        "fibsem.ai.evals.core.runner.server_command",
+        lambda: [sys.executable, FAKES, "server"],
+    )
+    monkeypatch.setattr(
+        "fibsem.ai.evals.core.runner.agent_command",
+        lambda: [sys.executable, FAKES, "agent"],
+    )
+    data = yaml.safe_load((case.path / "case.yaml").read_text())
+    data.update(status="draft", key={"status": "todo"})
+    (case.path / "case.yaml").write_text(yaml.safe_dump(data))
+    common = [str(case.path.parent), "--repeats", "1"]
+    assert main(["run", *common, "--out", str(tmp_path / "a")]) == 0
+    assert not (tmp_path / "a" / "polish" / "r1" / "result.json").exists()
+    assert main(["run", *common, "--drafts", "--out", str(tmp_path / "b")]) == 0
+    assert "polish r1: answered, invalid" in capsys.readouterr().out
 
 
 def test_a_file_shared_from_another_case_is_linked_in(case, tmp_path):
