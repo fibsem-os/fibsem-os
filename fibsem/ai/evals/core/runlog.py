@@ -23,6 +23,7 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 from fibsem.ai.evals.core.cases import Case, find_cases, key_hash, load_case
 from fibsem.ai.evals.core.folders import Roots, paths
 from fibsem.ai.evals.core.runner import run_answer, run_scores
+from fibsem.util.files import write_atomic
 
 __all__ = ["key_hash"]
 
@@ -161,9 +162,13 @@ def _results(scores: List[Dict[str, Any]]) -> List[str]:
     return [s.get("result", "") for s in scores]
 
 
-def rescore(folder: Path, cases_root: Optional[Path] = None) -> List[Dict[str, Any]]:
+def rescore(
+    folder: Path, cases_root: Optional[Path] = None, write: bool = False
+) -> List[Dict[str, Any]]:
     """Every result under *folder* whose scores differ on its case's key as
-    it is now. Nothing is written."""
+    it is now. With *write*, each result scored on another key than its
+    case's now is scored on it in its result.json, the scores it had kept
+    under ``rescored`` with when and on which key."""
     cases = Cases(cases_root)
     changed = []
     for run_folder, result in results(folder):
@@ -179,7 +184,29 @@ def rescore(folder: Path, cases_root: Optional[Path] = None) -> List[Dict[str, A
                     "folder": str(run_folder),
                 }
             )
+        if write and "then" in read:
+            _write_scores(run_folder, result, read["scores"], cases.find(result))
     return changed
+
+
+def _write_scores(
+    run_folder: Path,
+    result: Dict[str, Any],
+    scores: List[Dict[str, Any]],
+    case: Case,
+) -> None:
+    before = {
+        "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "key_hash": result.get("key_hash"),
+        "scores": result.get("scores") or [],
+    }
+    result = {
+        **result,
+        "scores": scores,
+        "key_hash": key_hash(case),
+        "rescored": [*(result.get("rescored") or []), before],
+    }
+    write_atomic(run_folder / RESULT, json.dumps(result, indent=2))
 
 
 def _headline_hit(scores: List[Dict[str, Any]]) -> bool:

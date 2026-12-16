@@ -72,6 +72,14 @@ class Runs:
     def folders(self) -> List[Path]:
         return runlog.run_folders_in(self._roots())
 
+    def save_rescored(self, run: str) -> Dict[str, Any]:
+        """Write the run's scores on today's keys into its results."""
+        changed = runlog.rescore(
+            self.folder(run), folders.paths(self._case_roots()), write=True
+        )
+        self._read = (0.0, [], None)
+        return {"saved": len(changed)}
+
     def folder(self, run: str) -> Path:
         """The run named *run*: its id, or its folder's name."""
         for folder in self.folders():
@@ -438,6 +446,10 @@ def runs_router(runs: Runs) -> APIRouter:
     @router.get("/{run}")
     def run(run: str):
         return runs.run(run)
+
+    @router.post("/{run}/rescore")
+    def save_rescored(run: str):
+        return runs.save_rescored(run)
 
     @router.get("/{run}/cases/{case_id}")
     def case(run: str, case_id: str, also: Optional[str] = Query(None)):

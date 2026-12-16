@@ -368,6 +368,12 @@ def _add_record_parsers(sub) -> None:
     )
     rescore.add_argument("out", type=Path, help="a run folder, or a folder of them")
     rescore.add_argument("--cases", type=Path, default=None, help="the cases folder")
+    rescore.add_argument(
+        "--write",
+        action="store_true",
+        help="write the scores on today's keys into each result.json (the "
+        "scores it had are kept under rescored)",
+    )
     serve = sub.add_parser(
         "serve",
         help="the evals page on this computer: each case, to view and edit "
@@ -485,13 +491,15 @@ def _records(args) -> int:
         return _sets(args)
 
     if args.command == "rescore":
-        changed = runlog.rescore(args.out, args.cases)
+        changed = runlog.rescore(args.out, args.cases, write=args.write)
         for one in changed:
             print(
                 f"{one['case']} r{one['repeat']} [{one['setup']}]: "
                 f"{', '.join(one['then'])} -> {', '.join(one['now'])}"
             )
         print(f"{len(changed)} results score differently on the keys as they are now.")
+        if args.write:
+            print("Wrote the scores on today's keys into their result.json.")
         return 0
 
     try:
