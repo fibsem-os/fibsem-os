@@ -20,6 +20,8 @@ export interface CaseRow {
   problems: number;
   experiment: string;
   item: string;
+  instrument: string;
+  sample: string;
 }
 
 export interface Picture {

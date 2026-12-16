@@ -90,6 +90,17 @@ def test_every_case_is_listed_with_where_it_stands(root):
     assert set(rows) == {"g1", "p1", "s1"}
     assert rows["g1"]["status"] == "draft" and rows["p1"]["status"] == ""
     assert rows["g1"]["folder"] == "grid-selection-static/g1"
+    # what a search finds it by: the case's own, else its experiment's
+    assert rows["p1"]["instrument"] == "" and rows["g1"]["sample"] == ""
+
+
+def test_a_real_case_is_found_by_its_experiments_instrument_and_sample(root):
+    path = root / "grid-selection-static" / "g1" / "case.yaml"
+    data = yaml.safe_load(path.read_text())
+    data["source"] = {"experiment": {"instrument": "Arctis", "sample": "RPE"}}
+    path.write_text(yaml.safe_dump(data))
+    (row,) = [r for r in casebook.listing(root) if r["id"] == "g1"]
+    assert (row["instrument"], row["sample"]) == ("Arctis", "RPE")
 
 
 def test_each_task_gets_its_own_editor(root):

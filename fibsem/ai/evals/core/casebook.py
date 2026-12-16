@@ -89,6 +89,12 @@ def listing(roots: Roots) -> List[Dict[str, Any]]:
                 # what else a search finds a case by
                 "experiment": (source.get("experiment") or {}).get("name") or "",
                 "item": (source.get("item") or {}).get("name") or "",
+                "instrument": case.data.get("instrument")
+                or (source.get("experiment") or {}).get("instrument")
+                or "",
+                "sample": case.data.get("sample")
+                or (source.get("experiment") or {}).get("sample")
+                or "",
             }
         )
     return rows

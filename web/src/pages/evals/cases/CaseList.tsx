@@ -54,7 +54,10 @@ export function CaseList({
       inSet(r.id) &&
       (only.root === null || r.root === only.root) &&
       words.every((w) =>
-        [r.id, r.experiment, r.item, taskName(r.task), r.root, r.folder].join(" ").toLowerCase().includes(w),
+        [r.id, r.experiment, r.item, taskName(r.task), r.root, r.folder, r.instrument, r.sample]
+          .join(" ")
+          .toLowerCase()
+          .includes(w),
       ),
   );
   const roots = [...new Set(rows.map((r) => r.root))];
