@@ -15,7 +15,7 @@ from fibsem.ai.evals.core.visual import (
     _figure,
     _input,
     _legend,
-    _read_image,
+    _read_shown,
     _show,
 )
 from fibsem.ai.evals.tasks.base import EvalTask, Run, Sim
@@ -271,7 +271,7 @@ def score_setup_placement(
 def draw_setup_placement(case: Case, runs: List[Run]):
     """The FIB image with the key's mark and its tolerance, and each repeat's lamella centre as an x (its
     fiducial as a +)."""
-    image = _read_image(_input(case, "fib_image"))
+    image = _read_shown(_input(case, "fib_image"))
     fig, ax = _figure(10, 7)
     h, w = image.shape
     _show(ax, image, extent=(0, w, h, 0))

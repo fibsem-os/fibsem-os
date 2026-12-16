@@ -23,7 +23,7 @@ from fibsem.ai.evals.core.visual import (
     THEME,
     _figure,
     _input,
-    _read_image,
+    _read_shown,
     _show,
     _shrink,
 )
@@ -295,7 +295,7 @@ def _where(square: Dict[str, Any]) -> str:
 
 
 def draw_grid_squares(case: Case, runs: List[Run]):
-    image, step = _shrink(_read_image(_input(case, "overview")))
+    image, step = _shrink(_read_shown(_input(case, "overview")))
     h, w = image.shape
     fig, axes = _figure(
         12, 4.8 * len(runs) or 4.8, nrows=max(1, len(runs)), squeeze=False

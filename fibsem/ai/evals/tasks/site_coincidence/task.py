@@ -19,7 +19,7 @@ from fibsem.ai.evals.core.visual import (
     _figure,
     _input,
     _legend,
-    _read_image,
+    _read_shown,
     _show,
 )
 from fibsem.ai.evals.tasks.base import EvalTask, Run, Sim
@@ -67,8 +67,8 @@ def draw_coincidence(case: Case, runs: List[Run]):
     point, its tolerance and each repeat's answer as an x."""
     from matplotlib.patches import Circle
 
-    sem = _read_image(_input(case, "sem_image"))
-    fib = _read_image(_input(case, "fib_image"))
+    sem = _read_shown(_input(case, "sem_image"))
+    fib = _read_shown(_input(case, "fib_image"))
     fig, (left, right) = _figure(14, 5, ncols=2)
     for ax, image in ((left, sem), (right, fib)):
         h, w = image.shape

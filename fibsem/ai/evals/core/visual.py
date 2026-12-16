@@ -119,10 +119,29 @@ def displayed(image: np.ndarray) -> np.ndarray:
     return display_filter(np.ascontiguousarray(image))
 
 
+def _read_shown(path: Path) -> np.ndarray:
+    """The grey image at *path* as the app's image views show it."""
+    return displayed(_read_image(path))
+
+
 def _shrink(image: np.ndarray, most: int = 2000) -> Tuple[np.ndarray, int]:
-    """The image cut down to at most *most* px wide, and the step taken."""
-    step = max(1, int(np.ceil(max(image.shape) / most)))
-    return image[::step, ::step], step
+    """The image cut down to at most *most* px wide, and the step taken: each
+    px the mean of the step x step block it stands for (the shape of
+    ``image[::step, ::step]``), so noise averages out instead of staying."""
+    step = max(1, int(np.ceil(max(image.shape[:2]) / most)))
+    if step == 1:
+        return image, step
+    import cv2
+
+    h, w = image.shape[:2]
+    out_h, out_w = -(-h // step), -(-w // step)
+    pad = [(0, out_h * step - h), (0, out_w * step - w)] + [(0, 0)] * (image.ndim - 2)
+    if image.dtype == bool or image.dtype.kind not in "uif":
+        return image[::step, ::step], step
+    work = image if image.dtype in (np.uint8, np.uint16) else image.astype(np.float32)
+    work = np.pad(work, pad, mode="edge")
+    shrunk = cv2.resize(work, (out_w, out_h), interpolation=cv2.INTER_AREA)
+    return shrunk.reshape((out_h, out_w) + image.shape[2:]).astype(work.dtype), step
 
 
 def _stack_crop(case: Case, x: float, y: float, half: int) -> Tuple[np.ndarray, Tuple]:
@@ -257,7 +276,7 @@ def _pass_strip(case: Case, axes) -> None:
         ax.axis("off")
         path = entry.get("fib")
         if path and (case.path / path).is_file():
-            image, _ = _shrink(_read_image(case.path / path), 300)
+            image, _ = _shrink(_read_shown(case.path / path), 300)
             _show(ax, image)
         ax.set_title(entry["name"], fontsize=9)
 
