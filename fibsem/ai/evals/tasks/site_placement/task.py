@@ -17,6 +17,7 @@ from fibsem.ai.evals.core.visual import (
     _legend,
     _read_shown,
     _show,
+    displayed,
 )
 from fibsem.ai.evals.tasks.base import EvalTask, Run, Sim
 
@@ -165,8 +166,6 @@ def pattern_picture(
     neighbour's patterns: what Setup shows before it is placed. The image is
     filtered as the app's image views show it."""
     from PIL import ImageDraw
-
-    from fibsem.ai.evals.core.visual import displayed
 
     image = displayed(image)
     lo, hi = np.percentile(image, (1, 99))
