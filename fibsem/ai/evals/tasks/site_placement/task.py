@@ -162,9 +162,13 @@ def pattern_picture(
 ) -> Image.Image:
     """*image* (2D) as an 8-bit picture with the protocol's patterns drawn for
     a lamella at x, y px, its fiducial where the protocol starts it, and each
-    neighbour's patterns: what Setup shows before it is placed."""
+    neighbour's patterns: what Setup shows before it is placed. The image is
+    filtered as the app's image views show it."""
     from PIL import ImageDraw
 
+    from fibsem.ai.evals.core.visual import displayed
+
+    image = displayed(image)
     lo, hi = np.percentile(image, (1, 99))
     grey = (np.clip((image - lo) / max(hi - lo, 1e-9), 0, 1) * 255).astype(np.uint8)
     picture = Image.fromarray(grey).convert("RGB")
