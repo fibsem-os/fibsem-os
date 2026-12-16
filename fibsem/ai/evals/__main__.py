@@ -681,7 +681,8 @@ def main(argv=None) -> int:
     keyed = [
         c
         for c in cases
-        if c.status == "keyed" or (args.drafts and c.status == "unkeyed")
+        if c.status == "keyed"
+        or (args.drafts and c.status == "unkeyed" and c.data.get("status") == "draft")
     ]
 
     def said(result):
