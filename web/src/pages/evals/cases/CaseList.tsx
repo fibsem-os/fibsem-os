@@ -39,7 +39,8 @@ export function CaseList({
     task: string | null;
     status: string | null;
     set: string | null;
-  }>({ task: null, status: null, set: null });
+    root: string | null;
+  }>({ task: null, status: null, set: null, root: null });
   const sets = useSets().data?.sets ?? [];
   const inSet = (id: string) =>
     only.set === null || !!sets.find((s) => s.name === only.set)?.cases.some((c) => c.id === id);
@@ -51,7 +52,10 @@ export function CaseList({
       (only.task === null || r.task === only.task) &&
       (only.status === null || (r.status || "none") === only.status) &&
       inSet(r.id) &&
-      words.every((w) => [r.id, r.experiment, r.item, taskName(r.task)].join(" ").toLowerCase().includes(w)),
+      (only.root === null || r.root === only.root) &&
+      words.every((w) =>
+        [r.id, r.experiment, r.item, taskName(r.task), r.root, r.folder].join(" ").toLowerCase().includes(w),
+      ),
   );
   const roots = [...new Set(rows.map((r) => r.root))];
   const [folded, setFolded] = useState(savedFolds);
@@ -95,7 +99,7 @@ export function CaseList({
     if (next && next !== picked) go(next);
     return true;
   });
-  const filtered = only.task !== null || only.status !== null || only.set !== null;
+  const filtered = Object.values(only).some((v) => v !== null);
   const option = (on: boolean) =>
     cn(
       "flex cursor-pointer items-center gap-2 rounded border-0 bg-transparent px-2 py-1.5 text-left text-[13px] text-foreground hover:bg-accent",
@@ -104,7 +108,7 @@ export function CaseList({
   const group = (
     title: string,
     values: (string | null)[],
-    field: "task" | "status" | "set",
+    field: "task" | "status" | "set" | "root",
     label: (v: string) => string,
   ) => (
     <>
@@ -152,6 +156,12 @@ export function CaseList({
               {group("Task", [null, ...allTasks], "task", taskName)}
               <div className="my-1 border-t border-border" />
               {group("Status", [null, ...statuses], "status", (v) => v)}
+              {roots.length > 1 && (
+                <>
+                  <div className="my-1 border-t border-border" />
+                  {group("Folder", [null, ...roots], "root", (v) => v.split("/").pop() || v)}
+                </>
+              )}
               {sets.length > 0 && (
                 <>
                   <div className="my-1 border-t border-border" />

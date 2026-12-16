@@ -11,6 +11,8 @@ export interface CaseRow {
   ref: string;
   /** The cases folder it is in. */
   root: string;
+  /** Its own folder, from the cases folder. */
+  folder: string;
   task: string;
   status: string;
   /** keyed, unkeyed (no key yet, or one left to do) or parked. */
