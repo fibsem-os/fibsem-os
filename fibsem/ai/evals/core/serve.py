@@ -473,9 +473,9 @@ def cases_router(roots: Any) -> APIRouter:
     @api.post("/{case_id}/status")
     def status(case_id: str, body: StatusChange):
         found = case(case_id)
-        return casebook.detail(
-            doing(lambda: casebook.set_status(found, body.status, body.by))
-        )
+        changed = doing(lambda: casebook.set_status(found, body.status, body.by))
+        casesets.pin(roots(), changed)
+        return casebook.detail(changed)
 
     @api.post("/{case_id}/park")
     def park(case_id: str, body: Park):

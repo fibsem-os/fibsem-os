@@ -85,9 +85,12 @@ of practice cases from older runs) rather than by moving folders.
    `python -m fibsem.ai.evals sets new paper-v1` and
    `sets add paper-v1 <case id>...`. New sets go in the listed folder named
    `sets` (or `--in <folder>`). A set keeps each case's key as it was when
-   it joined; a case whose key changes later is marked "key changed", and
-   the set won't run until it is pinned again (Pin today's key, on the Sets
-   tab) or taken out. The Sets tab lists every set and its cases.
+   it was pinned: a ready case is pinned when it joins, and a draft joins
+   unpinned and is pinned when it is marked ready, so a set can be made
+   before its cases are keyed. A case whose key changes later is marked "key
+   changed", and the set won't run until every case is ready and pinned
+   (Pin today's key, on the Sets tab) or taken out. The Sets tab lists every
+   set and its cases.
 9. **Run them** (see Eval), a set with `--set paper-v1`, and review the
    results under Runs, with the runs folder added under Folders too.
 

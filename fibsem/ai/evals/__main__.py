@@ -397,8 +397,9 @@ def _add_sets_parser(sub) -> None:
     sets = sub.add_parser(
         "sets",
         help="pinned case sets (NAME.set.yaml in a listed folder): list them, "
-        "make one, add ready cases (with their keys as they are) or take "
-        "cases out; run --set NAME runs exactly a set",
+        "make one, add cases (a ready case's key pinned as it is, a draft's "
+        "when it is marked ready) or take cases out; run --set NAME runs "
+        "exactly a set",
     )
     sets.add_argument("action", choices=["list", "new", "add", "remove"])
     sets.add_argument("name", nargs="?", help="the set")
