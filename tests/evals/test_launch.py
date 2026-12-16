@@ -138,3 +138,12 @@ def test_runs_at_once_pass_through_as_jobs(evals):
     assert command[command.index("--jobs") + 1] == "4"
     with pytest.raises(launch.LaunchError, match="at once"):
         launch.plan(roots, {**ASK, "jobs": 9})
+
+
+def test_an_effort_passes_through_and_none_leaves_the_default(evals):
+    roots, _ = evals
+    assert "--effort" not in launch.plan(roots, ASK)["command"]
+    command = launch.plan(roots, {**ASK, "effort": "high"})["command"]
+    assert command[command.index("--effort") + 1] == "high"
+    with pytest.raises(launch.LaunchError, match="effort"):
+        launch.plan(roots, {**ASK, "effort": "huge"})

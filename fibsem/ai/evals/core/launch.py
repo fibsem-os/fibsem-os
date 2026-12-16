@@ -24,6 +24,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from fibsem import paths as fibsem_paths
+from fibsem.ai.agent.harness.settings import EFFORTS
 from fibsem.ai.evals.core import ablations, casesets
 from fibsem.ai.evals.core.cases import find_cases
 from fibsem.ai.evals.core.folders import Roots, paths
@@ -89,6 +90,9 @@ def plan(roots: Roots, ask: Dict[str, Any]) -> Dict[str, Any]:
     repeats = int(ask.get("repeats") or 3)
     budget = float(ask.get("budget_usd") or 3.0)
     jobs = int(ask.get("jobs") or 1)
+    effort = str(ask.get("effort") or "")
+    if effort and effort not in EFFORTS:
+        raise LaunchError(f"effort is one of {', '.join(EFFORTS)}")
     if repeats < 1 or budget <= 0:
         raise LaunchError("repeats and the cap must be above nothing")
     if not 1 <= jobs <= MOST_JOBS:
@@ -125,6 +129,8 @@ def plan(roots: Roots, ask: Dict[str, Any]) -> Dict[str, Any]:
     ]
     if jobs > 1:
         command += ["--jobs", str(jobs)]
+    if effort:
+        command += ["--effort", effort]
     if chosen:
         command += ["--ablations", ",".join(a.name for a in chosen)]
     if label:
@@ -259,6 +265,7 @@ class Ask(BaseModel):
     repeats: int = 3
     budget_usd: float = 3.0
     jobs: int = 1
+    effort: str = ""  # empty: the model's own default
     label: str = ""
 
 
@@ -275,7 +282,11 @@ def router(roots: Callable[[], Roots]) -> APIRouter:
 
     @api.get("")
     def listing():
-        return {"running": running(roots()), "models": list(MODELS)}
+        return {
+            "running": running(roots()),
+            "models": list(MODELS),
+            "efforts": list(EFFORTS),
+        }
 
     @api.post("/plan")
     def planned(ask: Ask):

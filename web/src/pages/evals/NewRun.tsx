@@ -24,6 +24,7 @@ interface Ask {
   repeats: number;
   budget_usd: number;
   jobs: number;
+  effort: string;
   label: string;
 }
 
@@ -50,7 +51,7 @@ const LAUNCH_KEY = ["evals-launch"];
 export function useLaunches() {
   return useQuery({
     queryKey: LAUNCH_KEY,
-    queryFn: () => call<{ running: Launched[]; models: string[] }>("/evals/launch"),
+    queryFn: () => call<{ running: Launched[]; models: string[]; efforts: string[] }>("/evals/launch"),
     refetchInterval: 5000,
   });
 }
@@ -64,9 +65,9 @@ const short = (model: string) => model.replace(/^claude-/, "");
 const money = (usd: number) => `$${usd.toFixed(usd < 10 ? 2 : 0)}`;
 
 /** A labelled block of the dialog. */
-function Field({ label, wide, children }: { label: string; wide?: boolean; children: React.ReactNode }) {
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className={cn("flex flex-col gap-1", wide && "col-span-2")}>
+    <div className="flex flex-col gap-1">
       <span className="text-[12px] text-muted-foreground">{label}</span>
       {children}
     </div>
@@ -92,6 +93,7 @@ export function NewRun({ open, close }: { open: boolean; close: () => void }) {
     repeats: 0,
     budget_usd: 0,
     jobs: 0,
+    effort: "",
     label: "",
   });
   const [confirming, setConfirming] = useState(false);
@@ -136,7 +138,7 @@ export function NewRun({ open, close }: { open: boolean; close: () => void }) {
           ) : (
             <div className="flex flex-col gap-6 p-6 text-[13px]">
               <div className="grid grid-cols-4 gap-x-5 gap-y-4">
-                <Field label="Cases" wide>
+                <Field label="Cases">
                   <select
                     value={ask.set}
                     onChange={(e) => change({ set: e.target.value })}
@@ -157,6 +159,20 @@ export function NewRun({ open, close }: { open: boolean; close: () => void }) {
                     chosen={ask.models}
                     toggle={(m) => change({ models: flip(ask.models, m) })}
                   />
+                </Field>
+                <Field label="Effort">
+                  <select
+                    value={ask.effort}
+                    onChange={(e) => change({ effort: e.target.value })}
+                    className={cn(SELECT, "w-full py-1.5")}
+                  >
+                    <option value="">Default</option>
+                    {(launches.data?.efforts ?? []).map((e) => (
+                      <option key={e} value={e}>
+                        {e}
+                      </option>
+                    ))}
+                  </select>
                 </Field>
                 <Field label="Ablations">
                   <Pick
@@ -347,8 +363,9 @@ function Confirm({
         Start {p.runs} runs? They can spend at most {money(p.most_usd)} on this computer's API key.
       </p>
       <p className="m-0 text-[12px] text-muted-foreground">
-        {p.cases} cases from {ask.set}, on {ask.models.map(short).join(" and ")} with {columns}, {ask.repeats || 3}{" "}
-        repeats each, {ask.jobs || 1} at once.
+        {p.cases} cases from {ask.set}, on {ask.models.map(short).join(" and ")}
+        {ask.effort ? ` at ${ask.effort} effort` : ""} with {columns}, {ask.repeats || 3} repeats each, {ask.jobs || 1}{" "}
+        at once.
       </p>
       {error && <p className="m-0 text-[12px] text-destructive">{error}</p>}
       <div className="flex justify-end gap-1.5 pt-1">
