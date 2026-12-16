@@ -253,6 +253,12 @@ def test_an_isolated_session_without_skills_is_told_it_has_none():
     assert harness_mod.kickoff(skills=False).endswith(NO_SKILLS)
 
 
+def test_a_session_with_only_the_file_tools_is_told_to_skip_the_setup():
+    told = harness_mod.kickoff(goal="find it", fibsem_tools=False)
+    assert "skip the steps that need any other" in told
+    assert "skip the steps" not in harness_mod.kickoff(goal="find it")
+
+
 def test_knowledge_off_takes_the_knowledge_tools_away(lab, checkout):
     write(lab, "plain-off", "extends: fibsem-agent\nsession:\n  knowledge: off\n")
     found = playbooks.load("plain-off", checkout)

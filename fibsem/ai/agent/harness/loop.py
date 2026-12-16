@@ -370,7 +370,11 @@ class Harness:
                 prompt = self._handoff.into(handoff_mod.RECOVERED_WAKE)
             else:
                 prompt = kickoff(
-                    self._resumed, self._goal, self._words, self._has_skills()
+                    self._resumed,
+                    self._goal,
+                    self._words,
+                    self._has_skills(),
+                    self._all_fibsem_tools(),
                 )
             while prompt is not None and await self._turn(prompt):
                 prompt = await self._next_prompt()
@@ -720,6 +724,14 @@ class Harness:
         if playbook is None or not playbook.session.isolated:
             return True
         return bool(playbook.all_skills())
+
+    def _all_fibsem_tools(self) -> bool:
+        """Whether the session has every fibsem tool, not only the file
+        tools (`playbooks.SessionSettings.fibsem_tools`)."""
+        playbook = (
+            self._playbook.reminders.playbook if self._playbook is not None else None
+        )
+        return playbook is None or playbook.session.fibsem_tools != "files"
 
     def _skills_to_read(self) -> Tuple[List[str], List[str]]:
         """(The skills a fresh context reads, the others read before.)"""
