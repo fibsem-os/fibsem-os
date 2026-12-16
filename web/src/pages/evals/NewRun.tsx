@@ -24,6 +24,7 @@ interface Ask {
   repeats: number;
   budget_usd: number;
   jobs: number;
+  timeout_min: number;
   effort: string;
   drafts: boolean;
   label: string;
@@ -58,7 +59,7 @@ const LAUNCH_KEY = ["evals-launch"];
 export function useLaunches() {
   return useQuery({
     queryKey: LAUNCH_KEY,
-    queryFn: () => call<{ running: Launched[]; models: string[]; efforts: string[] }>("/evals/launch"),
+    queryFn: () => call<{ running: Launched[]; models: string[]; efforts: string[]; timeout_min: number }>("/evals/launch"),
     refetchInterval: 5000,
   });
 }
@@ -100,6 +101,7 @@ export function NewRun({ open, close }: { open: boolean; close: () => void }) {
     repeats: 0,
     budget_usd: 0,
     jobs: 0,
+    timeout_min: 0,
     effort: "",
     drafts: false,
     label: "",
@@ -219,6 +221,17 @@ export function NewRun({ open, close }: { open: boolean; close: () => void }) {
                     value={ask.budget_usd || ""}
                     placeholder="3"
                     onChange={(e) => change({ budget_usd: Number(e.target.value) })}
+                    className={INPUT}
+                  />
+                </Field>
+                <Field label="Time limit per run (min)">
+                  <input
+                    type="number"
+                    min={1}
+                    step={5}
+                    value={ask.timeout_min || ""}
+                    placeholder={String(launches.data?.timeout_min ?? "")}
+                    onChange={(e) => change({ timeout_min: Number(e.target.value) })}
                     className={INPUT}
                   />
                 </Field>
@@ -379,7 +392,7 @@ function Confirm({
         {p.cases} cases from {ask.set}
         {p.left_out > 0 ? ` (${p.left_out} drafts left out)` : ""}, on {ask.models.map(short).join(" and ")}
         {ask.effort ? ` at ${ask.effort} effort` : ""} with {columns}, {ask.repeats || 3} repeats each, {ask.jobs || 1}{" "}
-        at once{ask.drafts ? ", draft cases included" : ""}.
+        at once{ask.timeout_min ? `, at most ${ask.timeout_min} min each` : ""}{ask.drafts ? ", draft cases included" : ""}.
       </p>
       {error && <p className="m-0 text-[12px] text-destructive">{error}</p>}
       <div className="flex justify-end gap-1.5 pt-1">
