@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { clock } from "@/lib/format";
+import { duration } from "@/lib/format";
 import { ACCENT_COLOR } from "@/lib/tokens";
 import { cn } from "@/lib/utils";
 import { Popup } from "@/components/ui/popup";
@@ -40,12 +40,17 @@ interface Plan {
 
 export interface Launched {
   name: string;
+  out: string;
   state: string;
   finished: number;
   runs: number;
   most_usd: number;
   started: string;
   said: string;
+  spent_usd: number;
+  api_errors: number;
+  left_s: number | null;
+  now: { case: string; column: string; repeat: number; for_s: number }[];
 }
 
 const LAUNCH_KEY = ["evals-launch"];
@@ -389,32 +394,74 @@ function Confirm({
   );
 }
 
-/** The runs started from this page that still run, each with its progress
- * and Stop. Nothing when none run. */
-export function Running() {
+/** The runs started from this page that still run: each with its progress,
+ * spend, time left and the runs going now, and Stop. *only* keeps the one in
+ * that folder (a run's own page); *open* opens a run's page from its name.
+ * Nothing when none run. */
+export function Running({ only, open }: { only?: string; open?: (name: string) => void }) {
   const client = useQueryClient();
   const launches = useLaunches();
   const stop = useMutation({
     mutationFn: (name: string) => call(`/evals/launch/${enc(name)}/stop`, {}),
     onSuccess: () => client.invalidateQueries({ queryKey: LAUNCH_KEY }),
   });
-  const running = launches.data?.running ?? [];
+  const running = (launches.data?.running ?? []).filter((r) => !only || r.name === only);
   if (!running.length) return null;
   return (
-    <div className="flex flex-col border-y border-border px-4 py-1.5">
+    <div className={cn("flex flex-col gap-3", !only && "px-4 pt-2")}>
       {running.map((r) => (
-        <div key={r.name} className="flex items-center gap-3 py-1 text-[12.5px]" title={r.said}>
-          <span className="w-48 truncate text-foreground">{r.name}</span>
-          <span className="flex w-40">
-            <Bar fraction={r.runs ? r.finished / r.runs : 0} colour={ACCENT_COLOR} />
-          </span>
-          <span className="tabular-nums text-muted-foreground">
-            {r.finished} of {r.runs} runs · started {clock(r.started, true)}
-          </span>
-          <span className="min-w-0 flex-1 truncate text-muted-foreground">{r.said}</span>
-          <Button variant="ghost" onClick={() => stop.mutate(r.name)} disabled={stop.isPending}>
-            Stop
-          </Button>
+        <div key={r.name} className="rounded-md border border-border px-4 py-2.5 text-[13px]">
+          <div className="flex items-center gap-4">
+            {open ? (
+              <button
+                type="button"
+                onClick={() => open(r.name)}
+                className="w-56 cursor-pointer truncate border-0 bg-transparent p-0 text-left text-link"
+                title="Open the run"
+              >
+                {r.name}
+              </button>
+            ) : (
+              <span className="w-56 truncate">Running</span>
+            )}
+            <span className="flex w-48">
+              <Bar fraction={r.runs ? r.finished / r.runs : 0} colour={ACCENT_COLOR} />
+            </span>
+            <span className="tabular-nums text-muted-foreground" title={r.said}>
+              {r.finished} of {r.runs} · ${r.spent_usd.toFixed(0)} so far
+              {r.left_s != null && ` · about ${duration(r.left_s)} left`}
+            </span>
+            {r.api_errors > 0 && (
+              <span className="text-[var(--fibsem-warn-color)]">
+                {r.api_errors} api error{r.api_errors > 1 ? "s" : ""}
+              </span>
+            )}
+            <Button className="ml-auto" variant="ghost" onClick={() => stop.mutate(r.name)} disabled={stop.isPending}>
+              Stop
+            </Button>
+          </div>
+          {r.now.length > 0 && (
+            <table className="mt-1.5 w-full border-collapse">
+              <thead>
+                <tr className="text-[12px] text-muted-foreground">
+                  <th className="py-1 text-left font-normal">Now</th>
+                  <th className="py-1 text-left font-normal">Ablation</th>
+                  <th className="py-1 text-left font-normal">Repeat</th>
+                  <th className="py-1 text-right font-normal">Running for</th>
+                </tr>
+              </thead>
+              <tbody>
+                {r.now.map((n) => (
+                  <tr key={`${n.column}/${n.case}/${n.repeat}`} className="border-t border-border">
+                    <td className="py-1 font-mono text-[12px]">{n.case}</td>
+                    <td className="py-1">{n.column}</td>
+                    <td className="py-1">r{n.repeat}</td>
+                    <td className="py-1 text-right tabular-nums">{Math.floor(n.for_s / 60)} min</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
         </div>
       ))}
     </div>

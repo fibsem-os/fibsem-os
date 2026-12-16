@@ -166,7 +166,12 @@ function AllRuns({ compare, open }: { compare: (runs: EvalRun[]) => void; open: 
         </Button>
         <NewRun open={starting} close={() => setStarting(false)} />
       </header>
-      <Running />
+      <Running
+        open={(name) => {
+          const run = all.find((r) => r.folder === name);
+          if (run) open(run);
+        }}
+      />
       {runs.isError && (
         <p className="px-4 text-[13px] text-destructive">
           No eval server here. Start it with: python -m fibsem.ai.evals serve
