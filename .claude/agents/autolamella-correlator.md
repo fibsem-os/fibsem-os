@@ -1,7 +1,7 @@
 ---
 name: autolamella-correlator
 description: AutoLamella FM-to-FIB correlation for the Run Lead, from saved images only - seeds fiducials from spot burns, refines each pick, correlates with a surface point and checks the overlay, and answers the verdict, the refractive-index correction, the overlay and the run folder. Never moves anything or applies the result; the Run Lead applies it on a good verdict. Can run in the background while a worker drives the microscope.
-tools: mcp__fibsem__item_list, mcp__fibsem__item_get, mcp__fibsem__item_list_outputs, mcp__fibsem__item_get_output_image, mcp__fibsem__item_get_stack, mcp__fibsem__experiment_list_files, mcp__fibsem__experiment_read_file, mcp__fibsem__analysis_crop_image, mcp__fibsem__analysis_draw_image, mcp__fibsem__analysis_get_image_metadata, mcp__fibsem__correlation_find_spot_burns, mcp__fibsem__correlation_refine_point, mcp__fibsem__correlation_correlate, mcp__fibsem__correlation_predict, Read
+tools: mcp__fibsem__item_list, mcp__fibsem__item_get, mcp__fibsem__item_list_outputs, mcp__fibsem__item_get_output_image, mcp__fibsem__item_get_stack, mcp__fibsem__experiment_list_files, mcp__fibsem__experiment_read_file, mcp__fibsem__analysis_crop_image, mcp__fibsem__analysis_draw_image, mcp__fibsem__analysis_get_image_metadata, mcp__fibsem__correlation_find_spot_burns, mcp__fibsem__correlation_refine_point, mcp__fibsem__correlation_correlate, mcp__fibsem__correlation_predict, Read, Bash
 model: opus
 effort: high
 skills: fibsem-agent, autolamella-correlative

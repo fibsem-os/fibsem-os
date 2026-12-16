@@ -11,6 +11,9 @@ A subagent gets the tools its file lists, and only those the session also has:
 the harness still denies the file and shell tools outside code mode, and the
 server's level gate and blocklist still decide what a fibsem tool may do. A
 lab's extra MCP servers (`extra_mcp`) add the tools their ``subagents`` name.
+A subagent that lists Bash asks for code: in code mode it gets the shell, the
+file tools and its working folder; otherwise its copy loses Bash
+(`fit_to_mode`).
 """
 
 import re
@@ -252,3 +255,32 @@ def add_tools(folder: Path, agents: Iterable[str], tools: Iterable[str]) -> None
         if listed and more:
             data["tools"] = listed + more
             path.write_text(render(data, body), encoding="utf-8")
+
+
+# What a subagent that lists Bash gets in code mode besides it: the file
+# tools, and the fetch that saves an experiment's file for its code.
+CODE_EXTRAS = tuple(code_mode.FILE_TOOLS) + (f"mcp__{SERVER}__experiment_fetch_file",)
+
+
+def fit_to_mode(folder: Path, agents: Iterable[str], code: bool) -> None:
+    """Fit the copies of *agents* in ``folder/.claude/agents/`` that list
+    Bash to the session's mode, after `sources.assemble` built them. In code
+    mode (*folder* is the work folder) each gets `CODE_EXTRAS` and a section
+    on the shell (`code_mode.subagent_prompt`); otherwise Bash comes off its
+    list, since the harness refuses it there. Only ever a session folder's
+    copies, never the shipped files."""
+    for name in agents:
+        path = folder / sources.CLAUDE / "agents" / f"{name}.md"
+        if not path.is_file():
+            continue  # not in the skills the session started with
+        data, body = front_matter(path.read_text(encoding="utf-8"))
+        listed = names(data.get("tools")) if data else []
+        if "Bash" not in listed:
+            continue
+        if code:
+            data["tools"] = listed + [t for t in CODE_EXTRAS if t not in listed]
+            if code_mode.SUBAGENT_HEADING not in body:
+                body = body.rstrip() + "\n\n" + code_mode.subagent_prompt(folder)
+        else:
+            data["tools"] = [tool for tool in listed if tool != "Bash"]
+        path.write_text(render(data, body), encoding="utf-8")

@@ -50,7 +50,8 @@ network): the MCP tools are the way in.
 
 `fibsem-agent` may give you a folder of your own, named in its prompt. With
 `--files` you read and write files there and run nothing: there is no shell.
-With `--code` you also have a shell there, sandboxed. Either way, keep your
+With `--code` you also have a shell there, sandboxed, and so do the
+subagents that list Bash. Either way, keep your
 notebook there, and `experiment_fetch_file` saves files under `fetched/` for
 you to read.
 
