@@ -279,7 +279,9 @@ from fibsem.fm.structures import (  # noqa: E402
 class Parent:
     """What either side needs of the Thermo microscope: its connection and its lock."""
 
-    def __init__(self, connection):
+    def __init__(self, connection, model="Arctis"):
+        # The model name xT reports: the pins are an Arctis's.
+        self.system = types.SimpleNamespace(info=types.SimpleNamespace(model=model))
         self._threading_lock = threading.RLock()
         self._connection = AutoScriptConnection(connection, self._threading_lock)
         self.resources = Resources(
@@ -1056,7 +1058,8 @@ def _thermo_microscope_fm():
         microscope._threading_lock,
     )
     microscope.system = SimpleNamespace(
-        fm=FluorescenceSystemSettings(mount_transform=CameraImageTransform.FLIP_Y)
+        fm=FluorescenceSystemSettings(mount_transform=CameraImageTransform.FLIP_Y),
+        info=SimpleNamespace(model="Arctis"),
     )
     fm = build_autoscript_fm(
         DeviceEntry.from_dict({"name": "fm", **microscope.system.fm.to_dict()}),
@@ -1086,6 +1089,16 @@ def _emission_filter_after_writes():
         )
         out.append(_value(filters.emission_filter.get_value()))
     return out
+
+
+def _bind_refusal(model):
+    """What building the FM says on a microscope that reports *model* as its name."""
+    parent = Parent(make_connection("Retracted", CameraFilterType.FLUORESCENCE), model)
+    try:
+        bind_autoscript_fm(parent)
+    except ValueError as e:
+        return str(e)
+    return None
 
 
 def facts():
@@ -1118,6 +1131,9 @@ def facts():
         "stopping_live_holds_the_lock": _stopping_live_holds_the_lock(),
         "writes_go_through_while_live": _writes_while_live(),
         "emission_filter_after_writes": _emission_filter_after_writes(),
+        "refusals": {
+            model: _bind_refusal(model) for model in ("Arctis", "Aquilos", "Hydra")
+        },
     }
 
 

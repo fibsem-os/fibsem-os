@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import os
 from copy import deepcopy
-from dataclasses import InitVar, dataclass, field, replace
+from dataclasses import InitVar, dataclass, field, fields, replace
 from datetime import tzinfo
 from enum import Enum
 from typing import (
@@ -959,9 +959,9 @@ class FluorescenceSystemSettings:
     enabled: Optional[bool] = None
 
     # Which driver the FM comes from. `None` follows the microscope's own driver -- the
-    # iFLM and the Arctis FM are on the AutoScript connection, the Odemis stack drives
-    # its own. An FM on its own computer (a METEOR beside natively driven beams) names
-    # its Device Server in `remote`.
+    # Arctis FM is on the AutoScript connection, the Odemis stack drives its own. An FM
+    # on controllers of its own names its driver. One on its own computer (a METEOR
+    # beside natively driven beams) names its Device Server in `remote`.
     driver: Optional[str] = None
     # ``<address>:<port>`` of the Device Server it runs behind, where `driver` is
     # the FM's own (`DeviceEntry.is_remote`); `tunnel`, the gateway's ssh to it.
@@ -1072,8 +1072,8 @@ DEVICE_TYPES: Tuple[str, ...] = (
 
 # The devices with records of their own whose entries also keep `required:`, and a
 # `driver:` with that driver's own keys, which the records have no place for
-# (`SystemSettings.device_entry_keys`). The FM's record has its own.
-DEVICES_KEEPING_DRIVER_KEYS: Tuple[str, ...] = ("stage", "electron", "ion")
+# (`SystemSettings.device_entry_keys`).
+DEVICES_KEEPING_DRIVER_KEYS: Tuple[str, ...] = ("stage", "electron", "ion", "fm")
 
 
 class UnknownDeviceType(ValueError):
@@ -1435,6 +1435,7 @@ class SystemSettings:
             "stage": set(stage_settings.to_dict()) | set(calibration),
             "electron": set(electron_settings.to_dict()),
             "ion": set(ion_settings.to_dict()),
+            "fm": {f.name for f in fields(FluorescenceSystemSettings)},
         }
         device_entry_keys = {}
         for name in DEVICES_KEEPING_DRIVER_KEYS:
