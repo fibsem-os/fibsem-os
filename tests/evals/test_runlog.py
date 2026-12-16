@@ -71,6 +71,25 @@ def test_a_changed_key_rescores_and_keeps_the_first_score(tmp_path):
     assert stored["scores"][0]["result"] == "hit"
 
 
+def test_rescore_write_saves_todays_scores_and_keeps_the_old(tmp_path):
+    case = _case(tmp_path)
+    out = tmp_path / "runs" / "first"
+    runlog.start(out, "run", "First try", [{"model": "opus"}], [case], 1)
+    _result(out, case, "opus")
+    _case(tmp_path, stop_after="p2")
+    (changed,) = runlog.rescore(out, write=True)
+    assert changed["now"] == ["late"]
+    stored = json.loads((out / "polish" / "r1" / "result.json").read_text())
+    assert stored["scores"][0]["result"] == "late"
+    assert stored["key_hash"] == runlog.key_hash(_case(tmp_path, stop_after="p2"))
+    (before,) = stored["rescored"]
+    assert before["scores"][0]["result"] == "hit" and before["at"]
+    # written, so nothing differs any more
+    assert runlog.rescore(out) == []
+    (run,) = runlog.list_runs(tmp_path / "runs")
+    assert run["setups"][0]["key_changed"] == 0
+
+
 def test_runs_list_across_folders_and_follow_a_setup_over_commits(tmp_path):
     case = _case(tmp_path)
     old = tmp_path / "runs" / "old"

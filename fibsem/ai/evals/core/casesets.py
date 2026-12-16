@@ -174,15 +174,33 @@ def state(case_set: CaseSet, cases: Sequence[Case]) -> List[Dict[str, Any]]:
     ]
 
 
-def choose(case_set: CaseSet, cases: Sequence[Case]) -> List[Case]:
-    """The set's cases among *cases*, refused when any can't run as pinned."""
+# A case not yet ready, so with no key pinned: left out of a run, or run with
+# drafts and its results read against its key once it has one.
+DRAFT_PROBLEMS = ("not ready", "not pinned")
+
+
+def drafts_in(case_set: CaseSet, cases: Sequence[Case]) -> List[str]:
+    """The ids of the set's cases not yet ready."""
+    return [r["id"] for r in state(case_set, cases) if r["problem"] in DRAFT_PROBLEMS]
+
+
+def choose(
+    case_set: CaseSet, cases: Sequence[Case], drafts: bool = False
+) -> List[Case]:
+    """The set's cases among *cases*, refused when any can't run as pinned
+    (gone, or its key changed); the ones not yet ready left out, or with
+    *drafts* run too."""
     rows = state(case_set, cases)
-    bad = [f"{r['id']}: {r['problem']}" for r in rows if r["problem"]]
+    bad = [
+        f"{r['id']}: {r['problem']}"
+        for r in rows
+        if r["problem"] and r["problem"] not in DRAFT_PROBLEMS
+    ]
     if bad:
         raise SetError(
             f"the set {case_set.name} can't run as pinned:\n  " + "\n  ".join(bad)
         )
-    wanted = set(case_set.ids)
+    wanted = set(case_set.ids) - (set() if drafts else set(drafts_in(case_set, cases)))
     chosen, seen = [], set()
     for case in cases:
         if case.id in wanted and case.id not in seen:

@@ -24,6 +24,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from fibsem import paths as fibsem_paths
+from fibsem.ai.agent.harness.settings import EFFORTS
 from fibsem.ai.evals.core import ablations, casesets
 from fibsem.ai.evals.core.cases import find_cases
 from fibsem.ai.evals.core.folders import Roots, paths
@@ -64,13 +65,15 @@ def runs_home(roots: Roots) -> Path:
     raise LaunchError("add a folder named runs to the list: new runs go there")
 
 
-def _cases_root(roots: Roots, case_set: casesets.CaseSet) -> tuple:
-    """The listed folder holding every case of *case_set*, and those cases."""
+def _cases_root(roots: Roots, case_set: casesets.CaseSet, drafts: bool) -> tuple:
+    """The listed folder holding every case of *case_set*, the cases that
+    run, and the drafts left out."""
     wanted = set(case_set.ids)
     for root in paths(roots):
         cases = [c for c in find_cases(root) if c.id in wanted]
         if {c.id for c in cases} >= wanted:
-            return root, casesets.choose(case_set, cases)
+            left = [] if drafts else casesets.drafts_in(case_set, cases)
+            return root, casesets.choose(case_set, cases, drafts), left
     raise LaunchError(f"no listed folder holds every case of the set {case_set.name}")
 
 
@@ -89,13 +92,21 @@ def plan(roots: Roots, ask: Dict[str, Any]) -> Dict[str, Any]:
     repeats = int(ask.get("repeats") or 3)
     budget = float(ask.get("budget_usd") or 3.0)
     jobs = int(ask.get("jobs") or 1)
+    effort = str(ask.get("effort") or "")
+    drafts = bool(ask.get("drafts"))
+    if effort and effort not in EFFORTS:
+        raise LaunchError(f"effort is one of {', '.join(EFFORTS)}")
     if repeats < 1 or budget <= 0:
         raise LaunchError("repeats and the cap must be above nothing")
     if not 1 <= jobs <= MOST_JOBS:
         raise LaunchError(f"runs at once go from 1 to {MOST_JOBS}")
     try:
         case_set = casesets.find(roots, str(ask.get("set") or ""))
-        root, cases = _cases_root(roots, case_set)
+        root, cases, left_out = _cases_root(roots, case_set, drafts)
+        if not cases:
+            raise LaunchError(
+                f"the set {case_set.name} has no ready cases: include drafts"
+            )
         chosen = [ablations.find(roots, n) for n in ask.get("ablations") or []]
     except (casesets.SetError, ablations.AblationError) as e:
         raise LaunchError(str(e)) from e
@@ -125,6 +136,10 @@ def plan(roots: Roots, ask: Dict[str, Any]) -> Dict[str, Any]:
     ]
     if jobs > 1:
         command += ["--jobs", str(jobs)]
+    if effort:
+        command += ["--effort", effort]
+    if drafts:
+        command += ["--drafts"]
     if chosen:
         command += ["--ablations", ",".join(a.name for a in chosen)]
     if label:
@@ -133,6 +148,7 @@ def plan(roots: Roots, ask: Dict[str, Any]) -> Dict[str, Any]:
     return {
         "set": case_set.name,
         "cases": len(cases),
+        "left_out": len(left_out),
         "cells": len(models) * columns,
         "runs": len(cases) * len(models) * columns * repeats,
         "most_usd": round(each * len(models) * columns * repeats, 2),
@@ -259,6 +275,8 @@ class Ask(BaseModel):
     repeats: int = 3
     budget_usd: float = 3.0
     jobs: int = 1
+    effort: str = ""  # empty: the model's own default
+    drafts: bool = False  # run cases not yet ready, scored once keyed
     label: str = ""
 
 
@@ -275,7 +293,11 @@ def router(roots: Callable[[], Roots]) -> APIRouter:
 
     @api.get("")
     def listing():
-        return {"running": running(roots()), "models": list(MODELS)}
+        return {
+            "running": running(roots()),
+            "models": list(MODELS),
+            "efforts": list(EFFORTS),
+        }
 
     @api.post("/plan")
     def planned(ask: Ask):

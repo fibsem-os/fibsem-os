@@ -24,11 +24,14 @@ interface Ask {
   repeats: number;
   budget_usd: number;
   jobs: number;
+  effort: string;
+  drafts: boolean;
   label: string;
 }
 
 interface Plan {
   cases: number;
+  left_out: number;
   runs: number;
   most_usd: number;
   out: string;
@@ -50,7 +53,7 @@ const LAUNCH_KEY = ["evals-launch"];
 export function useLaunches() {
   return useQuery({
     queryKey: LAUNCH_KEY,
-    queryFn: () => call<{ running: Launched[]; models: string[] }>("/evals/launch"),
+    queryFn: () => call<{ running: Launched[]; models: string[]; efforts: string[] }>("/evals/launch"),
     refetchInterval: 5000,
   });
 }
@@ -64,9 +67,9 @@ const short = (model: string) => model.replace(/^claude-/, "");
 const money = (usd: number) => `$${usd.toFixed(usd < 10 ? 2 : 0)}`;
 
 /** A labelled block of the dialog. */
-function Field({ label, wide, children }: { label: string; wide?: boolean; children: React.ReactNode }) {
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className={cn("flex flex-col gap-1", wide && "col-span-2")}>
+    <div className="flex flex-col gap-1">
       <span className="text-[12px] text-muted-foreground">{label}</span>
       {children}
     </div>
@@ -92,6 +95,8 @@ export function NewRun({ open, close }: { open: boolean; close: () => void }) {
     repeats: 0,
     budget_usd: 0,
     jobs: 0,
+    effort: "",
+    drafts: false,
     label: "",
   });
   const [confirming, setConfirming] = useState(false);
@@ -136,7 +141,7 @@ export function NewRun({ open, close }: { open: boolean; close: () => void }) {
           ) : (
             <div className="flex flex-col gap-6 p-6 text-[13px]">
               <div className="grid grid-cols-4 gap-x-5 gap-y-4">
-                <Field label="Cases" wide>
+                <Field label="Cases">
                   <select
                     value={ask.set}
                     onChange={(e) => change({ set: e.target.value })}
@@ -157,6 +162,20 @@ export function NewRun({ open, close }: { open: boolean; close: () => void }) {
                     chosen={ask.models}
                     toggle={(m) => change({ models: flip(ask.models, m) })}
                   />
+                </Field>
+                <Field label="Effort">
+                  <select
+                    value={ask.effort}
+                    onChange={(e) => change({ effort: e.target.value })}
+                    className={cn(SELECT, "w-full py-1.5")}
+                  >
+                    <option value="">Default</option>
+                    {(launches.data?.efforts ?? []).map((e) => (
+                      <option key={e} value={e}>
+                        {e}
+                      </option>
+                    ))}
+                  </select>
                 </Field>
                 <Field label="Ablations">
                   <Pick
@@ -207,6 +226,10 @@ export function NewRun({ open, close }: { open: boolean; close: () => void }) {
                   />
                 </Field>
               </div>
+              <label className="-mt-2 flex items-center gap-1.5 text-muted-foreground">
+                <input type="checkbox" checked={ask.drafts} onChange={(e) => change({ drafts: e.target.checked })} />
+                Include draft cases (else only ready ones run): scored once their keys are marked
+              </label>
               <Matrix ask={ask} plan={p} />
               <div className="flex items-center gap-1.5">
                 <span className="min-w-0 flex-1 truncate text-[12px] text-muted-foreground">
@@ -214,7 +237,8 @@ export function NewRun({ open, close }: { open: boolean; close: () => void }) {
                     <span className="text-destructive">{why}</span>
                   ) : p ? (
                     <>
-                      {p.runs} runs, at most {money(p.most_usd)} · into {p.out}
+                      {p.runs} runs, at most {money(p.most_usd)}
+                      {p.left_out > 0 && ` · ${p.left_out} drafts left out`} · into {p.out}
                     </>
                   ) : (
                     "Pick models and ablations"
@@ -347,8 +371,10 @@ function Confirm({
         Start {p.runs} runs? They can spend at most {money(p.most_usd)} on this computer's API key.
       </p>
       <p className="m-0 text-[12px] text-muted-foreground">
-        {p.cases} cases from {ask.set}, on {ask.models.map(short).join(" and ")} with {columns}, {ask.repeats || 3}{" "}
-        repeats each, {ask.jobs || 1} at once.
+        {p.cases} cases from {ask.set}
+        {p.left_out > 0 ? ` (${p.left_out} drafts left out)` : ""}, on {ask.models.map(short).join(" and ")}
+        {ask.effort ? ` at ${ask.effort} effort` : ""} with {columns}, {ask.repeats || 3} repeats each, {ask.jobs || 1}{" "}
+        at once{ask.drafts ? ", draft cases included" : ""}.
       </p>
       {error && <p className="m-0 text-[12px] text-destructive">{error}</p>}
       <div className="flex justify-end gap-1.5 pt-1">

@@ -138,3 +138,29 @@ def test_runs_at_once_pass_through_as_jobs(evals):
     assert command[command.index("--jobs") + 1] == "4"
     with pytest.raises(launch.LaunchError, match="at once"):
         launch.plan(roots, {**ASK, "jobs": 9})
+
+
+def test_an_effort_passes_through_and_none_leaves_the_default(evals):
+    roots, _ = evals
+    assert "--effort" not in launch.plan(roots, ASK)["command"]
+    command = launch.plan(roots, {**ASK, "effort": "high"})["command"]
+    assert command[command.index("--effort") + 1] == "high"
+    with pytest.raises(launch.LaunchError, match="effort"):
+        launch.plan(roots, {**ASK, "effort": "huge"})
+
+
+def test_drafts_pass_through(evals):
+    roots, _ = evals
+    assert "--drafts" not in launch.plan(roots, ASK)["command"]
+    assert "--drafts" in launch.plan(roots, {**ASK, "drafts": True})["command"]
+
+
+def test_a_plan_leaves_drafts_out_unless_asked(evals):
+    roots, _ = evals
+    assert launch.plan(roots, ASK)["left_out"] == 0
+    _case(roots[0], "c", status="draft")
+    casesets.add(casesets.find(roots, "paper-v1"), casebook.find(roots, "c"))
+    plan = launch.plan(roots, ASK)
+    assert (plan["cases"], plan["left_out"]) == (2, 1)
+    plan = launch.plan(roots, {**ASK, "drafts": True})
+    assert (plan["cases"], plan["left_out"]) == (3, 0)

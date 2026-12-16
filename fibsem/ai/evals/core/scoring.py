@@ -70,6 +70,9 @@ def _score_one(case, task, answer, key, part=None, headline=True) -> Score:
         if eval_task is None:
             # a case from before a task was renamed or removed
             raise InvalidAnswer(f"no eval task named {task!r}")
+        if not key or str(key.get("status", "")).lower().startswith("todo"):
+            # a draft run before its key was marked: read again once it is
+            raise InvalidAnswer("no key yet")
         result, details = eval_task.score(case, answer or {}, key)
     except InvalidAnswer as e:
         result, details = "invalid", {"error": str(e)}

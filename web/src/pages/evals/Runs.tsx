@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { duration } from "@/lib/format";
@@ -225,8 +225,8 @@ function AllRuns({ compare, open }: { compare: (runs: EvalRun[]) => void; open: 
                 </td>
                 <td className="py-1.5 pr-3 text-right tabular-nums">${r.spent_usd.toFixed(2)}</td>
                 <td className="py-1.5 pr-3 text-right tabular-nums">{duration(r.seconds)}</td>
-                <td className="py-1.5 text-[11px] text-[var(--fibsem-warn-color)]">
-                  {r.key_changed > 0 && `${r.key_changed} rescored`}
+                <td className="py-1.5 text-[11px] text-[var(--fibsem-warn-color)]" onClick={(e) => e.stopPropagation()}>
+                  {r.key_changed > 0 && <SaveRescored run={r.id} count={r.key_changed} />}
                 </td>
               </tr>
             ))}
@@ -235,7 +235,7 @@ function AllRuns({ compare, open }: { compare: (runs: EvalRun[]) => void; open: 
       )}
       <p className="px-4 py-3 text-[12px] text-muted-foreground">
         Pass is on the keys as they are now. Rescored: a key changed after the run, so its saved answers were scored
-        again.
+        again; Save writes those scores into the run's results, keeping the old ones beside them.
       </p>
     </div>
   );
@@ -586,5 +586,30 @@ function CaseDots({
         ))}
       </div>
     </section>
+  );
+}
+
+// A run's scores on today's keys, written into its results (the old scores
+// kept under `rescored`), so the files hold what the page shows.
+function SaveRescored({ run, count }: { run: string; count: number }) {
+  const client = useQueryClient();
+  const save = useMutation({
+    mutationFn: () => call<{ saved: number }>(`/evals/results/${encodeURIComponent(run)}/rescore`, {}),
+    onSuccess: () => client.invalidateQueries({ queryKey: ["evals-all-runs"] }),
+  });
+  return (
+    <span className="flex items-center gap-1.5 whitespace-nowrap">
+      {count} rescored
+      <Button
+        variant="ghost"
+        className="h-auto px-1.5 py-0.5 text-[11px]"
+        disabled={save.isPending}
+        title="Write the scores on today's keys into this run's results"
+        onClick={() => save.mutate()}
+      >
+        Save
+      </Button>
+      {save.error && <span className="text-destructive">{save.error.message}</span>}
+    </span>
   );
 }
