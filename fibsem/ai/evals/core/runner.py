@@ -90,6 +90,9 @@ class RunConfig:
     ablation: Optional[ablations.Ablation] = None
     # The knowledge each run starts from; the lab's own when None.
     knowledge: Optional[Path] = None
+    # The checkout as the batch launched (`code_version`): every run of one
+    # batch records its commit; None reads the checkout at each run.
+    version: Optional[Dict[str, Any]] = None
     agent_command: List[str] = field(default_factory=lambda: agent_command())
     server_command: List[str] = field(default_factory=lambda: server_command())
 
@@ -435,7 +438,14 @@ def run_case(case: Case, repeat: int, config: RunConfig) -> Dict[str, Any]:
 
         session_id = str(uuid.uuid4())
         command = agent_run(case, config, session_id, home, folder, result)
-        result["version"] = code_version(home / "knowledge")
+        result["version"] = stamped(config.version, code_version(home / "knowledge"))
+        if "moved" in result["version"]:
+            log.warning(
+                "%s r%d: the checkout changed since the batch launched: %s",
+                case.id,
+                repeat,
+                result["version"]["moved"],
+            )
         with open(folder / "agent.log", "w") as agent_log:
             # The agent finds its own run's server, not this PC's.
             agent_env = {
@@ -689,6 +699,24 @@ def _digest(root: Path, only: Sequence[str] = ()) -> Optional[str]:
         sha.update(path.relative_to(root).as_posix().encode())
         sha.update(path.read_bytes())
     return sha.hexdigest()[:12]
+
+
+def stamped(launch: Optional[Dict[str, Any]], now: Dict[str, Any]) -> Dict[str, Any]:
+    """A run's version: the commit and changed files of the checkout as its
+    batch launched (*launch*), so a branch checked out part way through doesn't
+    split one batch's runs by commit. A run still builds its playbook and loads
+    fibsem from the checkout as it starts (*now*), so when that has moved since,
+    ``moved`` says to what."""
+    if not launch:
+        return now
+    found = {**now, **{k: launch.get(k) for k in GIT_KEYS}}
+    if any(now.get(k) != launch.get(k) for k in GIT_KEYS):
+        found["moved"] = {k: now.get(k) for k in GIT_KEYS}
+    return found
+
+
+# What `code_version` reads from git, as against the hashes of files it reads.
+GIT_KEYS = ("commit", "changed")
 
 
 def code_version(knowledge: Path) -> Dict[str, Any]:
