@@ -544,11 +544,13 @@ def _main(argv, opened: List["sessions.SessionFolder"]) -> int:
     if work is not None:
         code_mode.prepare(work, checkout, loaded.skills, loaded.agents, pinned)
         subagents.add_tools(work, loaded.agents, extra_tools)
+        subagents.fit_to_mode(work, loaded.agents, code)
         for line in code_mode.details():
             log.debug(line)
     elif run != checkout:
         sources.assemble(run, checkout, loaded.skills, loaded.agents, pinned)
         subagents.add_tools(run, loaded.agents, extra_tools)
+        subagents.fit_to_mode(run, loaded.agents, False)
 
     alarm = Alarm(playbook.session.wake_max_min)
     wake_on = wake_policy.WakeOn(

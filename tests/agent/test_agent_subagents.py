@@ -260,3 +260,63 @@ def test_the_worker_is_on_with_the_lead_and_asked_for_at_intake(lab, checkout):
         checkout / ".claude" / "skills" / "autolamella-lead" / "SKILL.md"
     ).read_text(encoding="utf-8")
     assert "polishing to a worker (*Workers*)? Default: yes." in " ".join(lead.split())
+
+
+def _assembled(tmp_path, checkout, lab):
+    (lab / "plain.md").write_text(_subagent("plain"), encoding="utf-8")
+    (lab / "anything.md").write_text(
+        "---\nname: anything\ndescription: Looks.\n---\n\nLook.\n", encoding="utf-8"
+    )
+    agents = _all().agents
+    folder = tmp_path / "work"
+    sources.assemble(folder, checkout, ["fibsem-agent"], agents)
+    return folder, agents
+
+
+def _copy(folder, name):
+    return subagents.front_matter(
+        (folder / ".claude" / "agents" / f"{name}.md").read_text("utf-8")
+    )
+
+
+def test_in_code_mode_every_subagent_gets_the_shell(lab, checkout, tmp_path):
+    from fibsem.ai.agent import code_mode
+
+    folder, agents = _assembled(tmp_path, checkout, lab)
+    assert {"fibsem-worker", "autolamella-reviewer", "plain"} <= set(agents)
+    original = sources.agent_file("fibsem-worker", checkout).read_bytes()
+    subagents.fit_to_mode(folder, agents, code=True)
+    # Twice, as a resume would: one section, no tool twice.
+    subagents.fit_to_mode(folder, agents, code=True)
+    for name in agents:
+        data, body = _copy(folder, name)
+        assert body.count(code_mode.SUBAGENT_HEADING) == 1, name
+        assert str(folder) in body
+        if name == "anything":
+            # No tools line: every tool already.
+            assert "tools" not in data
+            continue
+        tools = subagents.names(data["tools"])
+        assert set(code_mode.CODE_TOOLS) <= set(tools), name
+        assert "mcp__fibsem__experiment_fetch_file" in tools
+        assert len(tools) == len(set(tools))
+        subagents.check(
+            (folder / ".claude" / "agents" / f"{name}.md").read_text("utf-8")
+        )
+    # The session's copies only.
+    assert sources.agent_file("fibsem-worker", checkout).read_bytes() == original
+
+
+def test_without_code_mode_a_subagent_loses_bash(lab, checkout, tmp_path):
+    from fibsem.ai.agent import code_mode
+
+    folder, agents = _assembled(tmp_path, checkout, lab)
+    shipped, _ = _copy(folder, "autolamella-auditor")
+    assert "Bash" in subagents.names(shipped["tools"])
+    worker = _copy(folder, "fibsem-worker")
+    subagents.fit_to_mode(folder, agents, code=False)
+    data, body = _copy(folder, "autolamella-auditor")
+    assert "Bash" not in subagents.names(data["tools"])
+    assert code_mode.SUBAGENT_HEADING not in body
+    # One that never listed it is left as it was.
+    assert _copy(folder, "fibsem-worker") == worker
