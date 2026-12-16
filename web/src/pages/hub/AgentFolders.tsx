@@ -1,11 +1,10 @@
 import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
+import { Folder, Plus } from "lucide-react";
+import { MENU_ITEM, MenuAt } from "@/components/ui/menu";
 import { ErrorLine } from "@/components/ui/status";
 import { ownApi } from "@/lib/api";
 import type { TranscriptLine } from "@/lib/types";
-import { cn } from "@/lib/utils";
-import { FIELD } from "@/pages/gateway/AgentCard";
 import { type AgentSettings, givenFolders } from "@/pages/hub/Given";
 import { useHubAgents } from "@/pages/hub/Sidebar";
 
@@ -41,54 +40,70 @@ function lastSaid(client: QueryClient): string {
   return last?.text ?? "";
 }
 
+const leaf = (path: string) =>
+  path
+    .replace(/[\\/]+$/, "")
+    .split(/[\\/]/)
+    .pop() || path;
+const row = "flex items-center gap-1.5 py-1 pl-2 pr-2 text-[13px]";
+
 /** The agent's data folders, and one more of the Hub's to add: the one its
- * last message names, if any, already picked. */
+ * last message names, if any, first in the menu. */
 export function AgentFolders({ session }: { session: string }) {
-  const { row, listed, add } = useFolders(session);
+  const { row: agent, listed, add } = useFolders(session);
   const client = useQueryClient();
-  const [picked, setPicked] = useState<string | null>(null);
-  if (!row) return null;
-  const has = givenFolders(row.settings);
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  if (!agent) return null;
+  const has = givenFolders(agent.settings);
   const more = listed.filter((f) => !has.some((h) => same(h.path, f)));
   const said = lastSaid(client);
   const named = more.find((f) => said.includes(f.replace(/[\\/]+$/, "")));
-  const chosen = picked ?? named ?? "";
+  const order = named ? [named, ...more.filter((f) => f !== named)] : more;
   return (
-    <div className="flex flex-col gap-1.5 border-b border-border pb-2.5 text-[13px]">
+    <div className="flex flex-col border-b border-border pb-1.5">
       {has.map((f) => (
-        <span key={f.path} className="flex items-center gap-2">
-          <span className="min-w-0 flex-1 break-all font-mono text-xs">{f.path}</span>
-          {!f.write && <span className="text-xs text-muted-foreground">read only</span>}
+        <span key={f.path} className={row} title={f.path}>
+          <Folder size={13} className="shrink-0 text-muted-foreground" />
+          <span className="min-w-0 flex-1 truncate">{leaf(f.path)}</span>
+          {!f.write && <span className="shrink-0 text-xs text-muted-foreground">read only</span>}
         </span>
       ))}
-      {row.adding_folder ? (
-        <span className="text-muted-foreground" title="It starts again with it once it waits on you.">
-          Adding <span className="font-mono text-xs">{row.adding_folder}</span>…
+      {agent.adding_folder ? (
+        <span className={`${row} text-muted-foreground`} title="It starts again with it once it waits on you.">
+          <Folder size={13} className="shrink-0" />
+          <span className="min-w-0 flex-1 truncate">{leaf(agent.adding_folder)}</span>
+          <span className="shrink-0 text-xs">adding…</span>
         </span>
       ) : (
-        more.length > 0 && (
-          <span className="flex items-center gap-2">
-            <select
-              aria-label="Folder to add"
-              value={chosen}
-              onChange={(e) => setPicked(e.target.value)}
-              className={cn(FIELD, "min-w-0 flex-1")}
-            >
-              <option value="">Add a folder…</option>
-              {more.map((f) => (
-                <option key={f} value={f}>
-                  {f}
-                </option>
-              ))}
-            </select>
-            <Button
-              disabled={!chosen || add.isPending}
-              onClick={() => add.mutate(chosen, { onSuccess: () => setPicked(null) })}
-            >
-              Add
-            </Button>
-          </span>
+        order.length > 0 && (
+          <button
+            className={`${row} cursor-pointer rounded border-0 bg-transparent text-left text-muted-foreground hover:bg-accent hover:text-foreground`}
+            disabled={add.isPending}
+            onClick={(e) => setMenu({ x: e.clientX, y: e.clientY })}
+          >
+            <Plus size={13} className="shrink-0" />
+            Add folder
+          </button>
         )
+      )}
+      {menu && (
+        <MenuAt at={menu} onClose={() => setMenu(null)} height={32 * order.length + 8}>
+          {order.map((f) => (
+            <button
+              key={f}
+              role="menuitem"
+              title={f}
+              className={`${MENU_ITEM} flex items-center gap-2`}
+              onClick={() => {
+                setMenu(null);
+                add.mutate(f);
+              }}
+            >
+              <span className="min-w-0 flex-1 truncate">{leaf(f)}</span>
+              {f === named && <span className="shrink-0 text-xs text-muted-foreground">asked</span>}
+            </button>
+          ))}
+        </MenuAt>
       )}
       {add.error && <ErrorLine error={add.error} />}
     </div>

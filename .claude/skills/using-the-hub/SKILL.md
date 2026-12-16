@@ -33,7 +33,7 @@ then **Agents** (agents with no instrument on the hub computer), then
 | Rename or pin | **…** on its row, then **Rename** or **Pin**. Names and pins are the Hub's own notes; the agent never sees them. |
 | Give it a file | **+** in its message box. **Select File** names one of its own files in a message. |
 | See its files | The **Files** tab on its page (look only; it can't be edited there). |
-| Give a running agent a data folder | The **Files** tab on its page, then pick one of the Hub's folders and **Add**. It restarts with it once it is waiting on you; the chat carries on. Only folders listed in Settings can be given. If you need a folder you lack, ask for it in the chat with its full path: the Files tab then has it picked. |
+| Give a running agent a data folder | The **Files** tab on its page, then **Add folder** and pick one of the Hub's folders. It restarts with it once it is waiting on you; the chat carries on. Only folders listed in Settings can be given. If you need a folder you lack, ask for it in the chat with its full path: it then comes first in that menu. |
 
 An agent with no instrument that has waited on a person for 2 hours ends by
 itself, so it holds no place under the limit. A message on its page starts it
