@@ -150,6 +150,15 @@ def test_an_effort_passes_through_and_none_leaves_the_default(evals):
         launch.plan(roots, {**ASK, "effort": "huge"})
 
 
+def test_a_time_limit_passes_through_and_none_leaves_the_default(evals):
+    roots, _ = evals
+    assert "--timeout-min" not in launch.plan(roots, ASK)["command"]
+    command = launch.plan(roots, {**ASK, "timeout_min": 30})["command"]
+    assert command[command.index("--timeout-min") + 1] == "30"
+    with pytest.raises(launch.LaunchError, match="time limit"):
+        launch.plan(roots, {**ASK, "timeout_min": -1})
+
+
 def test_drafts_pass_through(evals):
     roots, _ = evals
     assert "--drafts" not in launch.plan(roots, ASK)["command"]

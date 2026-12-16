@@ -1,7 +1,7 @@
 """Starting a matrix from the eval server's page.
 
 The page's New run dialog names a pinned case set, the models, the ablations,
-the repeats and each run's spending cap; `plan` says what that would run and
+the repeats, each run's spending cap and time limit; `plan` says what that would run and
 the most it could spend, and `start` runs the same ``python -m fibsem.ai.evals
 matrix`` command a person would type, as a process of its own, so it carries
 on if the server stops. The run goes in a new folder in the listed folder
@@ -30,7 +30,7 @@ from fibsem.ai.evals.core import ablations, casesets
 from fibsem.ai.evals.core.cases import find_cases
 from fibsem.ai.evals.core.folders import Roots, paths
 from fibsem.ai.evals.core.matrix import MATRIX
-from fibsem.ai.evals.core.runner import API_ERROR, RESULT, code_version
+from fibsem.ai.evals.core.runner import API_ERROR, RESULT, RunConfig, code_version
 from fibsem.util import process, timestamps
 
 LAUNCH = "launch.json"
@@ -94,6 +94,8 @@ def plan(roots: Roots, ask: Dict[str, Any]) -> Dict[str, Any]:
     repeats = int(ask.get("repeats") or 3)
     budget = float(ask.get("budget_usd") or 3.0)
     jobs = int(ask.get("jobs") or 1)
+    # 0 or none: the matrix's own default (its --timeout-min)
+    timeout_min = float(ask.get("timeout_min") or 0)
     effort = str(ask.get("effort") or "")
     drafts = bool(ask.get("drafts"))
     if effort and effort not in EFFORTS:
@@ -102,6 +104,8 @@ def plan(roots: Roots, ask: Dict[str, Any]) -> Dict[str, Any]:
         raise LaunchError("repeats and the cap must be above nothing")
     if not 1 <= jobs <= MOST_JOBS:
         raise LaunchError(f"runs at once go from 1 to {MOST_JOBS}")
+    if timeout_min < 0:
+        raise LaunchError("the time limit must be above nothing")
     try:
         case_set = casesets.find(roots, str(ask.get("set") or ""))
         root, cases, left_out = _cases_root(roots, case_set, drafts)
@@ -140,6 +144,8 @@ def plan(roots: Roots, ask: Dict[str, Any]) -> Dict[str, Any]:
         command += ["--jobs", str(jobs)]
     if effort:
         command += ["--effort", effort]
+    if timeout_min:
+        command += ["--timeout-min", f"{timeout_min:g}"]
     if drafts:
         command += ["--drafts"]
     if chosen:
@@ -364,6 +370,7 @@ class Ask(BaseModel):
     repeats: int = 3
     budget_usd: float = 3.0
     jobs: int = 1
+    timeout_min: float = 0.0  # 0: the matrix's default time limit
     effort: str = ""  # empty: the model's own default
     drafts: bool = False  # run cases not yet ready, scored once keyed
     label: str = ""
@@ -386,6 +393,8 @@ def router(roots: Callable[[], Roots]) -> APIRouter:
             "running": running(roots()),
             "models": list(MODELS),
             "efforts": list(EFFORTS),
+            # the time limit a run gets when the dialog leaves it empty
+            "timeout_min": RunConfig.timeout_s / 60,
         }
 
     @api.post("/plan")
