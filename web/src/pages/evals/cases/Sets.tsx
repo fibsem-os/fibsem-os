@@ -10,13 +10,13 @@ import { SELECT, call } from "../ui";
 import { CaseRow, taskName } from "./types";
 import { StatusIcon } from "./CaseList";
 
-// Pinned case sets: a named list of ready cases, each with its key as it was
-// when it joined, so `evals run --set NAME` runs exactly those cases and
-// keys. A set is a NAME.set.yaml file in a listed folder (the one named
-// `sets`, unless another is chosen). A case is put in a set from the case
-// (the Sets button); the Sets tab lists every set and its cases. A case whose
-// key changed since it joined is marked, and pinning it again takes today's
-// key.
+// Pinned case sets: a named list of cases, each with its key as it was when it
+// was pinned, so `evals run --set NAME` runs exactly those cases and keys. A
+// set is a NAME.set.yaml file in a listed folder (the one named `sets`, unless
+// another is chosen). A case is put in a set from the case (the Sets button);
+// the Sets tab lists every set and its cases. A draft joins unpinned and is
+// pinned when it is marked ready. A case whose key changed since it was pinned
+// is marked, and pinning it again takes today's key.
 
 export interface SetCase {
   id: string;
@@ -105,7 +105,9 @@ function SetsPanel({ id, ready }: { id: string; ready: boolean }) {
   return (
     <div className="flex flex-col text-[13px]">
       {!ready && (
-        <p className="m-0 px-3 pt-3 text-[12px] text-muted-foreground">Mark the case ready to put it in a set.</p>
+        <p className="m-0 px-3 pt-3 text-[12px] text-muted-foreground">
+          A draft joins without its key; marking it ready pins it.
+        </p>
       )}
       {sets.data.sets.length > 0 && (
         <ul className="m-0 flex list-none flex-col p-1.5">
@@ -114,7 +116,7 @@ function SetsPanel({ id, ready }: { id: string; ready: boolean }) {
             return (
               <li key={s.path}>
                 <button
-                  disabled={change.isPending || (!entry && !ready)}
+                  disabled={change.isPending}
                   onClick={() =>
                     change.mutate({
                       path: setPath(s.name, entry ? "remove" : "add"),
@@ -224,7 +226,7 @@ export function SetsView({ open }: { open: (id: string) => void }) {
       <Side className="flex flex-col gap-3 text-[13px]">
         {all.length === 0 && (
           <p className="m-0 px-2 text-[12px] text-muted-foreground">
-            No sets yet. A set pins ready cases and their keys, so a run takes exactly those:{" "}
+            No sets yet. A set pins cases and their keys, so a run takes exactly those:{" "}
             <code>evals run CASES --set NAME</code>.
           </p>
         )}
@@ -269,7 +271,7 @@ export function SetsView({ open }: { open: (id: string) => void }) {
             </header>
             {shown.cases.length === 0 && (
               <p className="m-0 text-[13px] text-muted-foreground">
-                Empty. Open a ready case and put it in this set with its Sets button.
+                Empty. Open a case and put it in this set with its Sets button.
               </p>
             )}
             <ul className="m-0 flex list-none flex-col p-0 text-[13px]">
