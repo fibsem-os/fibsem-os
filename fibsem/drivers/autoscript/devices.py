@@ -2010,8 +2010,8 @@ def thermo_fm_model(microscope: ThermoMicroscope) -> FluorescenceModel:
     if variant not in FM_MODELS:
         raise ValueError(
             "a Thermo fluorescence microscope is supported on an Arctis only, not on "
-            f"{microscope.system.info.model!r}. An iFLM has a driver of its own: set "
-            "`driver: iFLM` on the `fm` entry."
+            f"{microscope.system.info.model!r}. One with a driver of its own names it "
+            "as `driver` on the `fm` entry."
         )
     return MODELS[FM_MODELS[variant]]
 

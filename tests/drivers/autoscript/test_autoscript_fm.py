@@ -379,7 +379,7 @@ def test_the_fm_is_built_on_an_arctis_only(facts):
     for model in ("Aquilos", "Hydra"):
         assert "supported on an Arctis only" in refusals[model]
         assert repr(model) in refusals[model]
-        assert "`driver: iFLM`" in refusals[model]
+        assert "`driver` on the `fm` entry" in refusals[model]
 
 
 def test_the_fm_shares_the_microscope_lock_with_the_beams(facts):
