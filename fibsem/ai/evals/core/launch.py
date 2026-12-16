@@ -253,12 +253,13 @@ def _since(folder: Path) -> float:
 
 
 def _columns(out: Path) -> Dict[str, str]:
-    """Each setup folder's ablation (or playbook), from the matrix record."""
+    """Each setup folder's ablation (or playbook), from the matrix record's
+    ``setups`` (its ``cells`` lists only their names)."""
     try:
-        cells = json.loads((out / MATRIX).read_text(encoding="utf-8"))["cells"]
-    except (OSError, ValueError, KeyError, TypeError):
+        setups = json.loads((out / MATRIX).read_text(encoding="utf-8"))["setups"]
+        return {name: str(c.get("column") or name) for name, c in setups.items()}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return {}
-    return {name: str(c.get("column") or name) for name, c in cells.items()}
 
 
 def _progress(out: Path, record: Dict[str, Any], running: bool) -> Dict[str, Any]:
