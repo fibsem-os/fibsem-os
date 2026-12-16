@@ -123,8 +123,9 @@ def test_a_draft_joins_unpinned_and_is_pinned_when_marked_ready(evals):
         }
 
     assert problems() == {"c": "not ready", "a": ""}
-    with pytest.raises(casesets.SetError, match="c: not ready"):
-        casesets.choose(casesets.find(roots, "paper-v1"), list(find_cases(cases)))
+    # a set runs its ready cases, the draft left out
+    chosen = casesets.choose(casesets.find(roots, "paper-v1"), list(find_cases(cases)))
+    assert [c.id for c in chosen] == ["a"]
 
     draft = cases / "milling-polishing-static" / "c" / "case.yaml"
     data = yaml.safe_load(draft.read_text())
@@ -144,15 +145,15 @@ def test_a_draft_joins_unpinned_and_is_pinned_when_marked_ready(evals):
     ] == ["a", "c"]
 
 
-def test_a_set_with_drafts_runs_them_only_when_asked(evals):
+def test_a_set_runs_its_ready_cases_and_its_drafts_only_when_asked(evals):
     cases, sets = evals
     roots = [cases, sets]
     paper = casesets.create(roots, sets, "paper-v1")
     casesets.add(paper, casebook.find(roots, "c"))
     casesets.add(paper, casebook.find(roots, "a"))
     found, all_cases = casesets.find(roots, "paper-v1"), list(find_cases(cases))
-    with pytest.raises(casesets.SetError, match="include drafts"):
-        casesets.choose(found, all_cases)
+    assert [c.id for c in casesets.choose(found, all_cases)] == ["a"]
+    assert casesets.drafts_in(found, all_cases) == ["c"]
     chosen = casesets.choose(found, all_cases, drafts=True)
     assert sorted(c.id for c in chosen) == ["a", "c"]
 

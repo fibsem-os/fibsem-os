@@ -153,3 +153,14 @@ def test_drafts_pass_through(evals):
     roots, _ = evals
     assert "--drafts" not in launch.plan(roots, ASK)["command"]
     assert "--drafts" in launch.plan(roots, {**ASK, "drafts": True})["command"]
+
+
+def test_a_plan_leaves_drafts_out_unless_asked(evals):
+    roots, _ = evals
+    assert launch.plan(roots, ASK)["left_out"] == 0
+    _case(roots[0], "c", status="draft")
+    casesets.add(casesets.find(roots, "paper-v1"), casebook.find(roots, "c"))
+    plan = launch.plan(roots, ASK)
+    assert (plan["cases"], plan["left_out"]) == (2, 1)
+    plan = launch.plan(roots, {**ASK, "drafts": True})
+    assert (plan["cases"], plan["left_out"]) == (3, 0)

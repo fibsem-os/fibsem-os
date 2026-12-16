@@ -66,12 +66,14 @@ def runs_home(roots: Roots) -> Path:
 
 
 def _cases_root(roots: Roots, case_set: casesets.CaseSet, drafts: bool) -> tuple:
-    """The listed folder holding every case of *case_set*, and those cases."""
+    """The listed folder holding every case of *case_set*, the cases that
+    run, and the drafts left out."""
     wanted = set(case_set.ids)
     for root in paths(roots):
         cases = [c for c in find_cases(root) if c.id in wanted]
         if {c.id for c in cases} >= wanted:
-            return root, casesets.choose(case_set, cases, drafts)
+            left = [] if drafts else casesets.drafts_in(case_set, cases)
+            return root, casesets.choose(case_set, cases, drafts), left
     raise LaunchError(f"no listed folder holds every case of the set {case_set.name}")
 
 
@@ -100,7 +102,11 @@ def plan(roots: Roots, ask: Dict[str, Any]) -> Dict[str, Any]:
         raise LaunchError(f"runs at once go from 1 to {MOST_JOBS}")
     try:
         case_set = casesets.find(roots, str(ask.get("set") or ""))
-        root, cases = _cases_root(roots, case_set, drafts)
+        root, cases, left_out = _cases_root(roots, case_set, drafts)
+        if not cases:
+            raise LaunchError(
+                f"the set {case_set.name} has no ready cases: include drafts"
+            )
         chosen = [ablations.find(roots, n) for n in ask.get("ablations") or []]
     except (casesets.SetError, ablations.AblationError) as e:
         raise LaunchError(str(e)) from e
@@ -142,6 +148,7 @@ def plan(roots: Roots, ask: Dict[str, Any]) -> Dict[str, Any]:
     return {
         "set": case_set.name,
         "cases": len(cases),
+        "left_out": len(left_out),
         "cells": len(models) * columns,
         "runs": len(cases) * len(models) * columns * repeats,
         "most_usd": round(each * len(models) * columns * repeats, 2),

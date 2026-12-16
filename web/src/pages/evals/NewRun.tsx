@@ -31,6 +31,7 @@ interface Ask {
 
 interface Plan {
   cases: number;
+  left_out: number;
   runs: number;
   most_usd: number;
   out: string;
@@ -227,7 +228,7 @@ export function NewRun({ open, close }: { open: boolean; close: () => void }) {
               </div>
               <label className="-mt-2 flex items-center gap-1.5 text-muted-foreground">
                 <input type="checkbox" checked={ask.drafts} onChange={(e) => change({ drafts: e.target.checked })} />
-                Include draft cases: they are scored once their keys are marked
+                Include draft cases (else only ready ones run): scored once their keys are marked
               </label>
               <Matrix ask={ask} plan={p} />
               <div className="flex items-center gap-1.5">
@@ -236,7 +237,8 @@ export function NewRun({ open, close }: { open: boolean; close: () => void }) {
                     <span className="text-destructive">{why}</span>
                   ) : p ? (
                     <>
-                      {p.runs} runs, at most {money(p.most_usd)} · into {p.out}
+                      {p.runs} runs, at most {money(p.most_usd)}
+                      {p.left_out > 0 && ` · ${p.left_out} drafts left out`} · into {p.out}
                     </>
                   ) : (
                     "Pick models and ablations"
@@ -369,7 +371,8 @@ function Confirm({
         Start {p.runs} runs? They can spend at most {money(p.most_usd)} on this computer's API key.
       </p>
       <p className="m-0 text-[12px] text-muted-foreground">
-        {p.cases} cases from {ask.set}, on {ask.models.map(short).join(" and ")}
+        {p.cases} cases from {ask.set}
+        {p.left_out > 0 ? ` (${p.left_out} drafts left out)` : ""}, on {ask.models.map(short).join(" and ")}
         {ask.effort ? ` at ${ask.effort} effort` : ""} with {columns}, {ask.repeats || 3} repeats each, {ask.jobs || 1}{" "}
         at once{ask.drafts ? ", draft cases included" : ""}.
       </p>

@@ -545,12 +545,17 @@ def _chosen(args) -> Optional[List[Case]]:
     if args.set:
         try:
             case_set = casesets.find(folders.Folders().all(), args.set)
+            left = [] if args.drafts else casesets.drafts_in(case_set, cases)
             cases = casesets.choose(case_set, cases, drafts=args.drafts)
         except casesets.SetError as e:
             print(f"error: {e}")
             return None
         args.chosen_set = {"name": case_set.name, "path": str(case_set.path)}
         print(f"The set {case_set.name}: {len(cases)} cases")
+        if left:
+            print(
+                f"Leaving out {len(left)} cases not yet ready (--drafts runs them too)"
+            )
     else:
         drafts = [c for c in cases if c.data.get("status") == "draft"]
         if drafts and not args.drafts:
