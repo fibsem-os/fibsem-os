@@ -77,9 +77,11 @@ of practice cases from older runs) rather than by moving folders.
    Each save is logged and Undo steps back through them. A key the case
    refuses (e.g. a fiducial breaking a rule) is not saved: the editor says
    why and offers Discard.
-7. **Mark ready.** A case stays a draft until then, and a case without a key
-   or with a problem can't be marked ready. Runs leave draft cases out
-   unless given `--drafts`, so results come only from checked cases.
+7. **Mark ready** (or R). A case stays a draft until then, and a case without
+   a key or with a problem can't be marked ready. A key prefilled from the run
+   and left to do is confirmed by Mark ready as it stands, so a right prefill
+   needs no edit. Runs leave draft cases out unless given `--drafts`, so
+   results come only from checked cases.
 8. **Pin them in a set** for results you will compare or publish: on the
    case, Sets (N) > New set (e.g. `paper-v1`) and tick it, or
    `python -m fibsem.ai.evals sets new paper-v1` and
@@ -162,8 +164,9 @@ Ask a coding agent for the case, naming the decision: "a site-placement case
 from Lamella-03 of this experiment". It reads the experiment folder (and the
 session folder, when there is one) and writes a case with `status: draft`.
 With no answer to key it from, the key is left to do (`key: {status: "todo:
-..."}`) and the person marks it on the Cases page; saving it there keys the
-case, and a case without a key can't be marked ready.
+..."}`) and the person marks it on the Cases page; saving it there, or
+marking the case ready with the prefilled answer as it stands, keys the case.
+A case without a key can't be marked ready.
 
 `python -m fibsem.ai.evals from-run` does this for the four tasks below,
 by the rules in this section (`fibsem/ai/evals/real/`):
