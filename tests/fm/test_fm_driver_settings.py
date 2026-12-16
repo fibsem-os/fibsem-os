@@ -78,5 +78,5 @@ def test_the_settings_are_not_reported_as_ignored():
 
 def test_with_no_driver_named_they_are_dropped_and_reported():
     configuration = _configuration(driver=None)
-    assert SystemSettings.from_dict(configuration).fm.driver_keys == {}
+    assert "fm" not in SystemSettings.from_dict(configuration).device_entry_keys
     assert _ignored(configuration) == set(SETTINGS)

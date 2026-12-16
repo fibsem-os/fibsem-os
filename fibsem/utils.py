@@ -659,9 +659,9 @@ def _unrecognised_device_keys(entries: list, known: Set[str]) -> List[str]:
 
     Only the devices with records of their own are policed. Any other entry -- a
     manipulator given a driver, a plugin's device -- carries its driver's keys, which
-    are the driver's to know, and is written back as it was. So does a beam or the
-    stage that names a driver (`DEVICES_KEEPING_DRIVER_KEYS`), and their `required:`
-    is kept too; and so does an FM that names one, in its record's `driver_keys`.
+    are the driver's to know, and is written back as it was. So does a beam, the
+    stage or the FM that names a driver (`DEVICES_KEEPING_DRIVER_KEYS`), and their
+    `required:` is kept too.
     """
     unknown: List[str] = []
     for item in entries:
@@ -681,8 +681,6 @@ def _unrecognised_device_keys(entries: list, known: Set[str]) -> List[str]:
             if item.get("driver") is not None or item.get(REMOTE_KEY) is not None:
                 continue
             kept = {"required"}
-        elif name == "fm" and item.get("driver"):
-            continue
         unknown.extend(
             f"{device}.{k}"
             for k in item

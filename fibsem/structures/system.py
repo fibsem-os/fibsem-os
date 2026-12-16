@@ -999,10 +999,6 @@ class FluorescenceSystemSettings:
     # Axes an absolute move holds with the objective in: absent, (z, t); a METEOR, [t].
     objective_blocked_axes: Optional[List[str]] = None
 
-    # The keys of the entry's own `driver` (its ports, its calibrated positions), kept
-    # as written for that driver's builder. With no driver named, none are kept.
-    driver_keys: Dict[str, Any] = field(default_factory=dict)
-
     def __post_init__(self) -> None:
         if self.mount_transform is None:
             self.mount_transform = CameraImageTransform.NONE
@@ -1016,7 +1012,6 @@ class FluorescenceSystemSettings:
         ``calibration.objective`` (`objective_to_dict`)."""
         data = encode(self)
         del data["focus_position"], data["limit_position"]
-        data.update(data.pop("driver_keys"))
         # By value (`flip-x`), as a Device Server's file spells it too.
         if self.mount_transform is CameraImageTransform.NONE:
             del data["mount_transform"]
@@ -1037,9 +1032,6 @@ class FluorescenceSystemSettings:
     def from_dict(cls, settings: dict) -> "FluorescenceSystemSettings":
         settings = dict(settings or {})
         settings["mount_transform"] = _mount_transform(settings.get("mount_transform"))
-        own = {f.name for f in fields(cls)}
-        extra = {key: value for key, value in settings.items() if key not in own}
-        settings["driver_keys"] = extra if settings.get("driver") else {}
         return decode(cls, settings)
 
 
@@ -1080,8 +1072,8 @@ DEVICE_TYPES: Tuple[str, ...] = (
 
 # The devices with records of their own whose entries also keep `required:`, and a
 # `driver:` with that driver's own keys, which the records have no place for
-# (`SystemSettings.device_entry_keys`). The FM's record has its own.
-DEVICES_KEEPING_DRIVER_KEYS: Tuple[str, ...] = ("stage", "electron", "ion")
+# (`SystemSettings.device_entry_keys`).
+DEVICES_KEEPING_DRIVER_KEYS: Tuple[str, ...] = ("stage", "electron", "ion", "fm")
 
 
 class UnknownDeviceType(ValueError):
@@ -1443,6 +1435,7 @@ class SystemSettings:
             "stage": set(stage_settings.to_dict()) | set(calibration),
             "electron": set(electron_settings.to_dict()),
             "ion": set(ion_settings.to_dict()),
+            "fm": {f.name for f in fields(FluorescenceSystemSettings)},
         }
         device_entry_keys = {}
         for name in DEVICES_KEEPING_DRIVER_KEYS:

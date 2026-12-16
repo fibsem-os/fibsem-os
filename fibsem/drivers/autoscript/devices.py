@@ -2008,10 +2008,11 @@ def thermo_fm_model(microscope: ThermoMicroscope) -> FluorescenceModel:
     supported."""
     variant = thermo_variant(microscope)
     if variant not in FM_MODELS:
+        supported = ", ".join(MODELS[name].name for name in FM_MODELS.values())
         raise ValueError(
-            "a Thermo fluorescence microscope is supported on an Arctis only, not on "
-            f"{microscope.system.info.model!r}. One with a driver of its own names it "
-            "as `driver` on the `fm` entry."
+            "no AutoScript fluorescence microscope is known for "
+            f"{microscope.system.info.model!r} (supported: {supported}). If it has a "
+            "driver of its own, name it as `driver` on the `fm` entry."
         )
     return MODELS[FM_MODELS[variant]]
 
