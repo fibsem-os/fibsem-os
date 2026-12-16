@@ -14,6 +14,7 @@ import numpy as np
 
 from fibsem.cancellation import (
     COMPLETED,
+    FAILED,
     SKIPPED,
     OperationCancelledError,
     ended_by,
@@ -37,6 +38,12 @@ MAX_WD_JUMP = 100e-6
 # A sweep whose scores vary by less than this fraction of the best has no peak:
 # nowhere in the range was sharper than anywhere else.
 FLAT_SWEEP = 0.01
+# A beam's sweep has a peak when its smoothed best stands this many times its
+# image noise above the lower end of the range. A starting value from the
+# simulator, to be set from the sweeps real runs save: there, sweeps through focus
+# stood 5 to 34 times their noise, and sweeps far from it 0.5 to 2.8 times.
+PEAK_OVER_NOISE = 4.0
+NO_FOCUS = "no focus found: the scores were flat over the range searched"
 
 
 def has_peak(scores: list) -> bool:
@@ -44,7 +51,29 @@ def has_peak(scores: list) -> bool:
     if len(scores) < 2:
         return True
     best = max(scores)
-    return best > 0 and best - min(scores) >= FLAT_SWEEP * best
+    return bool(best > 0 and best - min(scores) >= FLAT_SWEEP * best)
+
+
+def stands_out(scores: list) -> bool:
+    """Whether a beam sweep's scores rise to a best one above their own noise.
+
+    Probe images are noisy, so the spread of the scores says little: a sweep far
+    from focus spreads a few percent from noise alone, about as much as a real
+    peak at a wide field of view. The noise is read off the scores themselves,
+    from their second differences, which a smooth focus curve barely moves; the
+    peak is the 3-point smoothed best over the lower of the two ends."""
+    if len(scores) < 5:
+        return has_peak(scores)
+    s = np.asarray(scores, dtype=float)
+    # white noise of standard deviation sigma gives second differences of
+    # standard deviation sigma * sqrt(6); the median absolute value is robust
+    # to the few large ones a sharp peak makes
+    noise = float(np.median(np.abs(np.diff(s, 2))) / 0.6745 / np.sqrt(6))
+    if noise == 0:
+        return has_peak(scores)
+    smooth = np.convolve(s, np.ones(3) / 3, mode="valid")
+    rise = float(smooth.max() - min(smooth[0], smooth[-1]))
+    return rise >= PEAK_OVER_NOISE * noise
 
 
 class FocusMethod(NamedEnum, str, Enum):
@@ -231,7 +260,9 @@ class AutoFocusResult:
         over the sweep's median) is recorded only, to set a score rule from
         real runs later."""
         reasons = []
-        if self.at_edge:
+        if not self.found:
+            reasons.append(NO_FOCUS)
+        elif self.at_edge:
             reasons.append("the best focus is at the edge of the sweep")
         jump = self.working_distance - self.initial_working_distance
         if abs(jump) > MAX_WD_JUMP:
@@ -389,6 +420,44 @@ def _run_sweep(
     return iterations, best_wd
 
 
+def _run_passes(
+    microscope: "FibsemMicroscope",
+    probe_settings: "ImageSettings",
+    focus_fn: "Callable[[np.ndarray], np.ndarray]",
+    initial_wd: float,
+    active_passes: "list[FocusSweepPass]",
+    beam_type: BeamType,
+    stop_event: Optional[threading.Event],
+) -> "tuple[list[AutoFocusIteration], list[AutoFocusIteration]]":
+    """Each pass about the last one's best: every iteration, and those of the
+    passes whose scores stood out, which the answer comes from. A flat pass ends
+    the sweep: a finer pass about where nothing was found finds nothing either,
+    and a flat finer pass leaves the coarser one's answer."""
+    iterations: list[AutoFocusIteration] = []
+    peaked: list[AutoFocusIteration] = []
+    centre_wd = initial_wd
+    for pass_index, sweep_pass in enumerate(active_passes):
+        raise_if_cancelled(stop_event, "AutoFocus cancelled by user.")
+        pass_iters, centre_wd = _run_sweep(
+            microscope,
+            probe_settings,
+            focus_fn,
+            centre_wd,
+            sweep_pass,
+            pass_index,
+            beam_type,
+            stop_event=stop_event,
+        )
+        iterations.extend(pass_iters)
+        if not stands_out([it.focus_score for it in pass_iters]):
+            logger.warning(
+                "AutoFocus pass %d found no focus: its scores were flat", pass_index
+            )
+            break
+        peaked.extend(pass_iters)
+    return iterations, peaked
+
+
 def run_auto_focus(
     microscope: "FibsemMicroscope",
     beam_type: BeamType = BeamType.ELECTRON,
@@ -402,6 +471,8 @@ def run_auto_focus(
 
     Every call records one ``autofocus`` event: ``completed`` with the working
     distance it left, ``skipped`` when the working distance cannot be set,
+    ``failed`` with `NO_FOCUS` when the first pass's scores were flat (the
+    result's ``found`` is False, the working distance back where it started),
     ``cancelled`` or ``failed`` when it raised (and re-raises), each with when it
     ``started_at``. Given a ``path``, a completed run is saved to
     ``<path>/<name>`` first and the event says where.
@@ -441,11 +512,14 @@ def run_auto_focus(
             },
         )
         return None
+    ended = (
+        {"status": COMPLETED} if result.found else {"status": FAILED, "error": NO_FOCUS}
+    )
     microscope.record_event(
         "autofocus",
         {
             **record,
-            "status": COMPLETED,
+            **ended,
             "steps": result.n_iterations,
             "initial_working_distance": result.initial_working_distance,
             "working_distance": result.working_distance,
@@ -545,8 +619,6 @@ def _auto_focus(
             )
 
     initial_wd = microscope.beams[beam_type].working_distance.value
-    centre_wd = initial_wd
-    iterations: list[AutoFocusIteration] = []
 
     # The probe images are acquired with the sweep's own resolution, dwell time and
     # field of view, and on some backends (Odemis) an acquire writes those to the beam.
@@ -559,21 +631,15 @@ def _auto_focus(
             microscope.imaging.autocontrast(beam_type, settings.reduced_area)
 
         try:
-            for pass_index, sweep_pass in enumerate(active_passes):
-                raise_if_cancelled(
-                    stop_event, "AutoFocus cancelled by user."
-                )  # abort between passes
-                pass_iters, centre_wd = _run_sweep(
-                    microscope,
-                    probe_settings,
-                    focus_fn,
-                    centre_wd,
-                    sweep_pass,
-                    pass_index,
-                    beam_type,
-                    stop_event=stop_event,
-                )
-                iterations.extend(pass_iters)
+            iterations, peaked = _run_passes(
+                microscope,
+                probe_settings,
+                focus_fn,
+                initial_wd,
+                active_passes,
+                beam_type,
+                stop_event,
+            )
         except OperationCancelledError:
             logger.info("AutoFocus cancelled — restoring initial WD %.4e", initial_wd)
             microscope.beams[beam_type].working_distance.value = initial_wd
@@ -583,10 +649,12 @@ def _auto_focus(
             microscope.beams[beam_type].working_distance.value = initial_wd
             raise
 
-        best_idx = int(np.argmax([it.focus_score for it in iterations]))
-        best = iterations[best_idx]
-
-        microscope.beams[beam_type].working_distance.value = best.working_distance
+        found = bool(peaked)
+        candidates = peaked or iterations
+        best = candidates[int(np.argmax([it.focus_score for it in candidates]))]
+        # No focus found: the working distance goes back to where it started.
+        position = best.working_distance if found else initial_wd
+        microscope.beams[beam_type].working_distance.value = position
     finally:
         try:
             _put_back(microscope.beams[beam_type], saved)
@@ -594,18 +662,20 @@ def _auto_focus(
             # Logged, not raised: it must not hide the error that ended the sweep.
             logger.exception("AutoFocus could not restore the %s beam", beam_type.name)
     logger.info(
-        "AutoFocus complete: best WD=%.4e score=%.4f (%d passes, %d steps total)",
-        best.working_distance,
+        "AutoFocus %s: WD=%.4e score=%.4f (%d passes, %d steps total)",
+        "complete" if found else "found no focus, WD put back",
+        position,
         best.focus_score,
         len(settings.passes),
         len(iterations),
     )
     return AutoFocusResult(
         image=best.image,
-        working_distance=best.working_distance,
+        working_distance=position,
         initial_working_distance=initial_wd,
         focus_score=best.focus_score,
         iterations=iterations,
         settings=settings,
         method=settings.method.value,
+        found=found,
     )
