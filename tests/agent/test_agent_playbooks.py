@@ -220,6 +220,7 @@ def test_a_session_setting_that_cant_be_used_says_why(lab, checkout):
         ("session:\n  api_key: sk\n", "unknown session setting(s) api_key"),
         ("session:\n  mode: everything\n", "mode is one of"),
         ("session:\n  knowledge: some\n", "knowledge is on or off"),
+        ("session:\n  fibsem_tools: none\n", "fibsem_tools is all or files"),
         ("session:\n  isolated: yes please\n", "isolated is true or false"),
         ("session:\n  effort: huge\n", "effort is one of"),
         ("session:\n  max_budget_usd: -1\n", "above 0"),
@@ -252,6 +253,12 @@ def test_an_isolated_session_without_skills_is_told_it_has_none():
     assert harness_mod.kickoff(skills=False).endswith(NO_SKILLS)
 
 
+def test_a_session_with_only_the_file_tools_is_told_to_skip_the_setup():
+    told = harness_mod.kickoff(goal="find it", fibsem_tools=False)
+    assert "skip the steps that need any other" in told
+    assert "skip the steps" not in harness_mod.kickoff(goal="find it")
+
+
 def test_knowledge_off_takes_the_knowledge_tools_away(lab, checkout):
     write(lab, "plain-off", "extends: fibsem-agent\nsession:\n  knowledge: off\n")
     found = playbooks.load("plain-off", checkout)
@@ -265,6 +272,33 @@ def test_knowledge_off_takes_the_knowledge_tools_away(lab, checkout):
     assert f"mcp__{SERVER}__knowledge_get" in options.disallowed_tools
     options = harness_mod.build_options(checkout, playbook=base)
     assert f"mcp__{SERVER}__knowledge_get" not in options.disallowed_tools
+
+
+def test_fibsem_tools_files_leaves_only_the_file_tools(lab, checkout):
+    write(
+        lab,
+        "code-only",
+        "extends: fibsem-agent\nsession:\n  mode: code\n  fibsem_tools: files\n",
+    )
+    found = playbooks.load("code-only", checkout)
+    assert found.session.fibsem_tools == "files"
+    assert set(found.tools) <= set(playbooks.FILE_TOOLS_ONLY)
+    pytest.importorskip("claude_agent_sdk")
+    denied = harness_mod.build_options(checkout, playbook=found).disallowed_tools
+    for name in playbooks.FILE_TOOLS_ONLY:
+        assert f"mcp__{SERVER}__{name}" not in denied
+    for name in (
+        "analysis_crop_image",
+        "milling_preview_patterns",
+        "stage_get_position",
+    ):
+        assert f"mcp__{SERVER}__{name}" in denied
+    # the agent is told which are on
+    prompt = harness_mod.build_options(checkout, playbook=found).system_prompt
+    assert "only experiment_list_files" in prompt["append"]
+    base = playbooks.load(playbooks.DEFAULT, checkout)
+    denied = harness_mod.build_options(checkout, playbook=base).disallowed_tools
+    assert f"mcp__{SERVER}__analysis_crop_image" not in denied
 
 
 def test_a_finished_task_reminds_with_the_watchers_turn(lab, checkout):

@@ -47,7 +47,7 @@ from fibsem.ai.agent.harness.settings import (
     log,
 )
 from fibsem.ai.agent.harness.wakes import Alarm, PlaybookControl, wake_server
-from fibsem.api.catalog import INSTRUMENT_ENV
+from fibsem.api.catalog import CATALOG, INSTRUMENT_ENV
 from fibsem.client.tools import LONGEST_WAIT_ENV
 from fibsem.client.transport import (
     HOST_TOKEN_ENV,
@@ -123,6 +123,24 @@ def granted_tools(
     if host:
         granted = granted + [f"mcp__{RECORD_SERVER}__*"]
     return granted
+
+
+def taken_away(playbook: Optional[playbooks.Playbook]) -> List[str]:
+    """The fibsem tools *playbook*'s session settings take away: the
+    knowledge_* tools with ``knowledge: off``, all but the file tools with
+    ``fibsem_tools: files``."""
+    if playbook is None:
+        return []
+    names: List[str] = []
+    if playbook.session.knowledge == "off":
+        names += playbooks.KNOWLEDGE_TOOLS
+    if playbook.session.fibsem_tools == "files":
+        names += [
+            spec.name
+            for spec in CATALOG
+            if spec.name not in playbooks.FILE_TOOLS_ONLY and spec.name not in names
+        ]
+    return [f"mcp__{SERVER}__{name}" for name in names]
 
 
 def _hidden(extras, secrets: Dict[str, str]) -> List[str]:
@@ -356,8 +374,7 @@ def build_options(
         denied = [tool for tool in DENIED_TOOLS if tool not in given]
         settings = code_mode.settings_json(work, {**os.environ, **env}, code, grants)
     denied = denied + _hidden(extras, secrets)
-    if playbook is not None and playbook.session.knowledge == "off":
-        denied = denied + [f"mcp__{SERVER}__{t}" for t in playbooks.KNOWLEDGE_TOOLS]
+    denied = denied + taken_away(playbook)
     servers = {}
     lab = extra_mcp.definitions(extras)
     for name in names:

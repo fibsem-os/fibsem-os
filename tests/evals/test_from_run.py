@@ -118,6 +118,8 @@ def _write_run(root: Path, microscope, *, actor="agent:worker", review=None) -> 
     data = {
         "_id": "exp-1",
         "name": run.name,
+        "metadata": {"sample": "RPE"},
+        "session": {"system": {"name": "Hydra"}},
         "positions": [
             _lamella("01-test", 1),
             _lamella("02-late", 2, stage=at),
@@ -214,6 +216,11 @@ def test_a_session_is_found_by_its_id_where_it_was_copied(tmp_path, microscope):
     assert run.review_for("site-placement-static", "01-test")["answer"] == {
         "choice": "Accept"
     }
+
+
+def test_the_source_names_the_instrument_and_sample(tmp_path, microscope):
+    found = _record(_write_run(tmp_path, microscope)).source()["experiment"]
+    assert (found["instrument"], found["sample"]) == ("Hydra", "RPE")
 
 
 def test_a_config_is_read_as_it_was_at_the_decision(tmp_path, microscope):
