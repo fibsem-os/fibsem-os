@@ -191,7 +191,13 @@ def test_a_running_run_says_its_spend_errors_time_left_and_what_runs_now(
     out.mkdir()
     (out / launch.LAUNCH).write_text(json.dumps({"runs": 6, "jobs": 2}))
     (out / "matrix.json").write_text(
-        json.dumps({"cells": {"opus-model-only": {"column": "model-only"}}})
+        # as matrix.start writes it: the names in cells, the columns in setups
+        json.dumps(
+            {
+                "cells": ["opus-model-only"],
+                "setups": {"opus-model-only": {"column": "model-only"}},
+            }
+        )
     )
     done = {"spent_usd": 1.5, "seconds": 100}
     _repeat(out, "opus-model-only", "grid-03", 1, done)
