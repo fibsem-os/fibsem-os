@@ -381,23 +381,35 @@ def _now() -> str:
 STATUSES = ("draft", "ready")
 
 
+def _todo_done(case: Case) -> Optional[Dict[str, Any]]:
+    """*case*'s key without its to-do status, or None when it isn't to do."""
+    if not str(case.key.get("status", "")).lower().startswith("todo"):
+        return None
+    return {k: v for k, v in case.key.items() if k != "status"}
+
+
 def set_status(case: Case, status: str, by: str = "") -> Case:
     """Mark the case draft or ready; ready only once it has a key with no
-    problems.
-    The old status goes on the review log so Undo puts it back."""
+    problems. Marking ready confirms a key still marked to do, as saving it
+    would. The old status (and key) go on the review log so Undo puts them
+    back."""
     if status not in STATUSES:
         raise CaseBookError(f"status {status!r} is not one of {', '.join(STATUSES)}")
     before = str(case.data.get("status") or "")
     if status == before:
         return case
+    keyed = _todo_done(case) if status == "ready" else None
     if status == "ready":
-        problems = check_case(case).problems
-        if case.status == "parked":
+        judged = case if keyed is None else Case(case.path, {**case.data, "key": keyed})
+        problems = check_case(judged).problems
+        if judged.status == "parked":
             problems.insert(0, "it is parked")
-        elif case.status == "unkeyed":
+        elif judged.status == "unkeyed":
             problems.insert(0, "it has no key yet")
         if problems:
             raise CaseBookError("not ready: " + "; ".join(problems))
+    if keyed is not None:
+        review._write_key(case, keyed)
     review._write_status(case, status)
     review._log(
         case,
@@ -409,6 +421,7 @@ def set_status(case: Case, status: str, by: str = "") -> Case:
             "by": by,
             "status_before": before,
             "status": status,
+            **({"key_before": case.key} if keyed is not None else {}),
         },
     )
     return load_case(case.path)

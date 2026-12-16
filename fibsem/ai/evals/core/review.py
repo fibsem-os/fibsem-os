@@ -234,6 +234,8 @@ def undo(case: Case, run: str = "") -> Case:
         raise SettleError("nothing to undo")
     if last.get("action") == "status":
         _write_status(case, last.get("status_before") or "")
+        if "key_before" in last:
+            _write_key(case, last["key_before"])
     elif last.get("action") != "keep" and "key_before" in last:
         _write_key(case, last["key_before"])
         if "status_before" in last:

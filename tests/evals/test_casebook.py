@@ -148,6 +148,23 @@ def test_saving_a_draft_key_left_to_do_keys_the_case(root):
     assert after.status == "keyed" and "status" not in after.key
 
 
+def test_marking_ready_confirms_a_prefilled_key_left_to_do(root):
+    """Mark ready keys a to-do key that already holds an answer, and Undo
+    puts the to-do key back with the status."""
+    case = casebook.find(root, "p1")
+    todo = {"status": "todo: the agent stopped after P02", "stop_after": "P02"}
+    review._write_key(case, todo)
+    case = load_case(case.path)
+    assert case.status == "unkeyed"
+    ready = casebook.set_status(case, "ready")
+    assert ready.data["status"] == "ready" and ready.status == "keyed"
+    assert ready.key == {"stop_after": "P02"}
+    back = review.undo(ready)
+    assert (
+        back.data.get("status", "") == case.data.get("status", "") and back.key == todo
+    )
+
+
 def _placement(root):
     """Case s1 with the whole lamella's sizes, as a real case has them."""
     case = casebook.find(root, "s1")
