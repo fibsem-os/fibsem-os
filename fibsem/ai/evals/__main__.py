@@ -507,12 +507,13 @@ def _records(args) -> int:
 def _start_record(args, config, keyed) -> None:
     """The run's run.json, with its one setup."""
     knowledge = config.knowledge or paths.state_root() / "knowledge"
+    config.version = code_version(knowledge)
     setup = _setup(
         config.model or "default",
         config,
         config.ablation,
         config.ablation.playbook if config.ablation else config.playbook,
-        code_version(knowledge),
+        config.version,
     )
     runlog.start(
         args.out, "run", args.label, [setup], keyed, args.repeats, args.chosen_set
@@ -885,7 +886,7 @@ def _matrix(args, config, keyed, said) -> int:
         print(f"error: no playbook {', '.join(missing)}")
         return 1
     knowledge = config.knowledge or paths.state_root() / "knowledge"
-    version = code_version(knowledge)
+    version = config.version = code_version(knowledge)
     if version.get("changed") and not args.allow_changes:
         print(
             "error: the checkout has uncommitted changes, so the cells might "

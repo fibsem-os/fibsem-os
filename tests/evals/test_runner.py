@@ -337,6 +337,28 @@ def test_a_run_records_what_it_ran_with(home, case, tmp_path, monkeypatch):
     assert "(MIXED)" not in visual.compare_table([out])
 
 
+def test_a_run_keeps_the_commit_its_batch_launched_with(
+    home, case, tmp_path, monkeypatch
+):
+    monkeypatch.setenv("EVAL_FAKE_ANSWER", json.dumps(STOP_AT_P3))
+    launch = {"commit": "launched", "changed": []}
+    result = run_case(case, 1, config(tmp_path, timeout_s=20, version=launch))
+    version = result["version"]
+    assert version["commit"] == "launched" and len(version["skills"]) == 12
+    # The checkout here is at another commit, so the run says where it moved.
+    assert version["moved"]["commit"] != "launched"
+
+
+def test_a_run_says_moved_only_when_the_checkout_changed():
+    launch = {"commit": "a", "changed": [], "skills": "s1"}
+    same = runner.stamped(launch, {"commit": "a", "changed": [], "skills": "s2"})
+    assert same == {"commit": "a", "changed": [], "skills": "s2"}
+    moved = runner.stamped(launch, {"commit": "b", "changed": ["x.py"]})
+    assert moved["commit"] == "a" and moved["changed"] == []
+    assert moved["moved"] == {"commit": "b", "changed": ["x.py"]}
+    assert runner.stamped(None, {"commit": "b"}) == {"commit": "b"}
+
+
 def test_the_skills_hash_reads_only_the_agent_folders(tmp_path):
     claude = tmp_path / ".claude"
     (claude / "skills" / "a").mkdir(parents=True)
