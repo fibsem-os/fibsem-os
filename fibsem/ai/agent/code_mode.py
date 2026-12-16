@@ -48,8 +48,8 @@ playbook names, and code mode's shell, \
 Read, Write, Edit, Glob and Grep, which work in {work} only, in a sandbox with no \
 network: code can't reach the App Server or the web, so the mcp__fibsem__* \
 tools are the only way to the microscope and its data. \
-{fetch}The subagents that list Bash get the same shell \
-and folder, so a brief may ask one for code. Run Python \
+{fetch}Your subagents get the same shell and folder, \
+so a brief may ask one for code. Run Python \
 with {python}: it has fibsem and what fibsem-agent's environment has. You \
 can't install anything: say what you are missing. Write code to a file in \
 {work} and run that file, not python -c, and run commands from {work} \
@@ -63,7 +63,7 @@ only. There is no shell and no web: you can't run code. Where a skill shows \
 curl, python or a script, use the matching mcp__fibsem__ tool, or say what \
 you can't do.{fetch_read}
 """
-# Put on the copy of each subagent that lists Bash, in code mode only
+# Put on the copy of every subagent, in code mode only
 # (`subagents.fit_to_mode`): its file's own instructions never say how the
 # session runs.
 SUBAGENT_HEADING = "## Code in this session"
