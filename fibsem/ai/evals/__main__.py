@@ -491,16 +491,7 @@ def _records(args) -> int:
         return _sets(args)
 
     if args.command == "rescore":
-        changed = runlog.rescore(args.out, args.cases, write=args.write)
-        for one in changed:
-            print(
-                f"{one['case']} r{one['repeat']} [{one['setup']}]: "
-                f"{', '.join(one['then'])} -> {', '.join(one['now'])}"
-            )
-        print(f"{len(changed)} results score differently on the keys as they are now.")
-        if args.write:
-            print("Wrote the scores on today's keys into their result.json.")
-        return 0
+        return _rescore(args)
 
     try:
         folder = labruns.import_run(
@@ -571,6 +562,29 @@ def _chosen(args) -> Optional[List[Case]]:
         print(f"Cases with problems (python -m fibsem.ai.evals check): {names}")
         return None
     return cases
+
+
+def _runnable(cases: List[Case], drafts: bool) -> List[Case]:
+    """The keyed cases; with *drafts*, the drafts with no key yet too."""
+    return [
+        c
+        for c in cases
+        if c.status == "keyed"
+        or (drafts and c.status == "unkeyed" and c.data.get("status") == "draft")
+    ]
+
+
+def _rescore(args) -> int:
+    changed = runlog.rescore(args.out, args.cases, write=args.write)
+    for one in changed:
+        print(
+            f"{one['case']} r{one['repeat']} [{one['setup']}]: "
+            f"{', '.join(one['then'])} -> {', '.join(one['now'])}"
+        )
+    print(f"{len(changed)} results score differently on the keys as they are now.")
+    if args.write:
+        print("Wrote the scores on today's keys into their result.json.")
+    return 0
 
 
 def serve_main(argv=None) -> int:
@@ -677,13 +691,7 @@ def main(argv=None) -> int:
     if args.agent:
         # Windows paths keep their backslashes.
         config.agent_command = shlex.split(args.agent, posix=os.name != "nt")
-    # a draft with no key yet runs only when drafts are asked for
-    keyed = [
-        c
-        for c in cases
-        if c.status == "keyed"
-        or (args.drafts and c.status == "unkeyed" and c.data.get("status") == "draft")
-    ]
+    keyed = _runnable(cases, args.drafts)
 
     def said(result):
         results = ", ".join(s["result"] for s in result["scores"])
