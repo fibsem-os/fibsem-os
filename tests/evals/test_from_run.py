@@ -366,6 +366,25 @@ def test_a_fib_overview_gets_its_foreshortening_from_its_geometry(
     assert case["key"] == {"good": []}
 
 
+def test_a_grid_case_takes_the_tiles_but_not_the_marks_drawn_on_them(
+    tmp_path, microscope
+):
+    """Marks drawn on the overview's tiles (an agent's picks) stay out of the case."""
+    run_dir = _write_run(tmp_path, microscope)
+    overview = _image(
+        microscope,
+        run_dir / "grids" / "Grid-01" / "overview-1_eb.tif",
+        BeamType.ELECTRON,
+    )
+    tiles = overview.with_suffix("")
+    for name in ("tile_0_0_eb.tif", "drawn/tile_0_0_eb-1.png", "markers/m.png"):
+        (tiles / name).parent.mkdir(parents=True, exist_ok=True)
+        (tiles / name).write_bytes(b"x")
+    made = make.make_grid(_record(run_dir), "Grid-01", tmp_path / "cases")
+    copied = made.folder / "experiment" / "overview"
+    assert sorted(p.name for p in copied.iterdir()) == ["tile_0_0_eb.tif"]
+
+
 def test_a_case_is_never_written_over(tmp_path, microscope):
     run = _record(_write_run(tmp_path, microscope))
     make.make_placement(run, "01-test", tmp_path / "cases")
