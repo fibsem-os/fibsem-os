@@ -147,3 +147,9 @@ def test_an_effort_passes_through_and_none_leaves_the_default(evals):
     assert command[command.index("--effort") + 1] == "high"
     with pytest.raises(launch.LaunchError, match="effort"):
         launch.plan(roots, {**ASK, "effort": "huge"})
+
+
+def test_drafts_pass_through(evals):
+    roots, _ = evals
+    assert "--drafts" not in launch.plan(roots, ASK)["command"]
+    assert "--drafts" in launch.plan(roots, {**ASK, "drafts": True})["command"]

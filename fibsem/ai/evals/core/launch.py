@@ -65,13 +65,13 @@ def runs_home(roots: Roots) -> Path:
     raise LaunchError("add a folder named runs to the list: new runs go there")
 
 
-def _cases_root(roots: Roots, case_set: casesets.CaseSet) -> tuple:
+def _cases_root(roots: Roots, case_set: casesets.CaseSet, drafts: bool) -> tuple:
     """The listed folder holding every case of *case_set*, and those cases."""
     wanted = set(case_set.ids)
     for root in paths(roots):
         cases = [c for c in find_cases(root) if c.id in wanted]
         if {c.id for c in cases} >= wanted:
-            return root, casesets.choose(case_set, cases)
+            return root, casesets.choose(case_set, cases, drafts)
     raise LaunchError(f"no listed folder holds every case of the set {case_set.name}")
 
 
@@ -91,6 +91,7 @@ def plan(roots: Roots, ask: Dict[str, Any]) -> Dict[str, Any]:
     budget = float(ask.get("budget_usd") or 3.0)
     jobs = int(ask.get("jobs") or 1)
     effort = str(ask.get("effort") or "")
+    drafts = bool(ask.get("drafts"))
     if effort and effort not in EFFORTS:
         raise LaunchError(f"effort is one of {', '.join(EFFORTS)}")
     if repeats < 1 or budget <= 0:
@@ -99,7 +100,7 @@ def plan(roots: Roots, ask: Dict[str, Any]) -> Dict[str, Any]:
         raise LaunchError(f"runs at once go from 1 to {MOST_JOBS}")
     try:
         case_set = casesets.find(roots, str(ask.get("set") or ""))
-        root, cases = _cases_root(roots, case_set)
+        root, cases = _cases_root(roots, case_set, drafts)
         chosen = [ablations.find(roots, n) for n in ask.get("ablations") or []]
     except (casesets.SetError, ablations.AblationError) as e:
         raise LaunchError(str(e)) from e
@@ -131,6 +132,8 @@ def plan(roots: Roots, ask: Dict[str, Any]) -> Dict[str, Any]:
         command += ["--jobs", str(jobs)]
     if effort:
         command += ["--effort", effort]
+    if drafts:
+        command += ["--drafts"]
     if chosen:
         command += ["--ablations", ",".join(a.name for a in chosen)]
     if label:
@@ -266,6 +269,7 @@ class Ask(BaseModel):
     budget_usd: float = 3.0
     jobs: int = 1
     effort: str = ""  # empty: the model's own default
+    drafts: bool = False  # run cases not yet ready, scored once keyed
     label: str = ""
 
 

@@ -546,7 +546,7 @@ def _chosen(args) -> Optional[List[Case]]:
     if args.set:
         try:
             case_set = casesets.find(folders.Folders().all(), args.set)
-            cases = casesets.choose(case_set, cases)
+            cases = casesets.choose(case_set, cases, drafts=args.drafts)
         except casesets.SetError as e:
             print(f"error: {e}")
             return None

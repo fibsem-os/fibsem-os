@@ -25,6 +25,7 @@ interface Ask {
   budget_usd: number;
   jobs: number;
   effort: string;
+  drafts: boolean;
   label: string;
 }
 
@@ -94,6 +95,7 @@ export function NewRun({ open, close }: { open: boolean; close: () => void }) {
     budget_usd: 0,
     jobs: 0,
     effort: "",
+    drafts: false,
     label: "",
   });
   const [confirming, setConfirming] = useState(false);
@@ -223,6 +225,10 @@ export function NewRun({ open, close }: { open: boolean; close: () => void }) {
                   />
                 </Field>
               </div>
+              <label className="-mt-2 flex items-center gap-1.5 text-muted-foreground">
+                <input type="checkbox" checked={ask.drafts} onChange={(e) => change({ drafts: e.target.checked })} />
+                Include draft cases: they are scored once their keys are marked
+              </label>
               <Matrix ask={ask} plan={p} />
               <div className="flex items-center gap-1.5">
                 <span className="min-w-0 flex-1 truncate text-[12px] text-muted-foreground">
@@ -365,7 +371,7 @@ function Confirm({
       <p className="m-0 text-[12px] text-muted-foreground">
         {p.cases} cases from {ask.set}, on {ask.models.map(short).join(" and ")}
         {ask.effort ? ` at ${ask.effort} effort` : ""} with {columns}, {ask.repeats || 3} repeats each, {ask.jobs || 1}{" "}
-        at once.
+        at once{ask.drafts ? ", draft cases included" : ""}.
       </p>
       {error && <p className="m-0 text-[12px] text-destructive">{error}</p>}
       <div className="flex justify-end gap-1.5 pt-1">

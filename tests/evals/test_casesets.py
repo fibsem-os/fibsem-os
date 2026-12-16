@@ -142,3 +142,26 @@ def test_a_draft_joins_unpinned_and_is_pinned_when_marked_ready(evals):
             casesets.find(roots, "paper-v1"), list(find_cases(cases))
         )
     ] == ["a", "c"]
+
+
+def test_a_set_with_drafts_runs_them_only_when_asked(evals):
+    cases, sets = evals
+    roots = [cases, sets]
+    paper = casesets.create(roots, sets, "paper-v1")
+    casesets.add(paper, casebook.find(roots, "c"))
+    casesets.add(paper, casebook.find(roots, "a"))
+    found, all_cases = casesets.find(roots, "paper-v1"), list(find_cases(cases))
+    with pytest.raises(casesets.SetError, match="include drafts"):
+        casesets.choose(found, all_cases)
+    chosen = casesets.choose(found, all_cases, drafts=True)
+    assert sorted(c.id for c in chosen) == ["a", "c"]
+
+
+def test_a_case_with_no_key_yet_scores_invalid_not_a_crash(evals):
+    from fibsem.ai.evals.core.scoring import score_case
+
+    cases, _ = evals
+    case = load_case(cases / "milling-polishing-static" / "c")
+    case.data["key"] = {"status": "todo"}
+    [score] = score_case(case, {"stop_after": "P01"})
+    assert (score.result, score.details) == ("invalid", {"error": "no key yet"})
