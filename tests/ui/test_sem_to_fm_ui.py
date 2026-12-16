@@ -384,6 +384,27 @@ def test_the_fm_step_shows_the_sem_image_in_a_corner_and_swaps(
     dialog.reject()
 
 
+def test_a_double_click_on_the_fm_image_centres_the_point(qapp, tmp_path, monkeypatch):
+    microscope, dialog, _ = _dialog(tmp_path, monkeypatch)
+    dialog.button_keep.click()
+    microscope.stage_movement.move_to_orientation("FIB")
+    dialog.button_acquire_beam.click()
+    assert qt_wait_for(lambda: not dialog._busy())
+    _press_line(dialog, "beams", CONFIRM)
+    _press_line(dialog, "travel", MOVE)
+    image = dialog._current_image
+    h, w = image.data.shape[:2]
+    before = microscope.stage.position.get_value()
+
+    dialog._on_double_click(w / 2 + 50, h / 2, ())
+    assert qt_wait_for(lambda: not dialog._busy())
+
+    after = microscope.stage.position.get_value()
+    assert after.x - before.x == pytest.approx(50 * image.metadata.pixel_size_x)
+    assert after.y == pytest.approx(before.y)
+    dialog.reject()
+
+
 def test_at_the_beams_fib_is_large_and_a_swap_makes_sem_clickable(
     qapp, tmp_path, monkeypatch
 ):
