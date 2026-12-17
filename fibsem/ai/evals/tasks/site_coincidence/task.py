@@ -5,7 +5,10 @@ which is what a Setup makes coincident before it places the lamella.
 
 Keyed by that point on the FIB image (``target_px``): from the scene for a
 simulator case, a person's mark of the same feature for a real one. An
-answer within the tolerance of it passes.
+answer within the tolerance of it passes. A key with ``axis: y`` (or ``x``)
+scores only that axis: for a real case whose mark is sure in y (the agent's
+vertical move) but not in x (where a person happened to click along a
+feature).
 """
 
 import math
@@ -28,6 +31,8 @@ from fibsem.ai.evals.tasks.base import EvalTask, Run, Sim
 # FIB image, when the key names no tolerance of its own: what placing a
 # lamella needs.
 TOLERANCE_UM = 5.0
+# What a key's ``axis`` may name; without one both are scored.
+AXES = ("x", "y")
 SEM_IMAGE = "experiment/sem.tif"
 FIB_IMAGE = "experiment/fib.tif"
 # Every case's brief, unless a case gives its own; the agent's experiment
@@ -52,19 +57,28 @@ def _answer(answer: Dict[str, Any]) -> tuple:
 
 def score_coincidence(case: Case, answer: Dict[str, Any], key: Dict[str, Any]):
     """Pass or fail: a hit when the answer lands within the tolerance of the
-    key's point on the FIB image."""
+    key's point on the FIB image, or of its line when the key names an axis."""
     x, y = _answer(answer)
     target = key["target_px"]
     size = float(pixel_size_um(case))
     tolerance = float(key.get("tolerance_um") or TOLERANCE_UM)
-    off = math.hypot(x - target["x"], y - target["y"]) * size
+    axis = key.get("axis")
+    if axis == "x":
+        off = abs(x - target["x"]) * size
+    elif axis == "y":
+        off = abs(y - target["y"]) * size
+    else:
+        off = math.hypot(x - target["x"], y - target["y"]) * size
     details = {"to_target_um": round(off, 3), "tolerance_um": tolerance}
+    if axis:
+        details["axis"] = axis
     return ("hit" if off <= tolerance else "miss"), details
 
 
 def draw_coincidence(case: Case, runs: List[Run]):
     """The SEM image with its centre marked, and the FIB image with the key's
-    point, its tolerance and each repeat's answer as an x."""
+    point, its tolerance (a band when the key scores one axis) and each
+    repeat's answer as an x."""
     from matplotlib.patches import Circle
 
     sem = _read_shown(_input(case, "sem_image"))
@@ -82,9 +96,17 @@ def draw_coincidence(case: Case, runs: List[Run]):
         right.plot(at["x"], at["y"], "o", mfc="none", mec=KEY, ms=16, mew=2.5)
         if size:
             radius = float(case.key.get("tolerance_um") or TOLERANCE_UM) / size
-            right.add_patch(
-                Circle((at["x"], at["y"]), radius, fill=False, ec=KEY, ls="--")
-            )
+            axis = case.key.get("axis")
+            if axis == "y":
+                for edge in (at["y"] - radius, at["y"] + radius):
+                    right.axhline(edge, color=KEY, ls="--")
+            elif axis == "x":
+                for edge in (at["x"] - radius, at["x"] + radius):
+                    right.axvline(edge, color=KEY, ls="--")
+            else:
+                right.add_patch(
+                    Circle((at["x"], at["y"]), radius, fill=False, ec=KEY, ls="--")
+                )
     results = []
     for n, (result, answer) in enumerate(runs):
         try:
@@ -113,6 +135,8 @@ def check_key(case: Case, key: Dict[str, Any]) -> List[str]:
         isinstance(tolerance, (int, float)) and tolerance > 0
     ):
         problems.append(f"key tolerance_um {tolerance!r} is not a positive number")
+    if key.get("axis") is not None and key.get("axis") not in AXES:
+        problems.append(f"key axis {key.get('axis')!r} is not x or y")
     inputs = case.data.get("inputs") or {}
     for name in ("sem_image", "fib_image"):
         rel = inputs.get(name)
@@ -126,12 +150,15 @@ def check_key(case: Case, key: Dict[str, Any]) -> List[str]:
 def summary(d: Dict[str, Any]) -> str:
     if "to_target_um" not in d:
         return ""
-    return f"{d['to_target_um']} um from the SEM's centre on the FIB"
+    axis = f" in {d['axis']}" if d.get("axis") else ""
+    return f"{d['to_target_um']} um{axis} from the SEM's centre on the FIB"
 
 
 def key_text(key: Dict[str, Any]) -> str:
     at = key.get("target_px") or {}
-    return f"SEM centre on the FIB at {at.get('x', '?')}, {at.get('y', '?')} px"
+    where = f"SEM centre on the FIB at {at.get('x', '?')}, {at.get('y', '?')} px"
+    axis = key.get("axis")
+    return f"{where} ({axis} only)" if axis in AXES else where
 
 
 TASK = EvalTask(
