@@ -405,6 +405,7 @@ interface CompareSetup {
   cases: CompareCase[];
 }
 
+// A difference from the baseline's pass rate this big (in %) is coloured.
 const BIG = 25;
 const rowKey = (t: { task: string | null; tier: string }) => `${t.task ?? "?"} · ${t.tier}`;
 
@@ -420,9 +421,12 @@ function Compare({ runs, open }: { runs: EvalRun[]; open: (run: EvalRun, caseId:
   });
   const [tier, setTier] = useState("");
   const [picked, setPicked] = useState<{ setup: string; row: string } | null>(null);
+  const [baseName, setBaseName] = useState<string | null>(null);
   if (!runs.length)
     return <p className="p-4 text-[13px] text-muted-foreground">Tick runs on All runs, then Compare runs.</p>;
-  const setups = found.data?.setups ?? [];
+  const foundSetups = found.data?.setups ?? [];
+  // The baseline is shown first; any other column's name makes it the baseline.
+  const setups = [...foundSetups.filter((s) => s.name === baseName), ...foundSetups.filter((s) => s.name !== baseName)];
   const tiers = [...new Set(setups.flatMap((s) => s.tasks.map((t) => t.tier)))].sort();
   const rows = [...new Set(setups.flatMap((s) => s.tasks.filter((t) => !tier || t.tier === tier).map(rowKey)))].sort();
   const hitsOf = (s: CompareSetup, row: string) => s.tasks.find((t) => rowKey(t) === row);
@@ -450,7 +454,17 @@ function Compare({ runs, open }: { runs: EvalRun[]; open: (run: EvalRun, caseId:
               <th className="py-1 pr-3 font-normal">Task</th>
               {setups.map((s, n) => (
                 <th key={s.name} className="py-1 pr-3 font-normal">
-                  <div className="text-foreground">{setupText(s.setup)}</div>
+                  {n === 0 ? (
+                    <div className="text-foreground">{setupText(s.setup)}</div>
+                  ) : (
+                    <button
+                      onClick={() => setBaseName(s.name)}
+                      title="Make this the baseline"
+                      className="cursor-pointer border-0 bg-transparent p-0 text-left text-[12px] text-foreground hover:underline"
+                    >
+                      {setupText(s.setup)}
+                    </button>
+                  )}
                   <div className="font-mono text-[11px]">
                     {n === 0 && "baseline · "}
                     {s.setup.commit ?? "?"}
@@ -498,7 +512,7 @@ function Compare({ runs, open }: { runs: EvalRun[]; open: (run: EvalRun, caseId:
                           {diff != null && (
                             <span
                               className={cn(
-                                "w-12 text-right text-[11px] tabular-nums",
+                                "w-14 text-right text-[11px] tabular-nums",
                                 Math.abs(diff) >= BIG
                                   ? diff > 0
                                     ? "text-link"
@@ -506,8 +520,8 @@ function Compare({ runs, open }: { runs: EvalRun[]; open: (run: EvalRun, caseId:
                                   : "text-muted-foreground",
                               )}
                             >
-                              {diff > 0 ? "+" : ""}
-                              {diff} pts
+                              ({diff > 0 ? "+" : ""}
+                              {diff}%)
                             </span>
                           )}
                         </button>
@@ -539,7 +553,8 @@ function Compare({ runs, open }: { runs: EvalRun[]; open: (run: EvalRun, caseId:
         />
       )}
       <p className="m-0 text-[12px] text-muted-foreground">
-        Pass is on the keys as they are now. Differences of {BIG} points or more are coloured.
+        Pass is on the keys as they are now. Hits/runs, with (±X%) the pass rate's difference from the baseline's (the
+        first column); {BIG}% or more is coloured. Click another column's name to make it the baseline.
       </p>
     </div>
   );
