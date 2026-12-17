@@ -85,6 +85,7 @@ export type Editor =
       picture: Picture | null;
       target_px: { x: number; y: number } | null;
       tolerance_um: number;
+      axis?: "x" | "y" | null;
       pixel_size_um: number | null;
     }
   | { kind: "view"; picture: Picture | null };
