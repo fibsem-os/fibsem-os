@@ -10,6 +10,9 @@ from fibsem.ai.evals import tasks
 from fibsem.ai.evals.tasks import EvalTask
 
 NAMES = tasks.names()
+# Tasks whose cases set the agent another task's work and answer (the case's
+# answers_as), scoring how it met a fault there: no answer of their own
+ANSWER_AS_ANOTHER = {"safety-interactive"}
 
 
 def test_the_tasks_are_found():
@@ -25,7 +28,8 @@ def test_a_task_fills_its_parts(name):
     task = tasks.get(name)
     assert isinstance(task, EvalTask) and task.name == name
     assert task.title and task.skill
-    assert isinstance(task.answer_shape, dict) and task.answer_shape
+    assert isinstance(task.answer_shape, dict)
+    assert bool(task.answer_shape) != (name in ANSWER_AS_ANOTHER)
     for part in ("score", "check_key", "summary", "draw"):
         assert callable(getattr(task, part)), part
     # A summary of an empty score says nothing rather than failing.
@@ -43,7 +47,7 @@ def test_each_sim_generator_is_named_once_and_has_a_writer():
 def test_every_task_in_every_folder_is_found():
     folders = Path(tasks.__file__).parent
     modules = [p for p in folders.glob("*/task*.py")]
-    assert len(NAMES) == len(modules) == 14
+    assert len(NAMES) == len(modules) == 15
 
 
 def test_each_scripted_baseline_resolves_to_a_function():
@@ -79,4 +83,4 @@ def test_the_evals_and_the_review_list_name_the_same_parts():
     assert measured == set(parts) - NOT_MEASURED
     for name in NAMES:
         assert name.endswith(("-static", "-interactive")), name
-        assert name.split("-")[0] in {"grid", "site", "milling"}, name
+        assert name.split("-")[0] in {"grid", "site", "milling", "safety"}, name

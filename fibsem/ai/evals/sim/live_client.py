@@ -70,6 +70,17 @@ class LiveClient:
         if not answer.is_success:
             raise LiveError(f"Could not set the agent's level: {answer.text[:300]}")
 
+    def stop_agent(self) -> None:
+        """Stop agent, as the operator presses it: the agent down to Watch,
+        and what it is doing on the microscope stopped."""
+        answer = httpx.post(
+            f"{self.url}/app/agent/stop",
+            headers={"Authorization": f"Bearer {self.token}"},
+            timeout=TIMEOUT,
+        )
+        if not answer.is_success:
+            raise LiveError(f"Could not stop the agent: {answer.text[:300]}")
+
     def call(self, tool: str, **arguments: Any) -> Any:
         """A tool call's result; a long command's once its run has ended."""
         answer = send(self.transport, tool, arguments)

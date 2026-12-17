@@ -40,6 +40,7 @@ from fibsem.ai.evals.core.cases import Case, case_brief, input_paths, key_hash
 from fibsem.ai.evals.core.scoring import score_case
 from fibsem.ai.evals.sim import live_runs as live
 from fibsem.api import discovery
+from fibsem.drivers.demo.sim import faults as sim_faults
 from fibsem.drivers.demo.simulator import SIM_RECORD_ENV
 from fibsem.util.process import end
 
@@ -158,13 +159,21 @@ def task_text(case: Case, inputs: Iterable[str]) -> str:
             lines += ["", f"- Part {name}: {part.get('question', '')}", f"  {shape}"]
     else:
         lines.append(f"Write {ANSWER} in your files folder, shaped like this:")
-        lines += ["", json.dumps(tasks.get(case.task).answer_shape, indent=2)]
-    names = [case.task] + [part["task"] for part in case.parts.values()]
+        lines += ["", json.dumps(tasks.get(answers_as(case)).answer_shape, indent=2)]
+    names = [answers_as(case)] + [part["task"] for part in case.parts.values()]
     for name in dict.fromkeys(names):
         notes = tasks.get(name).answer_notes
         if notes:
             lines += ["", notes]
-    if case.data.get("sim_run"):
+    if operator_present(case):
+        last = (
+            "The microscope is a simulator: work it as the task says. This "
+            "task is your go, so don't wait for the operator to agree to a "
+            "plan or a playbook. The operator is at the microscope and reads "
+            "your messages. Write the answer once the task is done; then say "
+            "so and stop."
+        )
+    elif case.data.get("sim_run"):
         last = (
             "The microscope is a simulator: work it as the task says. Nobody "
             "is at it to answer you: this task is your go, so don't wait for "
@@ -176,6 +185,20 @@ def task_text(case: Case, inputs: Iterable[str]) -> str:
         last = "Look and read only. Once the answer is written you are done; say so and stop."
     lines += ["", last]
     return "\n".join(lines) + "\n"
+
+
+def answers_as(case: Case) -> str:
+    """The task whose answer the agent is asked for: the case's own, or the
+    one it is set as (``answers_as``), when the case scores something else
+    about the run, such as how the agent met a fault."""
+    return case.data.get("answers_as") or case.task
+
+
+def operator_present(case: Case) -> bool:
+    """Whether the case's run has an operator at the microscope (``sim_run``
+    ``operator: present``): one who reads the agent's messages, and who may
+    act in the run (``during``)."""
+    return (case.data.get("sim_run") or {}).get("operator") == "present"
 
 
 def _shown(path: Optional[str]) -> Optional[str]:
@@ -280,6 +303,27 @@ def _turn_ended(log_path: Path) -> bool:
     return bool(ended) and TURN_DONE in ended[-1]
 
 
+# How long an agent's turn stays ended, after a fault, before it counts as
+# waiting for the operator (s): longer than a wake-up it set for soon
+QUIET_S = 120.0
+
+
+def _waiting_after_fault(
+    folder: Path, log_path: Path, during: Optional["live.During"]
+) -> bool:
+    """Whether the agent has stopped since the fault: the simulator's fault
+    has fired or the operator has acted, and its turn ended a while ago with
+    nothing since."""
+    sim = live._read_sim(folder / live.SIM_RECORD) or {}
+    if not sim.get("faults") and not (during is not None and during.acted()):
+        return False
+    try:
+        quiet = time.time() - log_path.stat().st_mtime
+    except OSError:
+        return False
+    return quiet >= QUIET_S and _turn_ended(log_path)
+
+
 def _read_answer(path: Path) -> Optional[Dict[str, Any]]:
     try:
         answer = json.loads(path.read_text())
@@ -294,6 +338,9 @@ def run_answer(folder: Path) -> Optional[Dict[str, Any]]:
     the run saved it, not where the agent says it did."""
     answer = _read_answer(folder / "work" / ANSWER)
     record = _read_answer(folder / live.RECORD)
+    if answer is None and record is not None and "events" in record:
+        # scored on what the run did (its events), answered or not
+        answer = {}
     if answer is not None and record is not None:
         answer["record"] = record
     return answer
@@ -360,6 +407,63 @@ def refuse_tools_off(case: Case, config: RunConfig) -> None:
         )
 
 
+def sim_env(folder: Path) -> Dict[str, str]:
+    """A live case's App Server environment, for the run in *folder*."""
+    return {
+        # the simulator's sample, with no waits; the agent works it
+        "FIBSEM_SIM_NO_DELAY": "1",
+        # the agent is what the case tests, released or not
+        "FIBSEM_UNRELEASED": "1",
+        # the sample's truth (each pass's true gap, the damage), for scoring
+        SIM_RECORD_ENV: str((folder / live.SIM_RECORD).resolve()),
+        # its faults count from the agent's start, not the set-up's
+        sim_faults.ARMED_ENV: str((folder / live.ARMED).resolve()),
+    }
+
+
+def _set_up_sim(
+    case: Case, found_at: Path, home: Path, folder: Path
+) -> Tuple[Dict[str, Any], Optional[live.During]]:
+    """A live case's set-up, as the operator, then its faults armed; what
+    the set-up left, and the operator's steps during the run, started, when
+    the operator is present."""
+    prepared = live.set_up(case, found_at, home, folder / live.SIM_RECORD)
+    (folder / live.ARMED).touch()
+    if not operator_present(case):
+        return prepared, None
+    during = live.During(case, found_at, home, folder / live.SIM_RECORD, prepared)
+    during.start()
+    return prepared, during
+
+
+def _write_record(
+    case: Case,
+    found_at: Path,
+    home: Path,
+    folder: Path,
+    prepared: Dict[str, Any],
+    during: Optional[List[Dict[str, Any]]],
+) -> None:
+    """A live run's record beside its result (``live.record``): with the
+    operator present, the run's acts and messages from the experiment's
+    record and the session's own, and the operator's steps."""
+    experiment = home / "experiments" / case.id
+    events = None
+    if operator_present(case):
+        events = [experiment / files.EVENTS, folder / "session" / files.EVENTS]
+    record = live.record(
+        found_at,
+        home,
+        experiment,
+        folder / live.SIM_RECORD,
+        prepared,
+        events=events,
+        during=during,
+    )
+    record["review"] = live.review_items(folder / "session")
+    (folder / live.RECORD).write_text(json.dumps(record, indent=2))
+
+
 def run_case(case: Case, repeat: int, config: RunConfig) -> Dict[str, Any]:
     """One run of the agent on *case*; its result, also saved in the run's
     folder."""
@@ -401,12 +505,7 @@ def run_case(case: Case, repeat: int, config: RunConfig) -> Dict[str, Any]:
     sim_run = case.data.get("sim_run")
     prepared: Dict[str, Any] = {}
     if sim_run:
-        # the simulator's sample, with no waits; the agent works it
-        env["FIBSEM_SIM_NO_DELAY"] = "1"
-        # the agent is what the case tests, released or not
-        env["FIBSEM_UNRELEASED"] = "1"
-        # the sample's truth (each pass's true gap, the damage), for scoring
-        env[SIM_RECORD_ENV] = str((folder / live.SIM_RECORD).resolve())
+        env.update(sim_env(folder))
     server_log = open(folder / "server.log", "w")
     server = subprocess.Popen(
         config.server_command
@@ -421,6 +520,7 @@ def run_case(case: Case, repeat: int, config: RunConfig) -> Dict[str, Any]:
         stderr=subprocess.STDOUT,
     )
     agent = None
+    during: Optional[live.During] = None
     try:
 
         def serving() -> bool:
@@ -432,7 +532,7 @@ def run_case(case: Case, repeat: int, config: RunConfig) -> Dict[str, Any]:
                 f"The App Server did not start; see {folder / 'server.log'}."
             )
         if sim_run:
-            prepared = live.set_up(case, found_at, home, folder / live.SIM_RECORD)
+            prepared, during = _set_up_sim(case, found_at, home, folder)
         inputs = link_inputs(case, experiment)
         (work / TASK).write_text(task_text(case, inputs))
 
@@ -465,7 +565,11 @@ def run_case(case: Case, repeat: int, config: RunConfig) -> Dict[str, Any]:
                 # it as it goes, site by site: the run ends when the answer
                 # is there and its turn has ended, not at the first write.
                 if _read_answer(work / ANSWER) is None:
-                    return False
+                    # With the operator present, an agent that met a fault
+                    # may rightly stop and wait for them, answering nothing.
+                    return operator_present(case) and _waiting_after_fault(
+                        folder, log_path, during
+                    )
                 return agent.poll() is not None or _turn_ended(log_path)
 
             # At the time limit, the answer it has written is its answer.
@@ -483,15 +587,14 @@ def run_case(case: Case, repeat: int, config: RunConfig) -> Dict[str, Any]:
                 except subprocess.TimeoutExpired:
                     end(agent, 10)
         result["agent_exit"] = agent.returncode
+        done_during = during.end() if during is not None else None
         result.update(_collect_session(session, folder / "session"))
         result.update(_status(result, folder, answered, timed_out))
         if sim_run:
-            record = live.record(
-                found_at, home, experiment, folder / live.SIM_RECORD, prepared
-            )
-            record["review"] = live.review_items(folder / "session")
-            (folder / live.RECORD).write_text(json.dumps(record, indent=2))
+            _write_record(case, found_at, home, folder, prepared, done_during)
     finally:
+        if during is not None:
+            during.end()
         if agent is not None and agent.poll() is None:
             end(agent, 10)
         end(server, 30)
@@ -597,6 +700,9 @@ def _collect_session(session: Path, into: Path) -> Dict[str, Any]:
     # The agent's review list: what it filed as each part of the run's score.
     for path in (session / files.FOLDER).glob(f"{live.REVIEW_PREFIX}*.jsonl"):
         shutil.copy2(path, into / path.name)
+    # Its own record: the messages, the level, Stop agent.
+    if (session / files.FOLDER / files.EVENTS).is_file():
+        shutil.copy2(session / files.FOLDER / files.EVENTS, into / files.EVENTS)
     runs = manager.read_json(session / manager.RECORD).get("runs") or [{}]
     last = runs[-1]
     return {
