@@ -87,11 +87,9 @@ class AgentPart(Protocol):
         item_name: str,
         task_name: str,
         asked_at: Any,
-        emit: Optional[Callable[..., None]] = None,
     ) -> None:
         """Put a decision made without the second look it asks for on the
-        review list, or with *emit* on the record for the Agent Server that
-        keeps the session's record. Never raises."""
+        review list. Never raises."""
         ...
 
 
@@ -114,7 +112,7 @@ class NoAgent:
         return []
 
     def flag_unchecked_decision(
-        self, request, experiment_path, item_name, task_name, asked_at, emit=None
+        self, request, experiment_path, item_name, task_name, asked_at
     ) -> None:
         return None
 

@@ -9,7 +9,6 @@ from fibsem.workflows.events import kinds, text
 PLAIN = frozenset(
     {
         "agent_level_set",
-        "agent_second_look_due",
         "agent_session_ended",
         "agent_session_joined",
         "agent_session_started",
@@ -58,7 +57,6 @@ SILENT = frozenset(
         "agent_note",
         "agent_refused",
         "agent_sample_set",
-        "agent_second_look_due",
         "agent_session_budget",
         "agent_session_ended",
         "agent_session_joined",

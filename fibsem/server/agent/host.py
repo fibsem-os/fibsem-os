@@ -81,7 +81,7 @@ from fibsem.server.agent.plan import (
     running_session,
 )
 from fibsem.server.agent.record import build_evidence_router, cited_evidence
-from fibsem.server.agent.review import build_agent_review_router, store_in
+from fibsem.server.agent.review import build_agent_review_router
 from fibsem.server.agent.session import (
     SESSION_BUDGET,
     SESSION_ENDED,
@@ -90,7 +90,6 @@ from fibsem.server.agent.session import (
     build_agent_session_router,
 )
 from fibsem.server.agent.transcript import build_agent_transcript_router
-from fibsem.server.agent.unchecked import flag_in
 from fibsem.server.app_routes import build_analysis_router, build_files_router
 from fibsem.server.auth import (
     AuthConfig,
@@ -335,8 +334,6 @@ class AgentHost:
         self.auth = auth
         self.name = name
         self.instrument = instrument
-        # The app serving this host, once built: its review list is kept there.
-        self.state: Optional[Any] = None
         self.folder = Path(folder) if folder is not None else default_folder()
         self.folder.mkdir(parents=True, exist_ok=True)
         self.events_file = self.folder / EVENTS_FILENAME
@@ -472,8 +469,6 @@ class AgentHost:
             return
         if kind == event_kinds.AGENT_LEVEL_SET:
             self.mirror_level(payload.get("level"))
-        if kind == event_kinds.AGENT_SECOND_LOOK_DUE:
-            self._second_look(payload)
         if _is_agent_stop(record):
             self.auth.stop_agent()
             # The host's own Stop, coming back: its record is already here.
@@ -485,29 +480,6 @@ class AgentHost:
             actor=record.get("actor"),
             envelope={**record, "instrument": source},
         )
-
-    def _second_look(self, due: Dict[str, Any]) -> None:
-        """A decision the instrument says wants a second look: checked here,
-        where the session's transcript is, and flagged on its review list
-        when none ran. Never raises."""
-        session_id = running_session(self.auth)
-        if (
-            self.state is None
-            or session_id is None
-            or due.get("session_id") != session_id
-        ):
-            return
-        try:
-            flag_in(
-                session_id,
-                self.files,
-                store_in(self.state, lambda: None),
-                str(due.get("item_name") or ""),
-                str(due.get("task_name") or ""),
-                due.get("asked_at"),
-            )
-        except Exception:  # noqa: BLE001 - the record goes on without the flag
-            logger.warning("could not check the decision's second look", exc_info=True)
 
     # --- the agent's notes, messages and evidence (`fibsem.server.record_routes`) ---
 
@@ -679,7 +651,6 @@ def build_agent_host(
     host = AgentHost(auth, folder, name, instrument, sessions)
     app = FastAPI(title="fibsemOS Agent Server", version=__version__)
     app.state.host = host
-    host.state = app.state
     app.state.auth = auth
     app.state.app_name = name
     # The routes shared with the App Server read these.
