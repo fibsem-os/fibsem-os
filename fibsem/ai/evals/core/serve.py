@@ -29,6 +29,7 @@ from fibsem.ai.evals.core import (
     runlog,
     runscores,
     runview,
+    scan,
 )
 from fibsem.ai.evals.core.cases import Case, find_cases
 from fibsem.ai.evals.core.runner import RunnerError, checkout
@@ -77,13 +78,16 @@ def build_app(
     cases: Optional[Path] = None,
     lab: Optional[Path] = None,
     folder_list: Optional[Path] = None,
+    fresh: float = scan.FRESH,
 ) -> FastAPI:
     """The evals server: the saved folder list (*folder_list*, else the
     default file) read again on every request, with *runs*, *cases* and *lab*
     added to it for this server only. Every folder is searched for runs,
-    cases and lab runs alike."""
+    cases and lab runs alike; a folder's walk is kept *fresh* seconds
+    (`scan`)."""
     listed = folders.Folders([f for f in (runs, cases, lab) if f], folder_list)
     app = FastAPI(title="fibsem evals")
+    app.add_middleware(_Walks, fresh=fresh)
 
     app.include_router(folders_router(listed))
     app.include_router(cases_router(listed.all))
@@ -107,6 +111,28 @@ def build_app(
         return RedirectResponse("/ui/evals")
 
     return app
+
+
+class _Walks:
+    """Each request walks a folder once, and uses a walk at most *fresh*
+    seconds old (`scan.request`); a request that changes files walks again
+    next time."""
+
+    def __init__(self, app, fresh: float):
+        self.app = app
+        self.fresh = fresh
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        token = scan.request(self.fresh)
+        try:
+            await self.app(scope, receive, send)
+        finally:
+            scan.done(token)
+            if scope.get("method") not in ("GET", "HEAD"):
+                scan.forget()
 
 
 def _answer(given: Any) -> Callable[[], List[Path]]:
@@ -136,7 +162,7 @@ def holds(folder: Path) -> Dict[str, int]:
         return {"runs": 0, "cases": 0, "lab": 0, "sessions": 0, "experiments": 0}
     return {
         "runs": len(runlog.run_folders(folder)),
-        "cases": sum(1 for _ in find_cases(folder)),
+        "cases": len(scan.found(folder).cases),
         "lab": len(labruns.list_runs(folder)),
         "sessions": runscores.session_count(folder),
         "experiments": runscores.experiment_count(folder),
@@ -449,10 +475,11 @@ def cases_router(roots: Any) -> APIRouter:
         return casebook.detail(case(case_id))
 
     @api.get("/{case_id}/image.png")
-    def image(case_id: str, path: str):
+    def image(case_id: str, path: str, width: int = casebook.LARGEST):
         found = case(case_id)
         return Response(
-            doing(lambda: casebook.image_png(found, path)), media_type="image/png"
+            doing(lambda: casebook.image_png(found, path, width)),
+            media_type="image/png",
         )
 
     @api.get("/{case_id}/text")

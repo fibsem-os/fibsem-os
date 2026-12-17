@@ -10,7 +10,6 @@ import base64
 import contextvars
 import html
 import io
-import json
 import logging
 from collections import defaultdict
 from pathlib import Path
@@ -19,7 +18,7 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 import numpy as np
 
 from fibsem.ai.evals import tasks
-from fibsem.ai.evals.core import report, trace
+from fibsem.ai.evals.core import report, scan, trace
 from fibsem.ai.evals.core.cases import (
     Case,
     case_brief,
@@ -102,12 +101,25 @@ def _stretch(image: np.ndarray) -> np.ndarray:
 
 
 def _read_image(path: Path) -> np.ndarray:
+    """The first plane of the TIFF at *path*: of a stack, only that plane is
+    read."""
     import tifffile
 
-    image = tifffile.imread(path)
+    image = tifffile.imread(path, key=0)
     while image.ndim > 2:
         image = image[0]
     return image
+
+
+def image_size(path: Path) -> List[int]:
+    """``[width, height]`` of `_read_image`'s plane, from the file's header."""
+    import tifffile
+
+    with tifffile.TiffFile(path) as tif:
+        shape = [int(n) for n in tif.pages[0].shape]
+    # the last two, as `_read_image` takes the first of every axis before them
+    height, width = shape[-2:]
+    return [width, height]
 
 
 def displayed(image: np.ndarray) -> np.ndarray:
@@ -335,8 +347,8 @@ def _case_figures(case: Case, runs: List[Run]) -> List[Tuple[str, str]]:
 def load_runs(out: Path) -> Dict[str, List[Tuple[Path, Run]]]:
     """Each case's runs, as (run folder, (result, answer)), repeat order."""
     runs: Dict[str, List[Tuple[Path, Run]]] = defaultdict(list)
-    for path in sorted(Path(out).rglob(RESULT)):
-        result = json.loads(path.read_text())
+    for path in scan.found(Path(out)).results:
+        result = scan.read_json(path)
         folder = path.parent
         answer = run_answer(folder)
         runs[result["case"]].append((folder, (result, answer)))

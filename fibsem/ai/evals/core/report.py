@@ -6,12 +6,11 @@ recall where the answer is a set, how often every repeat of a case was
 right, and what it cost. Sim cases get rows of their own, after the real
 ones, so they never mix into the real scores."""
 
-import json
 from collections import defaultdict
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional
 
-from fibsem.ai.evals.core.runner import RESULT
+from fibsem.ai.evals.core import scan
 
 # The scores a task's name starts with, in a run's order.
 SCORES = ("grid", "site", "milling")
@@ -20,7 +19,7 @@ RATES = ("precision", "recall")
 
 
 def load_results(out: Path) -> List[Dict[str, Any]]:
-    return [json.loads(p.read_text()) for p in sorted(Path(out).rglob(RESULT))]
+    return [scan.read_json(p) for p in scan.found(Path(out)).results]
 
 
 def summarise(results: Iterable[Dict[str, Any]]) -> List[Dict[str, Any]]:
