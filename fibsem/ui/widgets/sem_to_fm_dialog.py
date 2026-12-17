@@ -34,6 +34,7 @@ from qtpy.QtCore import Qt, Signal
 
 from fibsem import conversions
 from fibsem.fm.sem_to_fm import SITES, CalibrationRefused, SemToFmCalibration
+from fibsem.fm.structures import FluorescenceImage
 from fibsem.imaging.export import image_fields
 from fibsem.structures.settings import BeamType, Point
 from fibsem.structures.system import BEAMS_STAGE_DEVICE
@@ -1131,6 +1132,8 @@ class SemToFmDialog(QtWidgets.QDialog):
 
     @staticmethod
     def _pixel_size(image) -> Optional[float]:
+        if isinstance(image, FluorescenceImage):
+            return image.metadata.pixel_size_x
         pixel_size = getattr(image.metadata, "pixel_size", None)
         if pixel_size is None:
             return None
