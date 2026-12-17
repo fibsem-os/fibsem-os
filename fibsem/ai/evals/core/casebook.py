@@ -216,6 +216,8 @@ def editor(case: Case) -> Dict[str, Any]:
             "picture": _picture(case, inputs.get("fib_image")),
             "target_px": key.get("target_px"),
             "tolerance_um": key.get("tolerance_um") or coincidence_task.TOLERANCE_UM,
+            # x or y when the key scores that axis only, else both
+            "axis": key.get("axis"),
             "pixel_size_um": inputs.get("fib_pixel_size_um"),
         }
     if case.task == "milling-polishing-static":
