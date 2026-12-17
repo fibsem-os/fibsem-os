@@ -152,4 +152,6 @@ export const SECOND = SEMANTIC_WARNING_COLOR;
 
 export const casePath = (id: string) => `/evals/cases/${enc(id)}`;
 
-export const imageUrl = (id: string, path: string) => `${casePath(id)}/image.png?path=${enc(path)}`;
+// width: the most px across the page needs (a thumbnail), else the server's largest.
+export const imageUrl = (id: string, path: string, width?: number) =>
+  `${casePath(id)}/image.png?path=${enc(path)}${width ? `&width=${width}` : ""}`;

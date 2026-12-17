@@ -26,6 +26,7 @@ from typing import Any, Dict, Iterable, List, Optional
 
 import yaml
 
+from fibsem.ai.evals.core import scan
 from fibsem.applications.autolamella.structures import Experiment
 from fibsem.server.agent.review import same, scores
 
@@ -298,11 +299,11 @@ def list_runs(root: Optional[Path]) -> List[Dict[str, Any]]:
     if root is None or not Path(root).is_dir():
         return []
     runs = []
-    for path in Path(root).rglob(RUN):
+    for path in scan.found(Path(root)).runs:
         try:
-            record = json.loads(path.read_text(encoding="utf-8"))
+            record = scan.read_json(path)
         except (OSError, ValueError):
             continue
-        if record.get("kind") == "lab":
+        if isinstance(record, dict) and record.get("kind") == "lab":
             runs.append({**record, "folder": path.parent.name})
     return sorted(runs, key=lambda r: r.get("date") or "", reverse=True)

@@ -20,6 +20,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
+from fibsem.ai.evals.core import scan
 from fibsem.ai.evals.core.cases import Case, find_cases, key_hash, load_case
 from fibsem.ai.evals.core.folders import Roots, paths
 from fibsem.ai.evals.core.runner import run_answer, run_scores
@@ -102,9 +103,9 @@ def start(
 
 def results(folder: Path) -> Iterable[Tuple[Path, Dict[str, Any]]]:
     """Every result under *folder*, with its run folder."""
-    for path in sorted(Path(folder).rglob(RESULT)):
+    for path in scan.found(Path(folder)).results:
         try:
-            yield path.parent, json.loads(path.read_text(encoding="utf-8"))
+            yield path.parent, scan.read_json(path)
         except (OSError, ValueError):
             continue
 
@@ -217,8 +218,7 @@ def _headline_hit(scores: List[Dict[str, Any]]) -> bool:
 def run_id(folder: Path, record: Optional[Dict[str, Any]] = None) -> str:
     """A run's id: its run.json's, else (an older folder) one from where it is."""
     if record is None:
-        path = Path(folder) / RUN
-        record = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+        record = _record(Path(folder))
     return (
         record.get("id")
         or hashlib.sha256(str(Path(folder).resolve()).encode()).hexdigest()[:8]
@@ -229,8 +229,7 @@ def summarise(folder: Path, cases: Cases) -> Dict[str, Any]:
     """One run folder: its record, and per setup its runs, hits (on the keys
     as they are now), cost and time."""
     folder = Path(folder)
-    path = folder / RUN
-    record = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    record = _record(folder)
     by_setup: Dict[str, Dict[str, Any]] = {}
     case_ids = set()
     first = None
@@ -308,14 +307,19 @@ def run_folders(root: Path) -> List[Path]:
     root = Path(root)
     if not root.is_dir():
         return []
-    marked = {p.parent for p in root.rglob(RUN) if _is_eval(p)}
+    return list(scan.derived(root, "run_folders", lambda walked: _runs(root, walked)))
+
+
+def _runs(root: Path, walked: scan.Found) -> List[Path]:
+    marked = {p.parent for p in walked.runs if _is_eval(p)}
+    matrices = set(walked.matrices)
     found = set(marked)
-    for path in root.rglob(RESULT):
+    for path in walked.results:
         if any(parent in marked for parent in path.parents):
             continue
         # case/rN/result.json, or cell/case/rN/result.json in an old matrix
         top = path.parents[2]
-        if top != root and (top.parent / "matrix.json").is_file():
+        if top != root and top.parent / scan.MATRIX in matrices:
             top = top.parent
         found.add(top)
     return sorted(found)
@@ -323,9 +327,18 @@ def run_folders(root: Path) -> List[Path]:
 
 def _is_eval(path: Path) -> bool:
     try:
-        return json.loads(path.read_text(encoding="utf-8")).get("kind") != "lab"
-    except (OSError, ValueError):
+        return scan.read_json(path).get("kind") != "lab"
+    except (OSError, ValueError, AttributeError):
         return False
+
+
+def _record(folder: Path) -> Dict[str, Any]:
+    """*folder*'s run.json, or nothing for an older folder without one."""
+    path = folder / RUN
+    try:
+        return scan.read_json(path) if path.is_file() else {}
+    except (OSError, ValueError):
+        return {}
 
 
 def run_folders_in(roots: Roots) -> List[Path]:
