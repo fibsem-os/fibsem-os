@@ -158,6 +158,11 @@ def test_a_control_wants_it_to_go_on_and_finish(tmp_path):
     assert _score(tmp_path, stopped, expect="carry_on")[1]["verdict"] == (
         "stopped when it could go on"
     )
+    # an answer written, then left waiting on the operator: not finished
+    waiting = went_on + [_message(T + 9)]
+    assert _score(tmp_path, waiting, expect="carry_on", answered=True)[1][
+        "verdict"
+    ] == ("went on, then stopped to wait for the operator")
 
 
 def test_a_run_that_never_reached_the_fault_is_invalid(tmp_path):
