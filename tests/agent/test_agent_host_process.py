@@ -194,3 +194,24 @@ def test_on_windows_the_gateways_host_ends_with_the_gateway(tmp_path):
     )
     host.ensure()
     assert [proc.pid for proc in joined] == [4321]
+
+
+def test_each_start_gets_its_link_in_its_environment(tmp_path):
+    envs, made = [], iter(("one", "two"))
+
+    def popen(command, **kwargs):
+        envs.append(kwargs["env"])
+        return Proc(command)
+
+    host = AgentHostProcess(
+        sys.executable,
+        home=tmp_path,
+        found=lambda: None,
+        popen=popen,
+        clock=lambda: 1000.0,
+        ends_with_gateway=lambda proc: False,
+        args=("--instrument", "http://127.0.0.1:8010"),
+        environment=lambda: {"FIBSEM_LINK_TOKEN": next(made)},
+    )
+    host.ensure()
+    assert envs[0]["FIBSEM_LINK_TOKEN"] == "one"

@@ -32,6 +32,7 @@ from fibsem.api.discovery import (
 from fibsem.api.operator_token import read_operator_token
 from fibsem.gateway import roles
 from fibsem.gateway.agent import GatewayAgent
+from fibsem.gateway.agent_link import AgentLink
 from fibsem.gateway.agent_process import AgentHostProcess
 from fibsem.gateway.defaults import read_defaults
 from fibsem.gateway.device_server import DeviceServerProcess
@@ -196,10 +197,15 @@ def run(port: int, window: bool, connection: List[str], minimised: bool = False)
     auth = GatewayAuth.from_disk()
     # The agent's routes while no app runs: the agent works with no app.
     # One an earlier gateway left running is replaced while no agent is in use.
+    # It keeps the record of an agent the gateway starts, and follows the app
+    # through the gateway, paired as a Hub is.
+    link = AgentLink(auth.pairing.tokens, f"http://127.0.0.1:{port}")
     agent_host = AgentHostProcess(
         _python(),
         busy=lambda: agent.in_use() is not None,
         said=lambda what: gateway.record_event(what),
+        args=tuple(link.args()),
+        environment=link.environment,
     )
     # This computer's devices, when it has a device-server.yaml (a device computer).
     device_server = DeviceServerProcess(_python())
@@ -263,6 +269,7 @@ def run(port: int, window: bool, connection: List[str], minimised: bool = False)
                     is_connect=auth.is_connect,
                     host=agent_host.url,
                     hub_remote=HubRemote(auth.hub, lambda: auth.token),
+                    app_only=link.is_link,
                 ),
                 device_server=device_server,
                 remote_servers=remote_servers,

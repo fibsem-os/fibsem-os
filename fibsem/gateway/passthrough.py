@@ -36,6 +36,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from typing import Callable, Iterable, Optional, Tuple, cast
 
 import httpx
@@ -60,8 +61,10 @@ __all__ = [
     "NO_SECRET",
     "PASSED",
     "ROOT_PASSED",
+    "HOST_PREFIX",
     "PassThrough",
     "call_timeout",
+    "host_path",
     "is_stop",
     "passed_headers",
     "streamed",
@@ -78,6 +81,33 @@ HOST_ONLY = ("/app/library",)
 
 def host_only(path: str) -> bool:
     return any(path == prefix or path.startswith(prefix + "/") for prefix in HOST_ONLY)
+
+
+# The Agent Server's own routes on the gateway's port, whether or not an app
+# runs: ``/agent-server/app/agent/plan`` is its ``/app/agent/plan``. An agent
+# the gateway starts keeps its record there (``fibsem-agent --host``), and its
+# page reads it there.
+HOST_PREFIX = "/agent-server"
+
+
+def host_path(path: str) -> Optional[str]:
+    """*path* as the Agent Server serves it, for a path under `HOST_PREFIX`;
+    None for any other."""
+    if path == HOST_PREFIX or path.startswith(HOST_PREFIX + "/"):
+        return path[len(HOST_PREFIX) :] or "/"
+    return None
+
+
+# Under `HOST_PREFIX`, refused: what the App Server decides, whoever keeps
+# the record (as web/src/lib/api.ts sends them).
+_INSTRUMENTS = re.compile(r"^/app/agent/(requests|connect)(/|$)")
+_LEVEL = re.compile(r"^/app/agent/level(/|$)")
+
+
+def _instruments(method: str, path: str) -> bool:
+    return bool(_INSTRUMENTS.match(path)) or (
+        method.upper() not in ("GET", "HEAD") and bool(_LEVEL.match(path))
+    )
 
 
 # Not passed on either way: they describe one hop, not the call (RFC 9110).
@@ -163,6 +193,33 @@ async def _refused_answer(answer: httpx.Response, to_host: bool) -> Response:
         )
     return Response(
         body, status_code=401, headers=dict(_headers(answer.headers.multi_items()))
+    )
+
+
+def _connect_first() -> JSONResponse:
+    return JSONResponse(
+        {
+            "detail": {
+                "error_type": CONNECT_FIRST,
+                "message": "This token only asks to connect (POST /connect): the "
+                "operator allows the agent on the gateway's page.",
+            }
+        },
+        status_code=403,
+    )
+
+
+def _not_the_hosts(path: str) -> JSONResponse:
+    """The level and a request are the App Server's, which gates every call
+    by them: never asked of the Agent Server under `HOST_PREFIX`."""
+    return JSONResponse(
+        {
+            "detail": {
+                "error_type": "not_the_agent_servers",
+                "message": f"The app answers {path}: ask it without {HOST_PREFIX}.",
+            }
+        },
+        status_code=404,
     )
 
 
@@ -271,8 +328,12 @@ class PassThrough:
         host_secret: Optional[Callable[[], Optional[str]]] = None,
         read_timeout_s: Optional[float] = READ_TIMEOUT_S,
         hub_remote: Optional[HubRemote] = None,
+        app_only: Callable[[Optional[str]], bool] = lambda token: False,
     ) -> None:
         self._upstream = upstream
+        # The gateway's Agent Server following the app (`fibsem.gateway.agent_link`):
+        # its calls go to the App Server alone, never back to itself.
+        self._app_only = app_only
         # What a paired Hub may ask; None passes its token on as it came,
         # which the servers refuse.
         self._hub_remote = hub_remote
@@ -302,11 +363,16 @@ class PassThrough:
         await self._client.aclose()
         await self._stops.aclose()
 
-    def _url(self, path: str = "") -> Tuple[Optional[str], bool]:
-        """Where a call to *path* goes, and whether that is the Agent Server."""
+    def _url(
+        self, path: str = "", host: bool = False, app: bool = False
+    ) -> Tuple[Optional[str], bool]:
+        """Where a call to *path* goes, and whether that is the Agent Server:
+        always there with *host*, never with *app*."""
         servers = ((self._upstream, False), (self._host, True))
-        if host_only(path):
+        if host or host_only(path):
             servers = ((self._host, True),)
+        if app:
+            servers = ((self._upstream, False),)
         for find, is_host in servers:
             if find is None:
                 continue
@@ -322,18 +388,12 @@ class PassThrough:
     async def forward(self, request: Request):
         bearer = request.headers.get("authorization", "")
         if bearer.lower().startswith("bearer ") and self._is_connect(bearer[7:]):
-            return JSONResponse(
-                {
-                    "detail": {
-                        "error_type": CONNECT_FIRST,
-                        "message": "This token only asks to connect (POST "
-                        "/connect): the operator allows the agent on the "
-                        "gateway's page.",
-                    }
-                },
-                status_code=403,
-            )
+            return _connect_first()
         path = request.url.path
+        hosts = host_path(path)
+        path = hosts if hosts is not None else path
+        if hosts is not None and _instruments(request.method, path):
+            return _not_the_hosts(path)
         hub = (
             self._hub_remote.found(bearer[7:].strip())
             if self._hub_remote is not None and bearer.lower().startswith("bearer ")
@@ -347,8 +407,9 @@ class PassThrough:
                 sets_level = remote.check(hub, request.method, path)
             except HubRefused as refusal:
                 return _hub_refused(refusal)
-        url, to_host = self._url(path)
-        if url is None and host_only(path):
+        link = self._app_only(bearer[7:].strip() if bearer else None)
+        url, to_host = self._url(path, host=hosts is not None and not link, app=link)
+        if url is None and (hosts is not None or host_only(path)):
             return _no_app(503, "The Agent Server isn't running on this computer.")
         if url is None:
             return _no_app(
@@ -416,7 +477,7 @@ class PassThrough:
                 },
                 status_code=504,
             )
-        if to_host and answer.status_code == 404:
+        if to_host and hosts is None and answer.status_code == 404:
             # A route the host doesn't have is the app's.
             body = await answer.aread()
             await answer.aclose()
@@ -549,6 +610,12 @@ class PassThrough:
                 methods=methods,
                 include_in_schema=False,
             )
+        router.add_api_route(
+            f"{HOST_PREFIX}/{{rest:path}}",
+            self.forward,
+            methods=methods,
+            include_in_schema=False,
+        )
         # the prefix itself too (``GET /microscope``): else a redirect to
         # its slashed form, which the App Server redirects back
         for name in PASSED + ROOT_PASSED:

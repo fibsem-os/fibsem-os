@@ -39,6 +39,7 @@ __all__ = [
     "PairedComputer",
     "PairedTokens",
     "Pairing",
+    "STOP_AGENT",
     "SWITCH_MODES",
 ]
 
@@ -59,6 +60,10 @@ AGENT = "agent"
 HUB = "hub"
 ROLES = (OPERATOR, AGENT)
 SWITCH_MODES = "switch_modes"
+# A hub pairing that may press the agent's Stop and nothing else of the acts:
+# this computer's own Agent Server following the app
+# (`fibsem.gateway.agent_link`).
+STOP_AGENT = "stop_agent"
 
 
 class PairingRefused(Exception):

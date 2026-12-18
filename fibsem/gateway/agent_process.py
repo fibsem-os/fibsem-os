@@ -17,7 +17,7 @@ import logging
 import subprocess
 import time
 from pathlib import Path
-from typing import Callable, Optional
+from typing import Callable, Dict, Optional
 
 from fibsem.api.discovery import (
     DISCOVERY_DIR,
@@ -80,6 +80,7 @@ class AgentHostProcess:
         kill: Callable[[int], None] = kill_pid,
         said: Callable[[str], None] = lambda what: None,
         ends_with_gateway: Callable[[subprocess.Popen], bool] = ends_with_this_process,
+        environment: Callable[[], Dict[str, str]] = dict,
     ) -> None:
         self._python = python
         self._home = Path(home) if home is not None else DISCOVERY_DIR
@@ -104,6 +105,9 @@ class AgentHostProcess:
         self._kill = kill
         self._said = said
         self._ends_with_gateway = ends_with_gateway
+        # More of the child's environment, made at each start: its link's
+        # token (`fibsem.gateway.agent_link`).
+        self._environment = environment
         # Each host checked once, by (pid, started): the answer and whether
         # it was said to be kept.
         self._checked: Optional[tuple] = None
@@ -217,11 +221,13 @@ class AgentHostProcess:
         # A new secret for this start, through its environment alone: the
         # host refuses every call without it while the gateway runs.
         secret = child_secrets.make()
+        env = child_secrets.environment(secret)
         try:
+            env.update(self._environment())
             with open(self._log, "w") as out:
                 self._proc = self._popen(
                     command,
-                    env=child_secrets.environment(secret),
+                    env=env,
                     stdout=out,
                     stderr=subprocess.STDOUT,
                     stdin=subprocess.DEVNULL,

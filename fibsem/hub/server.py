@@ -33,7 +33,7 @@ from fibsem.hub.agents import API_KEY, HubAgents, default_budget_usd
 from fibsem.hub.history import AGENT, APP, INSTRUMENT, SETUP, HubHistory
 from fibsem.hub.hub import TOKENS_DIR, Hub, HubState
 from fibsem.hub.marks import Marks
-from fibsem.hub.relay import AgentPageRelay
+from fibsem.hub.relay import HUB_PASSED, AgentPageRelay
 from fibsem.hub.simulator import NAME as SIMULATOR
 from fibsem.hub.simulator import Simulator
 from fibsem.server.agent.library import build_library_router
@@ -661,7 +661,7 @@ def build_hub_app(
         return pass_on
 
     methods = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"]
-    for prefix in PASSED:
+    for prefix in HUB_PASSED:
         app.add_api_route(
             f"/hub/instruments/{{name}}/{prefix}/{{rest:path}}",
             passes(prefix, exact=False),

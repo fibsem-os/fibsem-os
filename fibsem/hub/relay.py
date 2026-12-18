@@ -29,11 +29,13 @@ from fibsem.gateway.gateway import GatewayRefused
 from fibsem.gateway.hub_remote import act_name
 from fibsem.gateway.passthrough import (
     CONNECT_TIMEOUT_S,
+    HOST_PREFIX,
     PASSED,
     READ_TIMEOUT_S,
     ROOT_PASSED,
     WAIT_HEADER,
     call_timeout,
+    host_path,
     passed_headers,
     streamed,
 )
@@ -42,14 +44,19 @@ from fibsem.util.tunnels import TunnelDown
 
 logger = logging.getLogger(__name__)
 
-__all__ = ["AgentPageRelay", "is_passed"]
+__all__ = ["AgentPageRelay", "HUB_PASSED", "is_passed"]
+
+# What an Agent page here passes on to an instrument's gateway: the app's
+# routes, and its Agent Server's (`fibsem.gateway.passthrough.HOST_PREFIX`),
+# where an agent the gateway started keeps its record.
+HUB_PASSED = PASSED + (HOST_PREFIX.strip("/"),)
 
 
 def is_passed(route: str) -> bool:
     """Whether *route* (no leading slash) is one a gateway passes on to its
     app: the Agent page's own."""
     first = route.split("/", 1)[0]
-    return first in PASSED or route in ROOT_PASSED
+    return first in HUB_PASSED or route in ROOT_PASSED
 
 
 def _refused(status: int, error_type: str, message: str) -> JSONResponse:
@@ -124,7 +131,7 @@ class AgentPageRelay:
                 "not_paired",
                 f"{name}'s gateway no longer knows this hub: pair again.",
             )
-        did = act_name(request.method, path)
+        did = act_name(request.method, host_path(path) or path)
         if did is not None and answer.is_success and self._on_act is not None:
             try:
                 self._on_act(name, did, who)

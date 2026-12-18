@@ -216,19 +216,36 @@ export function useGatewayAsk(): ConnectAsk | null {
   return asks.data?.asking ?? null;
 }
 
+type GatewayRunning = { running: { hub?: string; record_at?: string | null } | null };
+
+const useGatewayRunning = () =>
+  useQuery({
+    queryKey: ["gateway/agent"],
+    queryFn: () => api<GatewayRunning>("/gateway/agent"),
+    refetchInterval: 5000,
+    retry: false,
+  });
+
 /** The Hub that runs this instrument's agent and keeps its chat, plan and
  * messages, as this computer's gateway says; null for any other agent, and
  * where the gateway isn't read (the Hub's own page). */
 export function useChatOnHub(): string | null {
-  const agent = useQuery({
-    queryKey: ["gateway/agent"],
-    queryFn: () => api<{ running: { hub?: string; record_at?: string | null } | null }>("/gateway/agent"),
-    refetchInterval: 5000,
-    retry: false,
-  });
-  const running = agent.data?.running;
+  const running = useGatewayRunning().data?.running;
   return running?.record_at === "hub" ? (running.hub ?? "the Hub") : null;
 }
+
+/** Where the agent the gateway runs keeps its record: "host" on the
+ * gateway's Agent Server (`AGENT_SERVER_PREFIX`), else null; undefined until
+ * the gateway answers. Null where no gateway answers (the app's own port). */
+export function useRecordAt(): string | null | undefined {
+  const agent = useGatewayRunning();
+  if (agent.isPending) return undefined;
+  return agent.data?.running?.record_at ?? null;
+}
+
+/** The gateway's path to its Agent Server's routes
+ * (fibsem/gateway/passthrough.py, HOST_PREFIX). */
+export const AGENT_SERVER_PREFIX = "/agent-server";
 
 /** An agent on this computer asking to connect: until it is allowed it reaches nothing.
  * Allow and Deny go to the gateway, which holds the door. */

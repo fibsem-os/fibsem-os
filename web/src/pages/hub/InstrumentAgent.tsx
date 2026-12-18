@@ -3,6 +3,7 @@ import { useEffect, useMemo } from "react";
 import { useEventLoop } from "@/lib/events";
 import { ownApi, setAgentBase } from "@/lib/api";
 import { AgentPage } from "@/pages/Agent";
+import { AGENT_SERVER_PREFIX, useRecordAt } from "@/pages/agent/Cards";
 import type { AgentFolder } from "@/pages/agent/attach";
 import type { ColumnTab } from "@/pages/agent/SideColumn";
 import { FilesTab } from "@/pages/hub/Files";
@@ -54,8 +55,18 @@ export function InstrumentAgentPage({ name, session }: { name?: string; session?
   // computer is read here, and only acts through the gateway.
   const row = name !== undefined ? agents.data?.agents.find((a) => a.instrument === name) : undefined;
   const recordHere = row?.record_at === "hub" ? row.session_id : null;
-  if (name !== undefined && agents.isPending) return null;
-  setAgentBase(recordHere ? sessionApiBase(recordHere) : null);
+  // One the instrument's gateway runs may keep its record on the gateway's
+  // Agent Server.
+  const recordAt = useRecordAt();
+  if (name !== undefined && (agents.isPending || recordAt === undefined)) return null;
+  const onGateway = !recordHere && name !== undefined && recordAt === "host";
+  setAgentBase(
+    recordHere
+      ? sessionApiBase(recordHere)
+      : onGateway
+        ? `/hub/instruments/${encodeURIComponent(name)}${AGENT_SERVER_PREFIX}`
+        : null,
+  );
   return (
     <div className="flex h-full flex-col overflow-hidden sm:flex-row">
       <HubSidebar current={{ instrument: name, session }} go={(to) => location.assign(hubPath(to))} />
@@ -68,7 +79,7 @@ export function InstrumentAgentPage({ name, session }: { name?: string; session?
           </div>
         )}
         <AgentPage
-          key={recordHere ?? "gateway"}
+          key={recordHere ?? (onGateway ? "agent-server" : "gateway")}
           extraTabs={extraTabs}
           noInstrument={name === undefined}
           folder={folder}

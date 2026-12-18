@@ -422,3 +422,54 @@ def test_a_server_refusing_for_want_of_the_secret_never_unpairs_the_page(tmp_pat
     answer = through.get("/app/library/playbooks", headers=_as(OPERATOR_TOKEN))
     assert answer.status_code == 401
     assert answer.json()["detail"]["error_type"] == "unauthorized"
+
+
+def test_the_agent_servers_routes_have_their_own_prefix(tmp_path):
+    """Under /agent-server a call goes to the Agent Server, with its own
+    secret, whether or not the app runs; the level and a request stay the
+    app's. The Agent Server's link reaches the app alone, never itself."""
+    import json
+
+    seen = []
+
+    def server(request):
+        seen.append((request.url.host, request.url.path))
+        body = json.dumps({"at": request.url.host}).encode()
+        return httpx.Response(
+            200,
+            headers={"content-type": "application/json"},
+            stream=httpx.ByteStream(body),
+        )
+
+    app = {"url": "http://app.test"}
+    passthrough = PassThrough(
+        lambda: app["url"],
+        transport=httpx.MockTransport(server),
+        secret=lambda: "app-secret",
+        host=lambda: "http://host.test",
+        host_secret=lambda: "host-secret",
+        app_only=lambda token: token == "link-token",
+    )
+    through = TestClient(_gateway_app(tmp_path, None, passthrough))
+    answer = through.get("/agent-server/app/agent/plan", headers=_as(AGENT))
+    assert answer.json() == {"at": "host.test"}
+    assert seen[-1] == ("host.test", "/app/agent/plan")
+    assert through.get("/app/agent/plan", headers=_as(AGENT)).json() == {
+        "at": "app.test"
+    }
+    for method, path in (
+        ("PUT", "/agent-server/app/agent/level"),
+        ("POST", "/agent-server/app/agent/requests/r1/approve"),
+        ("GET", "/agent-server/app/agent/connect"),
+    ):
+        answer = through.request(method, path, headers=_as(OPERATOR_TOKEN))
+        assert answer.status_code == 404, path
+        assert answer.json()["detail"]["error_type"] == "not_the_agent_servers"
+    assert through.get("/agent-server/app/agent/level", headers=_as(AGENT)).json() == {
+        "at": "host.test"
+    }
+    # No app: the link hears no app, not the Agent Server answering itself.
+    app["url"] = None
+    answer = through.get("/app/events", headers=_as("link-token"))
+    assert answer.status_code == 503
+    assert through.get("/app/events", headers=_as(AGENT)).json() == {"at": "host.test"}

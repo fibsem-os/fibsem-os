@@ -492,6 +492,15 @@ Agent page, work with no app; a call only the app serves (the microscope's, a wo
 answered 503 `no_app`. The Agent Server keeps its own level, which the gateway sets as it does the
 App Server's.
 
+An agent the gateway starts keeps its record (its session, plan, review list, transcript and
+messages) on the Agent Server, whether or not the app runs. The gateway serves the Agent Server's
+routes under `/agent-server` too (`/agent-server/app/agent/plan` is its `/app/agent/plan`), and
+the agent and its Agent page use them there. The agent's level and its requests stay the app's.
+The Agent Server follows the app's events and level, and presses its Stop, through the gateway: it
+is paired as a Hub is, with the reads a Hub has and the agent's Stop, and shows in Pairing as
+"This computer's Agent Server". It is paired afresh at each start. A session started before this
+resumes where it kept its record.
+
 An agent with no App Server (no instrument, or an instrument served by something else) runs
 against the same host. It sits behind the gateway the same way: it serves no pages and
 pairs nothing, checks tokens against the gateway's `paired.json`, and the gateway passes calls
