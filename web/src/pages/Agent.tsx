@@ -23,7 +23,7 @@ import {
   SlidersHorizontal,
   SquareSlash,
 } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Popup } from "@/components/ui/popup";
 import { api, imageUrl } from "@/lib/api";
 import { ago, duration } from "@/lib/format";
@@ -50,7 +50,9 @@ import { KnowledgeDialog } from "./agent/Knowledge";
 import { MicroscopeCustomise, MicroscopeMain, MicroscopeTab, useMicroscopeShown } from "./agent/MicroscopeTab";
 import { LiveLine } from "./agent/Now";
 import { SessionMain } from "./agent/SessionMain";
-import { Enlargeable, EvidenceImage } from "./agent/Pictures";
+import { EvidenceImage } from "./agent/Pictures";
+import { ImageViewer } from "@/components/images";
+import { FileRoute } from "@/lib/files";
 import { Palette, PALETTE_KEY, type PaletteEntry, usePaletteKey } from "./agent/Palette";
 import { PlanDialog } from "./agent/PlanDialog";
 import { say, since } from "./agent/steps";
@@ -321,21 +323,27 @@ function StepPicture({ line, title }: { line: TranscriptLine; title?: string }) 
     enabled: !!name,
     staleTime: Infinity,
   });
+  const [open, setOpen] = useState(false);
   if (!url) return null;
   return (
     <div className="my-1 max-w-[420px]">
-      <Enlargeable title={title || line.text || "The step's picture"}>
-        {(big) => (
-          <img
-            src={url}
-            alt={line.text || "The step's picture"}
-            className={cn("block rounded", big ? "mx-auto max-w-full" : "w-full")}
-          />
-        )}
-      </Enlargeable>
+      <button
+        className="block w-full cursor-zoom-in border-0 bg-transparent p-0"
+        onClick={() => setOpen(true)}
+        title={title || line.text || "The step's picture"}
+      >
+        <img src={url} alt={line.text || "The step's picture"} className="block w-full rounded" />
+      </button>
+      {open && (
+        <FileRoute.Provider value={PICTURE_ROUTE}>
+          <ImageViewer paths={[name]} at={0} onClose={() => setOpen(false)} />
+        </FileRoute.Provider>
+      )}
     </div>
   );
 }
+
+const PICTURE_ROUTE = (name: string) => `/app/agent/transcript/pictures/${encodeURIComponent(name)}/read`;
 
 /** What fibsem-agent printed between two rows, in one line, "Working · 6 steps".
  * Open while the agent still adds to it, and it stays open when the agent moves
@@ -395,6 +403,8 @@ type Shared = {
   calls: boolean;
   /** Shows a run in the side column's Subagents tab. */
   onOpen?: (call: TranscriptLine) => void;
+  /** A run started inside these lines shows as one line (`RunLine`), not a card. */
+  runLines?: boolean;
 };
 
 /** The lines of a Working block, or of a subagent's run: its words, and a row
@@ -409,15 +419,24 @@ function Lines({
   const [shownCall, setShownCall] = useState<number | null>(null);
   const clock = useClock(live);
   const answerOf = (l: TranscriptLine) => (l.kind === "step" ? answered.get(stepKey(l.session_id, l.seq)) : undefined);
+  // In the Subagents tab, each step's time stands in a column of its own.
+  const timed = !!shared.runLines;
+  const whole = timed ? "col-span-3" : "col-span-2";
   return (
-    <div className={cn("grid grid-cols-[72px_minmax(0,1fr)] gap-x-2.5 gap-y-0.5 text-[12px]", className)}>
+    <div
+      className={cn(
+        "grid gap-x-2.5 gap-y-0.5 text-[12px]",
+        timed ? "grid-cols-[72px_minmax(0,1fr)_auto]" : "grid-cols-[72px_minmax(0,1fr)]",
+        className,
+      )}
+    >
       {lines.map((l, i) => {
         if (l.kind === "said")
-          return <Prose key={i} text={l.text} className="col-span-2 text-muted-foreground italic" />;
+          return <Prose key={i} text={l.text} className={cn(whole, "text-muted-foreground italic")} />;
         if (l.kind === "context") {
           const [head, ...rest] = l.text.split(": ");
           return (
-            <div key={i} className="col-span-2 break-words">
+            <div key={i} className={cn(whole, "break-words")}>
               <span className="font-medium">{rest.length ? head : l.text}</span>
               {rest.length > 0 && <span className="text-muted-foreground"> · {rest.join(": ")}</span>}
             </div>
@@ -425,7 +444,11 @@ function Lines({
         }
         const answer = answerOf(l);
         if (l.kind === "step" && l.subagent != null)
-          return <RunCard key={i} call={l} answer={answer} live={live} {...shared} />;
+          return shared.runLines ? (
+            <RunLine key={i} call={l} answer={answer} clock={clock} {...shared} />
+          ) : (
+            <RunCard key={i} call={l} answer={answer} live={live} {...shared} />
+          );
         const reason = l.kind === "failed" ? l.text : answer?.kind === "failed" ? answer.text : undefined;
         const runs = l.kind === "step" && !answer && running(l);
         const duration = took(answer?.took_s);
@@ -449,14 +472,14 @@ function Lines({
                   {runs && now ? now : said.words}
                 </button>
               )}
-              {runs && (
+              {runs && !timed && (
                 <span className="text-muted-foreground">
                   {" · "}
                   {calls && now ? `${now} · ` : ""}
                   {since(l.t, clock)}
                 </span>
               )}
-              {duration && reason == null && <span className="text-muted-foreground"> · {duration}</span>}
+              {duration && reason == null && !timed && <span className="text-muted-foreground"> · {duration}</span>}
               {said?.call && !calls && shownCall === i && (
                 <span className="block font-mono text-[12px] text-muted-foreground">{said.call}</span>
               )}
@@ -467,9 +490,14 @@ function Lines({
                 </span>
               )}
             </span>
+            {timed && (
+              <span className="text-right whitespace-nowrap text-muted-foreground tabular-nums">
+                {runs ? since(l.t, clock) : reason == null ? (duration ?? "") : ""}
+              </span>
+            )}
             {l.kind === "step" &&
               pictures.get(stepKey(l.session_id, l.seq))?.map((p) => (
-                <span key={p.seq} className="col-start-2">
+                <span key={p.seq} className={timed ? "col-start-2 col-end-4" : "col-start-2"}>
                   <StepPicture line={p} title={said ? `${said.verb} ${said.words}` : undefined} />
                 </span>
               ))}
@@ -539,6 +567,109 @@ function RunBadge({ badge }: { badge: { text: string; warn: boolean } | null }) 
   );
 }
 
+/** A run another run started, as one of that run's steps: "Asked", its name,
+ * and how it stands; a click opens it. */
+function RunLine({
+  call,
+  answer,
+  clock,
+  running,
+  onOpen,
+}: { call: TranscriptLine; answer?: TranscriptLine; clock: number } & Shared) {
+  const going = !answer && running(call);
+  const state = runState(call, answer, going, clock);
+  const flag = state.failed ? "Failed" : state.badge?.warn ? state.badge.text : null;
+  return (
+    <>
+      <span className="flex items-center gap-1 text-muted-foreground">
+        Asked
+        {going && <Loader size={11} className="shrink-0 animate-spin" aria-label="running" />}
+      </span>
+      <button
+        className="min-w-0 cursor-pointer truncate border-0 bg-transparent p-0 text-left text-[12px] text-foreground hover:text-link"
+        onClick={() => onOpen?.(call)}
+        title={runTitle(call)}
+      >
+        {runTitle(call)}
+      </button>
+      <span
+        className={cn(
+          "text-right whitespace-nowrap tabular-nums",
+          state.failed ? "text-destructive" : flag ? "text-[var(--fibsem-warn-color)]" : "text-muted-foreground",
+        )}
+      >
+        {going ? duration((clock - time(call.t)) / 1000) : (flag ?? took(answer?.took_s) ?? "")}
+      </span>
+    </>
+  );
+}
+
+/** A run's name and one line on it, as the Subagents tab heads it: how it
+ * ended or how long it has run, and who asked for it. */
+function TabHeader({
+  call,
+  answer,
+  runs,
+  clock,
+  parent,
+  onOpen,
+}: {
+  call: TranscriptLine;
+  answer?: TranscriptLine;
+  runs: boolean;
+  clock: number;
+  parent?: TranscriptLine;
+  onOpen?: (call: TranscriptLine) => void;
+}) {
+  const state = runState(call, answer, runs, clock);
+  const flag = state.failed ? "Failed" : state.badge?.warn ? state.badge.text : null;
+  const stopped = !runs && !flag && state.text.startsWith("Stopped");
+  const word = runs ? "Running" : (flag ?? (stopped ? "Stopped" : (state.badge?.text ?? "Done")));
+  const colour = runs
+    ? "text-link"
+    : state.failed
+      ? "text-destructive"
+      : flag
+        ? "text-[var(--fibsem-warn-color)]"
+        : stopped
+          ? "text-muted-foreground"
+          : "text-[var(--fibsem-ok-color)]";
+  const length = runs ? duration((clock - time(call.t)) / 1000) : took(answer?.took_s);
+  // Said only when it is not the usual: a run the lead waits for in the
+  // foreground, asked by the lead.
+  const how = runs ? (call.background ? "background" : call.run == null ? "lead waits" : null) : when(call.t, clock);
+  return (
+    <>
+      <span className="font-semibold text-foreground">
+        {agentName(call.subagent ?? "")}
+        {call.text && <span className="font-normal text-muted-foreground"> · {call.text}</span>}
+      </span>
+      <span className="flex flex-wrap items-center gap-x-1.5 text-[12px]">
+        {runs && <Loader size={11} className="animate-spin text-link" aria-hidden />}
+        <span className={cn("font-medium", colour)}>{word}</span>
+        {length && <span className="text-foreground tabular-nums">{length}</span>}
+        {how && <span className="text-muted-foreground">· {how}</span>}
+        {parent && (
+          <span className="min-w-0 truncate text-muted-foreground">
+            · from{" "}
+            {onOpen ? (
+              <button
+                className="cursor-pointer border-0 bg-transparent p-0 text-left text-[12px] text-link hover:underline"
+                onClick={() => onOpen(parent)}
+                title={runTitle(parent)}
+              >
+                {agentName(parent.subagent ?? "")}
+              </button>
+            ) : (
+              agentName(parent.subagent ?? "")
+            )}
+          </span>
+        )}
+      </span>
+    </>
+  );
+}
+
 /** A subagent's run, where the agent called it: one card with what it was
  * asked, whether it still runs, and its answer once it gives one. Its own steps
  * and words fold under it; Open shows the run in the side column's Subagents tab.
@@ -571,6 +702,61 @@ function RunCard({
   const state = runState(call, answer, runs, clock);
   const shown = tab || open;
   const follow = useFollowNewest(tab, stepKey(call.session_id, call.seq), lines.length);
+  if (!tab && shared.onOpen) {
+    // In the chat, one line where the lead started it, and its answer once it
+    // gives one; its brief and steps are in the Subagents tab.
+    const onOpen = shared.onOpen;
+    const flag = state.failed ? "Failed" : state.badge?.warn ? state.badge.text : null;
+    const stopped = !runs && !flag && state.text.startsWith("Stopped");
+    const colour = state.failed
+      ? "var(--destructive)"
+      : flag
+        ? "var(--fibsem-warn-color)"
+        : "var(--fibsem-text-muted-color)";
+    const length = runs ? duration((clock - time(call.t)) / 1000) : took(answer?.took_s);
+    const how = runs && (call.background ? "background" : call.run == null ? "lead waits" : null);
+    const now = runs ? runNow(lines) : null;
+    return (
+      <div
+        className="col-span-2 my-1 flex max-w-[640px] cursor-pointer flex-col overflow-hidden rounded-md border border-border bg-card text-[13px] text-foreground hover:bg-muted/40"
+        // The whole card opens the run; a link in its answer, or text being
+        // selected, does not.
+        onClick={(event) => {
+          if ((event.target as HTMLElement).closest("a") || window.getSelection()?.toString()) return;
+          onOpen(call);
+        }}
+      >
+        <button
+          className="grid cursor-pointer grid-cols-[14px_minmax(0,1fr)_auto] items-baseline gap-x-2 border-0 bg-transparent px-3 py-1.5 text-left text-[13px] text-foreground"
+          title="Show this run in the Subagents tab"
+        >
+          <RunMark running={runs} colour={colour} />
+          <span className="min-w-0 truncate">
+            <span className="font-medium">{agentName(call.subagent ?? "")}</span>
+            {call.text && <span className="text-muted-foreground"> · {call.text}</span>}
+          </span>
+          <span className="flex items-baseline gap-1.5 text-[12px] whitespace-nowrap">
+            {flag && (
+              <span className={state.failed ? "text-destructive" : "text-[var(--fibsem-warn-color)]"}>{flag}</span>
+            )}
+            {stopped && <span className="text-muted-foreground">Stopped</span>}
+            {length && <span className="text-muted-foreground tabular-nums">{length}</span>}
+            {how && <span className="text-muted-foreground">· {how}</span>}
+          </span>
+        </button>
+        {now && <span className="-mt-1 truncate px-3 pb-1.5 pl-[34px] text-[12px] text-muted-foreground">{now}</span>}
+        {answer?.text && (
+          <Prose
+            text={answer.text}
+            className={cn(
+              "-mt-1 px-3 pb-2 pl-[34px] text-[12.5px]",
+              state.failed ? "text-muted-foreground" : "text-foreground/90",
+            )}
+          />
+        )}
+      </div>
+    );
+  }
   return (
     <div
       ref={follow.ref}
@@ -582,7 +768,7 @@ function RunCard({
       <div
         className={cn(
           back &&
-            "sticky top-0 z-10 -mx-6 -mt-4 flex flex-col gap-1 border-b border-border bg-background px-6 pt-4 pb-2",
+            "sticky -top-4 z-10 -mx-6 -mt-4 flex flex-col gap-1 border-b border-border bg-background px-6 pt-4 pb-2",
         )}
       >
         {back && (
@@ -591,44 +777,35 @@ function RunCard({
             onClick={back.onBack}
           >
             <ChevronLeft size={13} />
-            All runs ({back.count})
+            All runs
           </button>
         )}
-        <div className="flex items-baseline justify-between gap-3">
-          <span className={cn("min-w-0", back ? "truncate" : "break-words")} title={back ? runTitle(call) : undefined}>
-            <span className="font-semibold text-foreground">{agentName(call.subagent ?? "")}</span>
-            {call.text && <span className="text-foreground"> · {call.text}</span>}
-          </span>
-          <span
-            className={cn(
-              "flex shrink-0 items-center gap-1 text-[12px]",
-              state.failed ? "text-destructive" : "text-muted-foreground",
-            )}
-          >
-            {runs && <Loader size={11} className="animate-spin" aria-label="running" />}
-            <RunTag call={call} running={runs} />
-            <RunBadge badge={state.badge} />
-            {state.text}
-          </span>
-        </div>
-        <RunNow lines={lines} running={runs} />
-      </div>
-      {tab && parent && (
-        <div className="text-[12px] text-muted-foreground">
-          Asked by{" "}
-          {shared.onOpen ? (
-            <button
-              className="cursor-pointer border-0 bg-transparent p-0 text-left text-[12px] text-link underline underline-offset-2"
-              onClick={() => shared.onOpen?.(parent)}
-              title="Show the run that asked for this one"
+        {back ? (
+          <TabHeader call={call} answer={answer} runs={runs} clock={clock} parent={parent} onOpen={shared.onOpen} />
+        ) : (
+          <div className="flex items-baseline justify-between gap-3">
+            <span
+              className={cn("min-w-0", back ? "truncate" : "break-words")}
+              title={back ? runTitle(call) : undefined}
             >
-              {runTitle(parent)}
-            </button>
-          ) : (
-            runTitle(parent)
-          )}
-        </div>
-      )}
+              <span className="font-semibold text-foreground">{agentName(call.subagent ?? "")}</span>
+              {call.text && <span className="text-foreground"> · {call.text}</span>}
+            </span>
+            <span
+              className={cn(
+                "flex shrink-0 items-center gap-1 text-[12px]",
+                state.failed ? "text-destructive" : "text-muted-foreground",
+              )}
+            >
+              {runs && <Loader size={11} className="animate-spin" aria-label="running" />}
+              <RunTag call={call} running={runs} />
+              <RunBadge badge={state.badge} />
+              {state.text}
+            </span>
+          </div>
+        )}
+        {!back && <RunNow lines={lines} running={runs} />}
+      </div>
       {answer?.text && (
         <Prose text={answer.text} className={state.failed ? "text-muted-foreground" : "text-foreground"} />
       )}
@@ -666,8 +843,13 @@ function RunCard({
         </div>
       )}
       {tab && lines.length === 0 && <p className="m-0 text-[12px] text-muted-foreground">Nothing from it yet.</p>}
+      {tab && steps > 0 && (
+        <h4 className="m-0 mt-2 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
+          Steps · {steps}
+        </h4>
+      )}
       {shown && lines.length > 0 && (
-        <Lines lines={lines} live={live && runs} className={cn(tab ? "mt-2" : "pl-5")} {...shared} />
+        <Lines lines={lines} live={live && runs} className={cn(tab ? "mt-1" : "pl-5")} {...shared} runLines={tab} />
       )}
       {follow.newer && (
         <div className="sticky bottom-2 flex h-0 justify-center overflow-visible">
@@ -739,36 +921,18 @@ function useFollowNewest(on: boolean, run: string, count: number) {
   };
 }
 
-type RunGroup = "state" | "kind" | "none";
-type RunSort = "started" | "finished" | "kind" | "longest";
-const RUN_GROUPS: { key: RunGroup; name: string }[] = [
-  { key: "state", name: "Current state" },
-  { key: "kind", name: "Kind" },
-  { key: "none", name: "Nothing" },
-];
-const RUN_SORTS: { key: RunSort; name: string }[] = [
-  { key: "started", name: "Started, newest first" },
-  { key: "finished", name: "Finished, newest first" },
-  { key: "kind", name: "Kind" },
-  { key: "longest", name: "Longest first" },
-];
-// The order the states' groups show in: what needs a look first.
-const RUN_STATES = ["Running", "Needs attention", "Concern", "Failed", "Stopped", "Done"];
-const RUN_VIEW_KEY = "fibsem-subagent-runs-view";
-
-function readRunView(): { group: RunGroup; sort: RunSort } {
-  try {
-    const kept = JSON.parse(localStorage.getItem(RUN_VIEW_KEY) ?? "null");
-    if (kept && RUN_GROUPS.some((g) => g.key === kept.group) && RUN_SORTS.some((s) => s.key === kept.sort)) return kept;
-  } catch {
-    // no storage here: the default view
-  }
-  return { group: "state", sort: "started" };
+/** A run's mark in the list: a spinner while it runs, else a dot for how it
+ * ended: red failed, amber flagged, grey otherwise, so only a problem
+ * stands out. */
+function RunMark({ running, colour }: { running: boolean; colour: string }) {
+  if (running) return <Loader size={11} className="animate-spin self-center text-link" aria-label="running" />;
+  return <span aria-hidden className="size-[7px] self-center rounded-full" style={{ background: colour }} />;
 }
 
-/** The subagent runs, grouped (by state, the default, or kind) and sorted
- * (started, finished, kind or longest) as the operator picks, kept in this
- * browser: each opens in the Subagents tab. */
+/** The subagent runs: those running first, each run a subagent started under
+ * the one that started it, with what it does now; then the earlier ones,
+ * newest first, one line each, a word only where something went wrong. Each
+ * opens in the Subagents tab. */
 function SubagentList({
   calls,
   answered,
@@ -783,154 +947,84 @@ function SubagentList({
   lines: Runs;
   onOpen: (call: TranscriptLine) => void;
 }) {
-  const [view, setView] = useState(readRunView);
-  const choose = (next: Partial<typeof view>) => {
-    const kept = { ...view, ...next };
-    setView(kept);
-    try {
-      localStorage.setItem(RUN_VIEW_KEY, JSON.stringify(kept));
-    } catch {
-      // kept for this page only
-    }
-  };
   const runs = (c: TranscriptLine) => !answered.has(stepKey(c.session_id, c.seq)) && running(c);
   const clock = useClock(calls.some(runs));
   if (!calls.length) return null;
   const answerOf = (c: TranscriptLine) => answered.get(stepKey(c.session_id, c.seq));
-  const stateOf = (c: TranscriptLine) => {
-    if (runs(c)) return "Running";
-    const state = runState(c, answerOf(c), false, clock);
-    // A Verifier that agreed is done; a concern or a flag is its own group.
-    if (state.badge && state.badge.warn) return state.badge.text;
-    if (state.failed) return "Failed";
-    return state.text.startsWith("Stopped") ? "Stopped" : "Done";
-  };
-  const kind = (c: TranscriptLine) => agentName(c.subagent ?? "");
-  const parentOf = (c: TranscriptLine) =>
-    calls.find((p) => p.session_id === c.session_id && c.run != null && p.seq === c.run);
-  const started = (c: TranscriptLine) => time(c.t);
-  const finished = (c: TranscriptLine) => {
+  const newest = [...calls].sort((a, b) => time(b.t) - time(a.t));
+  const live = newest.filter(runs);
+  const earlier = newest.filter((c) => !runs(c));
+  const childrenOf = (c: TranscriptLine) => live.filter((k) => k.session_id === c.session_id && k.run === c.seq);
+  const isChild = (c: TranscriptLine) => live.some((p) => p.session_id === c.session_id && c.run === p.seq);
+  const row = (c: TranscriptLine, depth: number) => {
+    const going = runs(c);
     const answer = answerOf(c);
-    return answer ? time(answer.t) : runs(c) ? Infinity : started(c);
-  };
-  const took = (c: TranscriptLine) => answerOf(c)?.took_s ?? (runs(c) ? (clock - started(c)) / 1000 : 0);
-  const order: Record<RunSort, (a: TranscriptLine, b: TranscriptLine) => number> = {
-    started: (a, b) => started(b) - started(a),
-    finished: (a, b) => finished(b) - finished(a),
-    kind: (a, b) => kind(a).localeCompare(kind(b)) || started(b) - started(a),
-    longest: (a, b) => took(b) - took(a),
-  };
-  const sorted = [...calls].sort(order[view.sort]);
-  let groups: [string, TranscriptLine[]][];
-  if (view.group === "none") groups = [["All", sorted]];
-  else {
-    const by = view.group === "state" ? stateOf : kind;
-    const names = [...new Set(sorted.map(by))];
-    if (view.group === "state") names.sort((a, b) => RUN_STATES.indexOf(a) - RUN_STATES.indexOf(b));
-    else names.sort((a, b) => a.localeCompare(b));
-    groups = names.map((n) => [n, sorted.filter((c) => by(c) === n)]);
-  }
-  const option = (on: boolean, name: string, pick: () => void, close: () => void) => (
-    <button
-      key={name}
-      className={cn(
-        "cursor-pointer border-0 bg-transparent px-3 py-1.5 text-left text-[13px] whitespace-nowrap hover:bg-muted",
-        on && "font-semibold",
-      )}
-      onClick={() => {
-        pick();
-        close();
-      }}
-    >
-      {name}
-    </button>
-  );
-  return (
-    <div className="flex flex-col gap-3.5">
-      <div className="-mb-2 flex items-center gap-2 text-[12px] text-muted-foreground">
-        <span className="flex-1">
-          {calls.length} run{calls.length === 1 ? "" : "s"} · by{" "}
-          {RUN_GROUPS.find((g) => g.key === view.group)?.name.toLowerCase()},{" "}
-          {RUN_SORTS.find((s) => s.key === view.sort)?.name.toLowerCase()}
+    const state = runState(c, answer, going, clock);
+    const stopped = !going && !state.failed && state.text.startsWith("Stopped");
+    const flag = state.failed ? "Failed" : state.badge?.warn ? state.badge.text : null;
+    const colour = state.failed
+      ? "var(--destructive)"
+      : flag
+        ? "var(--fibsem-warn-color)"
+        : "var(--fibsem-text-muted-color)";
+    const right = going
+      ? duration((clock - time(c.t)) / 1000)
+      : flag
+        ? flag
+        : stopped
+          ? "Stopped"
+          : (took(answer?.took_s) ?? "");
+    const now = going ? runNow(lines.get(stepKey(c.session_id, c.seq)) ?? []) : null;
+    const under = going ? [c.background && "In the background", now].filter(Boolean).join(" · ") : "";
+    return (
+      <button
+        key={stepKey(c.session_id, c.seq)}
+        className="-mx-1.5 grid w-[calc(100%+12px)] cursor-pointer grid-cols-[14px_minmax(0,1fr)_auto] items-baseline gap-x-2 rounded border-0 bg-transparent px-1.5 py-1 text-left text-[13px] text-foreground hover:bg-muted/50"
+        style={depth ? { paddingLeft: 6 + depth * 20 } : undefined}
+        onClick={() => onOpen(c)}
+        title={c.text || undefined}
+      >
+        <RunMark running={going} colour={colour} />
+        <span className="min-w-0 truncate">
+          {agentName(c.subagent ?? "")}
+          {c.text && <span className="text-muted-foreground"> · {c.text}</span>}
         </span>
-        <Popup
-          label="Group and sort"
-          align="right"
-          side="below"
-          trigger={(on, toggle) => (
-            <button
-              className={cn(
-                "flex size-6 cursor-pointer items-center justify-center rounded border-0 bg-transparent text-muted-foreground hover:text-foreground",
-                on && "text-foreground",
-              )}
-              aria-label="Group and sort"
-              onClick={toggle}
-            >
-              <ListFilter size={14} />
-            </button>
+        <span
+          className={cn(
+            "text-[12px] whitespace-nowrap",
+            state.failed
+              ? "text-destructive"
+              : flag
+                ? "text-[var(--fibsem-warn-color)]"
+                : "text-muted-foreground/80 tabular-nums",
           )}
         >
-          {(close) => (
-            <div className="flex flex-col py-1">
-              <span className="px-3 pt-1 pb-0.5 text-[11px] font-semibold text-muted-foreground uppercase">
-                Group by
-              </span>
-              {RUN_GROUPS.map((g) => option(view.group === g.key, g.name, () => choose({ group: g.key }), close))}
-              <span className="mt-1 border-t border-border px-3 pt-2 pb-0.5 text-[11px] font-semibold text-muted-foreground uppercase">
-                Sort by
-              </span>
-              {RUN_SORTS.map((o) => option(view.sort === o.key, o.name, () => choose({ sort: o.key }), close))}
-            </div>
-          )}
-        </Popup>
-      </div>
-      {groups.map(([title, shown]) =>
-        shown.length ? (
-          <section key={title} className="border-b border-border/60 pb-3.5 last:border-b-0 last:pb-0">
-            <h4 className="m-0 mb-1 text-[12px] font-semibold text-muted-foreground">
-              {title} · {shown.length}
-            </h4>
-            {shown.map((c) => {
-              const answer = answerOf(c);
-              const state = runState(c, answer, runs(c), clock);
-              return (
-                <button
-                  key={stepKey(c.session_id, c.seq)}
-                  className="flex w-full cursor-pointer flex-col gap-0.5 border-0 bg-transparent px-0 py-1 text-left text-[13px] text-foreground hover:text-link"
-                  onClick={() => onOpen(c)}
-                  title={c.text || undefined}
-                >
-                  <span className="min-w-0 truncate">
-                    {agentName(c.subagent ?? "")}
-                    {c.text && <span className="text-muted-foreground"> · {c.text}</span>}
-                  </span>
-                  <span
-                    className={cn(
-                      "flex items-center gap-1 text-[12px]",
-                      state.failed ? "text-destructive" : "text-muted-foreground",
-                    )}
-                  >
-                    {runs(c) && <Loader size={11} className="animate-spin" aria-label="running" />}
-                    <RunTag call={c} running={runs(c)} />
-                    <RunBadge badge={state.badge} />
-                    {state.text}
-                    {!runs(c) && <span className="text-muted-foreground/70"> · {when(c.t, clock)}</span>}
-                  </span>
-                  {runs(c) && runNow(lines.get(stepKey(c.session_id, c.seq)) ?? []) && (
-                    <span className="min-w-0 truncate text-[12px] text-muted-foreground">
-                      Now: {runNow(lines.get(stepKey(c.session_id, c.seq)) ?? [])}
-                    </span>
-                  )}
-                  {c.run != null && (
-                    <span className="min-w-0 truncate text-[12px] text-muted-foreground">
-                      Asked by {parentOf(c) ? runTitle(parentOf(c)!) : "another run"}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </section>
-        ) : null,
+          {right}
+        </span>
+        {under && (
+          <span className="col-start-2 col-end-4 min-w-0 truncate text-[12px] text-muted-foreground">{under}</span>
+        )}
+      </button>
+    );
+  };
+  const tree = (c: TranscriptLine, depth: number): ReactNode[] => [
+    row(c, depth),
+    ...childrenOf(c).flatMap((k) => tree(k, depth + 1)),
+  ];
+  const heading = "m-0 mb-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase";
+  return (
+    <div className="flex flex-col gap-4">
+      {live.length > 0 && (
+        <section>
+          <h4 className={heading}>Running</h4>
+          {live.filter((c) => !isChild(c)).flatMap((c) => tree(c, 0))}
+        </section>
+      )}
+      {earlier.length > 0 && (
+        <section>
+          <h4 className={heading}>Earlier · {earlier.length}</h4>
+          {earlier.map((c) => row(c, 0))}
+        </section>
       )}
     </div>
   );

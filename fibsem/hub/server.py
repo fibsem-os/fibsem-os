@@ -141,6 +141,15 @@ def _admin_paired_here(auth: GatewayAuth, request: HTTPConnection) -> None:
         )
 
 
+def _named(state: Dict[str, Any], marks: Dict[str, Any]) -> Dict[str, Any]:
+    """*state*'s agents, each with the name a person gave its session here
+    (``title``, None without one), for the sidebar and the cards."""
+    for row in state.get("agents", []):
+        mark = marks.get(row.get("session_id") or "") or {}
+        row["title"] = mark.get("title") or None
+    return state
+
+
 def build_hub_app(
     hub: Hub,
     auth: GatewayAuth,
@@ -483,7 +492,7 @@ def build_hub_app(
             then what ended while this Hub ran; and how many with no
             instrument may run at once."""
             return {
-                **agents.state(),
+                **_named(agents.state(), marks.all()),
                 "at_this_pc": _sets_up(auth, request),
                 "default_budget_usd": default_budget(),
             }

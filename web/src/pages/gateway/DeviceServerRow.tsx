@@ -65,8 +65,8 @@ export function rowStatus(s: DeviceServerState, left: number | null): { tone: To
       tone: "down",
       words:
         s.tunnel && s.starts && !needsPair(s)
-          ? `Not answering${since(s.since)}`
-          : `Not answering${since(s.since)}. Start its Device Server at the device computer.`,
+          ? `Unavailable${since(s.since)}`
+          : `Unavailable${since(s.since)}. Start its Device Server at the device computer.`,
     };
   if (needsPair(s)) return { tone: "off", words: `Not paired${s.pairing ? ` · ${s.pairing}` : ""}` };
   if (s.status === "running")

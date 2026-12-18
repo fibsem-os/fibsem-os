@@ -17,15 +17,27 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { api, ApiError, ownApi, ReachedProvider, useApi } from "@/lib/api";
 import * as fmt from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { AgentCard, Field, FIELD, notReady, StartForm, type AgentState, title } from "@/pages/gateway/AgentCard";
+import { plain } from "@/lib/markdown";
+import {
+  AgentCard,
+  Field,
+  FIELD,
+  type LastFrom,
+  notReady,
+  type Session,
+  StartForm,
+  type AgentState,
+  title,
+} from "@/pages/gateway/AgentCard";
 import { History } from "@/pages/gateway/History";
 import { SetupAt } from "@/pages/agent/Connectors";
 import { AppCard, type DeviceServerState, type GatewayState } from "@/pages/Gateway";
 import { keyOf } from "@/pages/gateway/RemotePair";
 import { AgentSettingsPart, type Given, GivenFields } from "@/pages/hub/Given";
 import { HubSessions } from "@/pages/hub/Sessions";
-import { agentPagePath, askedOfHub, type Go, hubPath, type Tab } from "@/pages/hub/paths";
+import { agentPagePath, type Ask, askedOfHub, type Go, hubPath, type Tab } from "@/pages/hub/paths";
 import {
+  type Colour,
   colour,
   Dot,
   type HubPcAgent,
@@ -78,35 +90,34 @@ function PieceLine({ piece }: { piece?: Piece }) {
   );
 }
 
-/** The instrument's microscope as its gateway says, in the gateway's own row:
- * read only, the Hub never connects one. */
-function MicroscopeLine({ instrument }: { instrument: Instrument }) {
+/** The instrument's microscope as its gateway says, in a few words and a
+ * dot: read only, the Hub never connects one. */
+function microscopeWords(instrument: Instrument): { colour: Colour; words: string } {
   const microscope = instrument.health?.microscope;
+  if (!microscope) return { colour: "off", words: "No reading yet" };
+  return {
+    colour: microscope.status in UNWELL ? "bad" : microscope.status === "ok" ? "ok" : "off",
+    words: MICROSCOPE[microscope.status] ?? UNWELL[microscope.status] ?? title(microscope.status),
+  };
+}
+
+/** The instrument's microscope in the gateway's own row. */
+function MicroscopeLine({ instrument }: { instrument: Instrument }) {
+  const { colour, words } = microscopeWords(instrument);
   return (
-    <div className="flex flex-col gap-1.5 py-2.5">
-      <div className="grid grid-cols-1 items-center gap-2 text-[13px] sm:grid-cols-[96px_minmax(0,1fr)_auto] sm:gap-3">
-        <span className="text-muted-foreground">Microscope</span>
-        <span className="flex min-w-0 items-center gap-2">
-          <Dot
-            colour={
-              !microscope ? "off" : microscope.status in UNWELL ? "bad" : microscope.status === "ok" ? "ok" : "off"
-            }
-          />
-          <span>
-            {microscope
-              ? (MICROSCOPE[microscope.status] ?? UNWELL[microscope.status] ?? title(microscope.status))
-              : "No reading yet"}
-          </span>
-        </span>
-      </div>
-      <PieceLine piece={microscope} />
+    <div className="flex flex-col gap-1.5">
+      <span className="flex min-w-0 items-center gap-2 text-[13px]">
+        <Dot colour={colour} />
+        {words}
+      </span>
+      <PieceLine piece={instrument.health?.microscope} />
     </div>
   );
 }
 
 /** The instrument's app: the gateway's own card, read and asked through the
  * Hub. Start it while nothing runs, stop one that runs with no window. */
-function InstrumentApp({ instrument }: { instrument: Instrument }) {
+function InstrumentApp({ instrument, rows }: { instrument: Instrument; rows?: boolean }) {
   const reach = useApi();
   const gateway = useQuery({
     queryKey: ["gateway"],
@@ -131,6 +142,7 @@ function InstrumentApp({ instrument }: { instrument: Instrument }) {
       starting={starting}
       up={running && !starting}
       microscope={<MicroscopeLine instrument={instrument} />}
+      rows={rows}
     />
   );
 }
@@ -339,24 +351,31 @@ function InstrumentScope({
   );
 }
 
-function InstrumentCards({ instrument, simulated }: { instrument: Instrument; simulated: boolean }) {
+function InstrumentCards({
+  instrument,
+  simulated,
+  ask,
+}: {
+  instrument: Instrument;
+  simulated: boolean;
+  ask?: { what: Ask; at: number } | null;
+}) {
   return (
     <InstrumentScope instrument={instrument} simulated={simulated}>
-      <InstrumentParts instrument={instrument} />
+      <InstrumentParts key={ask?.at} instrument={instrument} ask={ask?.what} />
     </InstrumentScope>
   );
 }
 
-type Part = "now" | "history" | "about";
+type Part = "now" | "history";
 const PARTS: [Part, string][] = [
   ["now", "Now"],
   ["history", "History"],
-  ["about", "About"],
 ];
 
-/** An instrument as its gateway shows itself: what runs now, its history,
- * and what its gateway says of itself. All read through the Hub. */
-function InstrumentParts({ instrument }: { instrument: Instrument }) {
+/** An instrument as its gateway shows itself: what runs now with what its
+ * gateway says of itself beside it, and its history. All read through the Hub. */
+function InstrumentParts({ instrument, ask }: { instrument: Instrument; ask?: Ask }) {
   const reach = useApi();
   const [part, setPart] = useState<Part>("now");
   const appRunning = instrument.gateway?.mode === "running";
@@ -369,16 +388,56 @@ function InstrumentParts({ instrument }: { instrument: Instrument }) {
     queryKey: ["gateway/agent"],
     queryFn: () => reach<AgentState>("/gateway/agent"),
     refetchInterval: 5000,
-    enabled: part === "history",
   });
+  // What runs, one row each in one card; a part with nothing running keeps
+  // its own card, with its start form.
+  const agentRunning = !!agent.data?.running;
+  const open = agentPagePath(instrument.name);
+  // The last session run from this hub computer, when it is newer than the
+  // microscope computer's own: its record is here, so it is resumed here.
+  const fromHub = useQuery({
+    queryKey: ["hub/sessions", "last", instrument.name],
+    queryFn: () => ownApi<{ sessions: HubRunSession[] }>("/hub/sessions?limit=20"),
+    enabled: agent.data !== undefined && !agentRunning,
+    staleTime: 10_000,
+  });
+  const theirs = agent.data?.sessions.find((s) => s.ended != null);
+  const ours = fromHub.data?.sessions.find(
+    (s) => s.instrument === instrument.name && s.runs_on === "hub" && s.ended != null,
+  );
+  const lastHere: LastFrom | undefined =
+    ours && (!theirs || (ours.started ?? "") > (theirs.started ?? ""))
+      ? {
+          session: ours,
+          where: "from this hub computer",
+          runsOn: "This hub computer",
+          path: "/resume",
+          reached: { prefix: "/hub/agents", pc: "this hub computer" },
+        }
+      : undefined;
   return (
     <>
       <Tabs label="Instrument" items={PARTS} value={part} onChange={setPart} rule />
       {part === "now" && (
-        <>
-          <InstrumentApp instrument={instrument} />
-          <AgentCard appRunning={appRunning} />
-        </>
+        <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-[minmax(0,1fr)_320px]">
+          <div className="flex min-w-0 flex-col gap-3">
+            {appRunning ? (
+              <>
+                <Card className="flex flex-col divide-y divide-border py-0">
+                  <InstrumentApp instrument={instrument} rows />
+                  {agentRunning && <AgentCard appRunning rows open={open} ask={ask} />}
+                </Card>
+                {!agentRunning && <AgentCard appRunning ask={ask} lastFrom={lastHere} />}
+              </>
+            ) : (
+              <>
+                <InstrumentApp instrument={instrument} />
+                <AgentCard appRunning={false} open={open} ask={ask} lastFrom={lastHere} />
+              </>
+            )}
+          </div>
+          <InstrumentAbout instrument={instrument} state={gateway.data} />
+        </div>
       )}
       {part === "history" && (
         <History
@@ -386,17 +445,26 @@ function InstrumentParts({ instrument }: { instrument: Instrument }) {
           ready={notReady(agent.data, appRunning, gateway.data?.switch === "starting")}
         />
       )}
-      {part === "about" && <InstrumentAbout instrument={instrument} state={gateway.data} />}
     </>
   );
 }
 
+/** A session in the Hub's list (`fibsem.hub.sessions`), as far as the
+ * instrument page needs it. */
+interface HubRunSession extends Session {
+  instrument: string | null;
+  runs_on: "hub" | "pc";
+}
+
+/** The instrument's last session when it ran from this hub computer, and
+ * Resume: carried on here, as the Sessions page does. */
 /** What the instrument's gateway says of itself, read only: it is set at
  * the microscope computer. */
 function InstrumentAbout({ instrument, state }: { instrument: Instrument; state: GatewayState | undefined }) {
   const rows: [string, ReactNode][] = [];
   const mono = (text: string) => <span className="font-mono text-xs">{text}</span>;
   if (instrument.ssh ?? instrument.url) rows.push(["Reached at", mono((instrument.ssh ?? instrument.url)!)]);
+  if (instrument.ssh && instrument.tunnel) rows.push(["SSH tunnel", <Tunnel tunnel={instrument.tunnel} />]);
   if (instrument.since) rows.push(["Reachable since", fmt.when(instrument.since)]);
   if (state) {
     const newer = state.newer?.latest
@@ -480,25 +548,11 @@ function DeviceServerSwitch({ instrument, server }: { instrument: string; server
   );
 }
 
-function AgentPageLink({ instrument }: { instrument: Instrument }) {
-  return (
-    <p className="m-0 text-xs text-muted-foreground">
-      <a
-        href={agentPagePath(instrument.name)}
-        className="text-link underline underline-offset-2"
-        title="The agent's chat, plan and review list, read through this Hub. No pairing with the microscope computer is needed."
-      >
-        Open the Agent page
-      </a>
-    </p>
-  );
-}
-
-/** An instrument's SSH tunnel, in a few words beside its address: open and
- * on which port of this computer, or down. */
+/** An instrument's SSH tunnel in a few words: open and on which port of this
+ * computer, or down. */
 function Tunnel({ tunnel }: { tunnel: Instrument["tunnel"] }) {
   if (!tunnel) return null;
-  const words = tunnel.open ? `SSH tunnel open, port ${tunnel.gateway_port}` : "SSH tunnel down";
+  const words = tunnel.open ? `Open, port ${tunnel.gateway_port}` : "Down";
   return (
     <span
       className="font-sans"
@@ -508,7 +562,6 @@ function Tunnel({ tunnel }: { tunnel: Instrument["tunnel"] }) {
           : "The Hub's SSH tunnel to this computer is not open. It is tried again every 15 s."
       }
     >
-      {" · "}
       {words}
     </span>
   );
@@ -539,7 +592,7 @@ function NotReachable({ instrument, simulated }: { instrument: Instrument; simul
     <Card className="flex flex-col gap-3">
       <div className="flex items-center gap-2">
         <Dot colour="off" />
-        <CardTitle>{simulated ? "The simulator is not running" : "Not Available"}</CardTitle>
+        <CardTitle>{simulated ? "The simulator is not running" : "Unavailable"}</CardTitle>
         <span className="flex-1" />
         {simulated ? (
           <Button
@@ -575,10 +628,12 @@ function InstrumentView({
   instrument,
   simulator,
   onRemoved,
+  ask,
 }: {
   instrument: Instrument;
   simulator: HubState["simulator"];
   onRemoved: () => void;
+  ask?: { what: Ask; at: number } | null;
 }) {
   const simulated = simulator?.name === instrument.name;
   const stop = useSimulator();
@@ -587,10 +642,7 @@ function InstrumentView({
       <div className="flex items-center gap-2.5">
         <Dot colour={colour(instrument)} />
         <h1 className="m-0 text-[17px] font-semibold">{instrument.name}</h1>
-        <span className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground">
-          {instrument.ssh ?? instrument.url}
-          {instrument.ssh && <Tunnel tunnel={instrument.tunnel} />}
-        </span>
+        <span className="flex-1" />
         {simulated && simulator?.running && (
           <Button
             disabled={stop.isPending}
@@ -619,8 +671,7 @@ function InstrumentView({
               Its gateway is a different version from this Hub ({instrument.api_version}): update the older one.
             </p>
           )}
-          <InstrumentCards key={instrument.name} instrument={instrument} simulated={simulated} />
-          <AgentPageLink instrument={instrument} />
+          <InstrumentCards key={instrument.name} instrument={instrument} simulated={simulated} ask={ask} />
         </>
       )}
     </>
@@ -1096,8 +1147,96 @@ function AgentsLimit() {
   );
 }
 
-/** The Hub's home: one card per instrument, its dot, its app and its agent
- * in a line each. A card opens that instrument. */
+/** How long since *iso*, in hours and minutes: "2 h 14 m". */
+function since(iso: string | null | undefined): string | null {
+  const at = iso ? Date.parse(iso) : NaN;
+  if (Number.isNaN(at)) return null;
+  const minutes = Math.max(0, Math.floor((Date.now() - at) / 60_000));
+  return minutes < 60 ? `${minutes} m` : `${Math.floor(minutes / 60)} h ${minutes % 60} m`;
+}
+
+/** One line of an overview card, in the card's columns so each lines up
+ * with the line above: its label, a dot and a word or two, more in muted
+ * words cut to the card's width, and what sits on its right. */
+function OverviewRow({
+  label,
+  colour,
+  main,
+  more,
+  right,
+  mainClass,
+}: {
+  label: string;
+  colour: Colour;
+  main: string;
+  more?: string | null;
+  right?: string | null;
+  mainClass?: string;
+}) {
+  return (
+    <span className="contents text-[13px]">
+      <span className="text-muted-foreground">{label}</span>
+      <span className={cn("flex items-center gap-2 whitespace-nowrap", mainClass)}>
+        <Dot colour={colour} />
+        {main}
+      </span>
+      <span className="truncate text-muted-foreground">{more}</span>
+      <span className="text-xs text-muted-foreground">{right}</span>
+    </span>
+  );
+}
+
+/** An instrument's card on the Hub's home: its instrument page in short,
+ * Microscope, App and Agent a line each. */
+function OverviewCard({ instrument: i, onHubPc }: { instrument: Instrument; onHubPc?: HubPcAgent }) {
+  const usable = i.reachable && i.paired;
+  const microscope = microscopeWords(i);
+  const running = i.gateway?.mode === "running";
+  const experiment = i.gateway?.experiment?.split(/[\\/]/).filter(Boolean).pop();
+  const agent = onHubPc ?? i.agent;
+  const state = onHubPc?.state ?? i.agent?.state;
+  const muted = "text-muted-foreground";
+  return (
+    <span className="grid grid-cols-[84px_auto_minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-2 px-4 pt-3 pb-3.5">
+      <span className="col-span-4 flex items-center gap-2 pb-0.5 text-[15px] font-semibold">
+        <Dot colour={colour(i)} />
+        {i.name}
+      </span>
+      {!usable ? (
+        <span className="contents" title={i.why ?? undefined}>
+          <OverviewRow label="Gateway" colour="off" main={instrumentLine(i, onHubPc)} mainClass={muted} />
+        </span>
+      ) : (
+        <>
+          <OverviewRow
+            label="Microscope"
+            colour={microscope.colour}
+            main={microscope.words}
+            mainClass={microscope.colour === "bad" ? "text-[var(--fibsem-error-color)]" : undefined}
+          />
+          <OverviewRow
+            label="App"
+            colour={running ? ((i.health?.app?.status ?? "") in UNWELL ? "bad" : "ok") : "off"}
+            main={running ? (i.gateway?.app ?? "Running") : "Not running"}
+            mainClass={running ? undefined : muted}
+            more={running ? experiment : null}
+          />
+          <OverviewRow
+            label="Agent"
+            colour={!agent ? "off" : state === "away" ? "warn" : state === "waiting" ? "hold" : "ok"}
+            main={!agent ? "None" : state === "away" ? "Link down" : state === "waiting" ? "Paused" : "Running"}
+            mainClass={agent ? undefined : muted}
+            more={onHubPc?.title ?? (agent?.goal ? plain(agent.goal) : null)}
+            right={agent ? since(onHubPc?.started) : null}
+          />
+        </>
+      )}
+    </span>
+  );
+}
+
+/** The Hub's home: one card per instrument, a short form of its instrument
+ * page. A card opens that instrument. */
 function HubOverview({
   instruments,
   agents,
@@ -1110,37 +1249,20 @@ function HubOverview({
   return (
     <>
       <h1 className="m-0 text-[17px] font-semibold">Instruments</h1>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {instruments.map((i) => {
-          const onHubPc = agents.find((a) => a.instrument === i.name && a.state !== "ended");
-          const app = i.gateway?.mode === "running" ? (i.gateway.app ?? "App running") : "App not running";
-          const microscope = i.health?.microscope;
-          return (
-            <button
-              key={i.name}
-              type="button"
-              onClick={() => open(i.name)}
-              className="flex cursor-pointer flex-col gap-1.5 rounded-lg border border-border bg-card p-4 text-left text-inherit hover:border-foreground/40"
-            >
-              <span className="flex items-center gap-2 text-[15px] font-semibold">
-                <Dot colour={colour(i)} />
-                {i.name}
-                {onHubPc && (
-                  <span className="text-xs font-normal text-muted-foreground">· agent on this hub computer</span>
-                )}
-              </span>
-              <span className="text-[13px]">{instrumentLine(i, onHubPc)}</span>
-              {!i.reachable && i.why && <span className="text-xs text-muted-foreground">{i.why}</span>}
-              {i.reachable && i.paired && (
-                <span className="text-xs text-muted-foreground">
-                  {app}
-                  {i.gateway?.experiment && ` · ${i.gateway.experiment}`}
-                  {microscope && ` · microscope ${UNWELL[microscope.status] ?? microscope.status}`}
-                </span>
-              )}
-            </button>
-          );
-        })}
+      <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2">
+        {instruments.map((i) => (
+          <button
+            key={i.name}
+            type="button"
+            onClick={() => open(i.name)}
+            className={cn(
+              "flex cursor-pointer flex-col overflow-hidden rounded-lg border border-border bg-card p-0 text-left text-inherit hover:border-foreground/40",
+              !(i.reachable && i.paired) && "opacity-60",
+            )}
+          >
+            <OverviewCard instrument={i} onHubPc={agents.find((a) => a.instrument === i.name && a.state !== "ended")} />
+          </button>
+        ))}
       </div>
     </>
   );
@@ -1158,6 +1280,8 @@ export function HubPage() {
   const [tab, setTab] = useState<Tab>(asked.tab);
   const [picked, setPicked] = useState<string | null>(asked.instrument);
   const [adding, setAdding] = useState(asked.add === "instrument");
+  // What the instrument page opens asking, from the sidebar's menu.
+  const [ask, setAsk] = useState<{ what: Ask; at: number } | null>(null);
   const [addingAgent, setAddingAgent] = useState(asked.add === "agent");
   const [stopped, setStopped] = useState<number | null>(null);
   const hub = useQuery({
@@ -1187,6 +1311,7 @@ export function HubPage() {
   if (stopped !== null) return <Stopped at={stopped / 1000} />;
   const go = (to: Go) => {
     if ("add" in to) return to.add === "agent" ? setAddingAgent(true) : setAdding(true);
+    setAsk(to.ask ? { what: to.ask, at: Date.now() } : null);
     if (to.instrument) setPicked(to.instrument);
     if (to.overview) setPicked(null);
     setTab(to.tab);
@@ -1202,7 +1327,7 @@ export function HubPage() {
         <div
           className={cn(
             "flex flex-col gap-3 px-4 py-5 sm:px-6",
-            tab === "settings" ? "max-w-[1200px]" : "max-w-[860px]",
+            tab === "settings" || tab === "instruments" ? "max-w-[1200px]" : "max-w-[860px]",
           )}
         >
           {(hub.error ?? simulator.error) && (
@@ -1214,6 +1339,7 @@ export function HubPage() {
                 instrument={instrument}
                 simulator={hub.data?.simulator ?? null}
                 onRemoved={() => setPicked(null)}
+                ask={ask}
               />
             ) : instruments.length > 0 ? (
               <HubOverview

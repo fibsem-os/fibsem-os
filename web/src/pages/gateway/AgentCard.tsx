@@ -2,9 +2,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Card, CardTitle, Facts } from "@/components/ui/card";
+import { Card, CardTitle, Facts, PartRow } from "@/components/ui/card";
+import { Prose } from "@/lib/markdown";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { ApiError, api as direct, useApi, useReached } from "@/lib/api";
+import { ApiError, api as direct, type Reached, ReachedProvider, useApi, useReached } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { KnowledgeDialog } from "@/pages/agent/Knowledge";
 import * as fmt from "@/lib/format";
@@ -134,7 +135,7 @@ const CAME_IN = {
 /** Who holds this instrument's agent slot, while someone does. */
 function Holder({ slot }: { slot?: Slot }) {
   if (!slot?.holder || slot.state === "ended") return null;
-  const since = slot.since ? ` since ${slot.since.slice(11, 16)}` : "";
+  const since = slot.since ? ` since ${fmt.clock(slot.since)}` : "";
   const how = slot.came_in ? `, ${CAME_IN[slot.came_in]}` : "";
   const level = slot.level ? `, at ${slot.level}` : "";
   return (
@@ -189,6 +190,12 @@ export function Field({ label, wide, children }: { label: ReactNode; wide?: bool
       {children}
     </label>
   );
+}
+
+/** Where an agent runs, on a line of its own above how it is set up, one
+ * column wide. */
+function OwnLine({ children }: { children: ReactNode }) {
+  return <div className="grid grid-cols-1 gap-2.5 sm:col-span-3 sm:grid-cols-3">{children}</div>;
 }
 
 export function ConfigurationFacts({ name }: { name: string }) {
@@ -390,15 +397,17 @@ function Start({
       )}
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
         {places && places.length > 1 && (
-          <Field label="Run on">
-            <select value={place} onChange={(event) => setPlace(event.target.value)} className={FIELD}>
-              {places.map((p) => (
-                <option key={p.key} value={p.key}>
-                  {p.label}
-                </option>
-              ))}
-            </select>
-          </Field>
+          <OwnLine>
+            <Field label="Run on">
+              <select value={place} onChange={(event) => setPlace(event.target.value)} className={FIELD}>
+                {places.map((p) => (
+                  <option key={p.key} value={p.key}>
+                    {p.label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </OwnLine>
         )}
         <Field label="Playbook">
           <select
@@ -512,7 +521,18 @@ function Start({
 /** The running agent in one row (its goal, what it runs with, Open and End),
  * with the app's Agent page for the rest:
  * what it is doing, and its questions, live there. */
-function Run({ running, noApp }: { running: Running; noApp?: boolean }) {
+function Run({
+  running,
+  noApp,
+  open,
+  ask,
+}: {
+  running: Running;
+  noApp?: boolean;
+  open?: string;
+  /** Opens with End's confirmation showing. */
+  ask?: boolean;
+}) {
   const api = useApi();
   const { prefix } = useReached();
   const client = useQueryClient();
@@ -524,7 +544,7 @@ function Run({ running, noApp }: { running: Running; noApp?: boolean }) {
     enabled: running.state === "running" && !prefix,
     retry: false,
   });
-  const [confirm, setConfirm] = useState(false);
+  const [confirm, setConfirm] = useState(!!ask);
   const end = useMutation({
     mutationFn: () => api<AgentState>("/gateway/agent/end", { method: "POST", body: "{}" }),
     onSuccess: (answer) => {
@@ -544,21 +564,24 @@ function Run({ running, noApp }: { running: Running; noApp?: boolean }) {
   const lastRestart = running.restarts[running.restarts.length - 1];
   return (
     <>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[13px]">
+      <div className="flex flex-wrap items-start gap-x-3 gap-y-2 text-[13px]">
         <span
           aria-hidden
           className={cn(
-            "size-2 shrink-0 rounded-full",
+            "mt-1.5 size-2 shrink-0 rounded-full",
             running.state === "waiting" ? "bg-[var(--fibsem-semantic-warning-color)]" : "bg-[var(--fibsem-ok-color)]",
           )}
         />
         <div className="min-w-0 flex-1">
-          <p className="m-0 truncate text-foreground" title={running.goal ?? ""}>
-            {running.goal ?? "No goal given"}
-          </p>
-          <p className="m-0 text-muted-foreground">{about.join(" · ")}</p>
+          {running.goal ? (
+            <Prose text={running.goal} fold className="text-foreground" />
+          ) : (
+            <p className="m-0 text-foreground">No goal given</p>
+          )}
+          <p className="m-0 mt-1 text-muted-foreground">{about.join(" · ")}</p>
         </div>
         <span className="flex gap-2.5">
+          {open && <Button onClick={() => location.assign(open)}>Open</Button>}
           {page.data && (
             <Button onClick={() => window.open(page.data.url, "_blank", "noopener")}>Open the Agent page</Button>
           )}
@@ -631,19 +654,38 @@ function ConnectedAgent({ connected }: { connected: Connected }) {
 }
 
 /** The last session, and Resume when it can carry on. */
-function LastSession({ session, ready }: { session: Session; ready: string | null }) {
-  const [open, setOpen] = useState(false);
+export function LastSession({
+  session,
+  ready,
+  ask,
+  path,
+  where,
+  onResume,
+}: {
+  session: Session;
+  ready: string | null;
+  /** Opens with its resume form showing. */
+  ask?: boolean;
+  /** Where it is resumed, when not at the gateway (`ResumeForm`). */
+  path?: string;
+  /** Where it ran, in a few words, when that is not this computer. */
+  where?: string;
+  /** Resume takes over the card that holds this line, in place of a form under it. */
+  onResume?: () => void;
+}) {
+  const [open, setOpen] = useState(!!ask && !onResume);
   const canResume = !!session.session_id && !session.cannot_resume;
   return (
     <div className="flex flex-col gap-1 border-t border-border pt-2.5 text-[13px] text-muted-foreground">
       <span>
-        Last session {fmt.when(session.started)}: {session.playbook ?? "no playbook"}, {session.ended}
+        Last session{where && ` ${where}`} {fmt.when(session.started)}: {session.playbook ?? "no playbook"},{" "}
+        {session.ended}
         {session.spent_usd != null && `, ${dollars(session.spent_usd)}`}
         {canResume && !open && (
           <>
             {" · "}
             <button
-              onClick={() => setOpen(true)}
+              onClick={() => (onResume ? onResume() : setOpen(true))}
               className="cursor-pointer border-0 bg-transparent p-0 text-[13px] text-link hover:underline"
             >
               Resume
@@ -651,7 +693,7 @@ function LastSession({ session, ready }: { session: Session; ready: string | nul
           </>
         )}
       </span>
-      {open && <ResumeForm session={session} ready={ready} onDone={() => setOpen(false)} />}
+      {open && <ResumeForm session={session} ready={ready} onDone={() => setOpen(false)} path={path} />}
     </div>
   );
 }
@@ -661,12 +703,25 @@ export function AgentCard({
   appRunning,
   appStarting,
   defaults,
+  rows,
+  open,
+  ask,
+  lastFrom,
 }: {
   appRunning: boolean;
   appStarting?: boolean;
   defaults?: AgentDefaults;
+  /** A running agent as its Agent row alone, for a card that holds it. */
+  rows?: boolean;
+  /** Where Open goes: its Agent page, read through the Hub. */
+  open?: string;
+  /** What it opens asking: End's confirmation, or the resume form. */
+  ask?: "end" | "resume";
+  /** The last session to offer in place of this computer's own. */
+  lastFrom?: LastFrom;
 }) {
   const api = useApi();
+  const reached = useReached();
   const agent = useQuery({
     queryKey: ["gateway/agent"],
     queryFn: () => api<AgentState>("/gateway/agent"),
@@ -675,21 +730,51 @@ export function AgentCard({
   const state = agent.data;
   const last = state?.sessions.find((s) => s.ended != null);
   const waiting = state?.running?.state === "waiting";
-  if (state?.running)
+  const [resuming, setResuming] = useState(ask === "resume");
+  if (state?.running) {
+    // Its row says who holds the instrument and since when.
+    const row = (
+      <div className="flex flex-col gap-2 py-2.5">
+        <LeftoverHost state={state} />
+        {agent.error && <p className="m-0 text-[13px] text-destructive">{(agent.error as Error).message}</p>}
+        <Run running={state.running} noApp={!appRunning || appStarting} open={open} ask={ask === "end"} />
+      </div>
+    );
+    if (rows) return <PartRow label="Agent">{row}</PartRow>;
     // While one runs, a card like the app's: its title, then one row.
     return (
       <Card className="flex flex-col gap-0 py-0">
         <div className="flex min-h-12 items-center border-b border-border py-2">
           <CardTitle>{waiting ? "Agent, waiting for the app" : "Agent"}</CardTitle>
         </div>
-        <div className="flex flex-col gap-2 py-2.5">
-          <Holder slot={state.slot} />
-          <LeftoverHost state={state} />
-          {agent.error && <p className="m-0 text-[13px] text-destructive">{(agent.error as Error).message}</p>}
-          <Run running={state.running} noApp={!appRunning || appStarting} />
-        </div>
+        {row}
       </Card>
     );
+  }
+  const from: LastFrom | undefined = lastFrom ?? (last ? { session: last } : undefined);
+  const ready = state ? notReady(state, appRunning, appStarting) : null;
+  const canResume = !!from?.session.session_id && !from.session.cannot_resume;
+  if (state && from && canResume && resuming) {
+    const form = (
+      <ResumeForm
+        session={from.session}
+        ready={ready}
+        onDone={() => setResuming(false)}
+        path={from.path}
+        runsOn={from.runsOn ?? title(reached.pc)}
+      />
+    );
+    return (
+      <Card className="flex flex-col gap-3">
+        <div className="flex items-center gap-2">
+          <span aria-hidden className={cn("size-2 rounded-full", "bg-[var(--fibsem-pending-color)]")} />
+          <CardTitle>Resume the last session</CardTitle>
+        </div>
+        <Holder slot={state.slot} />
+        {from.reached ? <ReachedProvider value={{ ...reached, ...from.reached }}>{form}</ReachedProvider> : form}
+      </Card>
+    );
+  }
   return (
     <Card className="flex flex-col gap-3">
       <div className="flex items-center gap-2">
@@ -702,11 +787,25 @@ export function AgentCard({
       {state && (
         <>
           <Start state={state} appRunning={appRunning} appStarting={appStarting} defaults={defaults} />
-          {last && <LastSession session={last} ready={notReady(state, appRunning, appStarting)} />}
+          {from && (
+            <LastSession session={from.session} ready={ready} where={from.where} onResume={() => setResuming(true)} />
+          )}
         </>
       )}
     </Card>
   );
+}
+
+/** A last session from somewhere other than this computer's gateway. */
+export interface LastFrom {
+  session: Session;
+  /** Where it ran, in a few words (`LastSession`). */
+  where?: string;
+  /** What Run on shows while it is resumed. */
+  runsOn?: string;
+  /** Where it is resumed (`ResumeForm`), under `reached`'s prefix. */
+  path?: string;
+  reached?: Partial<Reached>;
 }
 
 /** The start form by itself, for a page that picks the instrument first
@@ -740,6 +839,7 @@ export function ResumeForm({
   onDone,
   path = "/gateway/agent/resume",
   noLevel,
+  runsOn,
 }: {
   session: Session;
   ready: string | null;
@@ -749,6 +849,9 @@ export function ResumeForm({
   /** Where the resume is asked: the gateway's own, or on the Hub's page the
    * Hub's route for a session that ran on the hub computer. */
   path?: string;
+  /** Shown as the start form is, the parts that carry on read only: where
+   * it runs, its playbook and its goal. */
+  runsOn?: string;
 }) {
   const api = useApi();
   const client = useQueryClient();
@@ -787,6 +890,18 @@ export function ResumeForm({
   return (
     <div className="flex flex-col gap-2.5 pt-2 sm:col-span-3">
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+        {runsOn && (
+          <>
+            <OwnLine>
+              <Field label="Run on">
+                <span className={cn(FIELD, "text-muted-foreground")}>{runsOn}</span>
+              </Field>
+            </OwnLine>
+            <Field label="Playbook">
+              <span className={cn(FIELD, "text-muted-foreground")}>{session.playbook ?? "None"}</span>
+            </Field>
+          </>
+        )}
         {!noLevel && (
           <Field label="Level">
             <select value={level} onChange={(event) => setLevel(event.target.value)} className={FIELD}>
@@ -810,7 +925,15 @@ export function ResumeForm({
           />
         </Field>
       </div>
-      <p className="m-0 text-xs text-muted-foreground">Carries on with the same playbook, goal and folder it had.</p>
+      {runsOn ? (
+        <Field label="Goal" wide>
+          <div className={cn(FIELD, "max-h-64 overflow-y-auto text-muted-foreground")}>
+            {session.goal ? <Prose text={session.goal} /> : "None given"}
+          </div>
+        </Field>
+      ) : (
+        <p className="m-0 text-xs text-muted-foreground">Carries on with the same playbook, goal and folder it had.</p>
+      )}
       {resume.error && (
         <p
           className={cn("m-0 text-[13px]", paired ? "text-[var(--fibsem-semantic-warning-color)]" : "text-destructive")}

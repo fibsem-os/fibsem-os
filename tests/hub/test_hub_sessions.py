@@ -586,3 +586,29 @@ def test_a_paired_device_server_is_started_and_stopped_through_the_hub(made, pag
         "Started the Device Server at 10.0.0.5:8765",
         "Stopped the Device Server at 10.0.0.5:8765",
     ]
+
+
+def test_the_agents_list_carries_each_session_s_name(made):
+    token_file = made.tmp / "operator-token.json"
+    token_file.write_text(json.dumps({"token": "operator-token"}))
+    auth = hub_auth(token_file, made.tmp / "hub-paired.json")
+    agents = made.agents()
+    _session(made.root, "s-scope", "Scope 1", 1)
+    agents.state = lambda: {
+        "limit": 2,
+        "agents": [
+            {"instrument": "Scope 1", "session_id": "s-scope", "state": "running"},
+            {"instrument": None, "session_id": "s-none", "state": "ended"},
+        ],
+    }
+    page = TestClient(
+        build_hub_app(made.hub, auth, agents=agents, history=made.history)
+    )
+    at = "/hub/sessions/s-scope/mark"
+    assert page.put(at, json={"title": "Grid 2"}, headers=OPERATOR).status_code == 200
+    rows = page.get("/hub/agents", headers=OPERATOR).json()["agents"]
+    # The sidebar shows the name a person gave, and nothing when none was given.
+    assert [(row["session_id"], row["title"]) for row in rows] == [
+        ("s-scope", "Grid 2"),
+        ("s-none", None),
+    ]

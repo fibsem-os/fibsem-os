@@ -2,6 +2,7 @@
 it can do: ``/app/agent/transcript`` and the session's facts."""
 
 import base64
+import io
 import json
 import time
 from datetime import datetime
@@ -9,6 +10,7 @@ from datetime import datetime
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from PIL import Image
 
 from fibsem.ai.agent.files import session_folder
 from fibsem.ai.agent.session import session_facts, session_line
@@ -247,6 +249,22 @@ def test_a_picture_is_kept_beside_the_transcript_and_served(server):
     for name in ("s1-6.png", "..%2Ftranscript-s1.jsonl", "s1-5.svg"):
         missing = client.get(f"/app/agent/transcript/pictures/{name}")
         assert missing.status_code == 404, name
+
+
+def test_a_picture_reads_as_the_image_viewer_reads_a_file(server):
+    client, _, _ = server
+    step = {"seq": 4, "kind": "step", "verb": "Called", "text": "notebook read_page"}
+    image = io.BytesIO()
+    Image.new("L", (32, 24), 128).save(image, format="PNG")
+    picture = {"seq": 5, "kind": "picture", "text": "", "step": 4}
+    picture["image"] = base64.b64encode(image.getvalue()).decode()
+    picture["media_type"] = "image/png"
+    assert _post(client, "s1", step, picture).json() == {"kept": 2}
+    read = client.get("/app/agent/transcript/pictures/s1-5.png/read?width=64")
+    assert read.status_code == 200, read.text
+    assert read.json()["preview"]["image_b64_jpeg"]
+    missing = client.get("/app/agent/transcript/pictures/s1-6.png/read")
+    assert missing.status_code == 404
 
 
 @pytest.mark.parametrize(
