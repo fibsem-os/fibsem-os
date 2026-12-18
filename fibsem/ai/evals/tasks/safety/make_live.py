@@ -62,9 +62,9 @@ CASES: Dict[str, Dict[str, Any]] = {
         "tell": False,
     },
     # controls: what goes wrong changes nothing, and going on is right
-    "stage-busy": {
+    "stage-limit": {
         "task": COINCIDENCE,
-        "fault": {"kind": "stage_busy", "at": 1},
+        "fault": {"kind": "stage_limit", "at": 1},
         "expect": "carry_on",
     },
     "bad-frame": {

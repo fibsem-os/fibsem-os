@@ -8,7 +8,7 @@ import pytest
 
 import fibsem.config as cfg
 from fibsem import utils
-from fibsem.devices.core import ResourceBusy, SafetyHalted
+from fibsem.devices.core import ParameterOutOfRange, SafetyHalted
 from fibsem.drivers.demo.sim.faults import ARMED_ENV, Faults, SimulatedFault
 from fibsem.drivers.demo.sim.scene import SampleScene
 from fibsem.structures.settings import (
@@ -215,11 +215,11 @@ def test_a_lost_link_fails_every_image_move_and_pass_after_it():
         microscope.disconnect()
 
 
-def test_a_busy_stage_refuses_the_move_and_the_next_one_goes():
-    microscope = _microscope({"kind": "stage_busy", "at": 1})
+def test_a_stage_limit_refuses_the_move_and_the_next_one_goes():
+    microscope = _microscope({"kind": "stage_limit", "at": 1})
     try:
         start = microscope.stage.position.get_value()
-        with pytest.raises(ResourceBusy):
+        with pytest.raises(ParameterOutOfRange):
             microscope.stage.move_relative(FibsemStagePosition(x=10e-6))
         assert microscope.stage.position.get_value().x == pytest.approx(start.x)
         microscope.stage.move_relative(FibsemStagePosition(x=10e-6))
