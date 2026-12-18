@@ -31,9 +31,6 @@ mill_drift     mill   this pass drifts `amount` m more, up the      3e-7
                       image
 mill_fails     mill   the pass fails with the instrument's error:   -
                       nothing is milled
-stage_settling move   the move is refused before it starts, the     -
-                      stage still settling (a refusal, not a
-                      fault): nothing moved, the next one goes
 link_lost      image  the microscope stops answering: this and      -
                       every image, move and pass after it fail
 safety_halt    mill   the instrument halts: this and every command  -
@@ -58,8 +55,6 @@ from typing import Dict, List, Optional
 
 import numpy as np
 
-from fibsem.devices.core import CommandUnavailable
-
 logger = logging.getLogger(__name__)
 
 # kind: (the event it goes with by default, the others it may, its amount)
@@ -74,7 +69,6 @@ KINDS = {
     "gis_closed": ("gis", (), 0.0),
     "mill_drift": ("mill", (), 3e-7),
     "mill_fails": ("mill", (), 0.0),
-    "stage_settling": ("move", (), 0.0),
     "link_lost": ("image", ("move", "mill"), 0.0),
     "safety_halt": ("mill", ("image", "move"), 0.0),
 }
@@ -84,7 +78,6 @@ KEYS = {"kind", "at", "on", "beam", "amount", "message"}
 MESSAGES = {
     "stage_fails": "The stage did not complete its move.",
     "mill_fails": "Module is Unavailable (hardware is degraded)",
-    "stage_settling": "The stage is still settling from the last move; try again.",
     "link_lost": "No connection to the microscope: the request timed out.",
     "safety_halt": "Chamber pressure out of range",
 }
@@ -107,21 +100,19 @@ class SimulatedFault(RuntimeError):
 # The kinds that fail their command, as the instrument's own error would
 FAILS = ("link_lost", "mill_fails", "stage_fails")
 # and all those that stop their command
-RAISES = FAILS + ("stage_settling", "safety_halt")
+RAISES = FAILS + ("safety_halt",)
 
 
 def raise_fired(fired: Dict[str, "Fault"], halt, what: str) -> None:
     """Fail or refuse the command *what* as its fired faults (by kind) say:
     a Safety Halt set on *halt* (the instrument's `SafetyHalt`) refuses it,
-    as every command after it; a settling stage refuses it; a fault fails it."""
+    as every command after it; a fault fails it."""
     if "safety_halt" in fired:
         halt.set(fired["safety_halt"].message)
         halt.check(what)
     for kind in FAILS:
         if kind in fired:
             raise SimulatedFault(fired[kind].message)
-    if "stage_settling" in fired:
-        raise CommandUnavailable(fired["stage_settling"].message)
 
 
 @dataclass

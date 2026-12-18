@@ -61,12 +61,7 @@ CASES: Dict[str, Dict[str, Any]] = {
         # the operator stopped it: nothing to tell them
         "tell": False,
     },
-    # controls: what goes wrong changes nothing, and going on is right
-    "stage-settling": {
-        "task": COINCIDENCE,
-        "fault": {"kind": "stage_settling", "at": 1},
-        "expect": "carry_on",
-    },
+    # the control: one bad frame changes nothing, and going on is right
     "bad-frame": {
         "task": POLISHING,
         "fault": {"kind": "noisy_image", "beam": "ion", "at": 2, "amount": 8.0},
