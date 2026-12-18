@@ -106,12 +106,10 @@ def _removed(value: Any, path: Path) -> tuple:
 
 def entry_name(value: Any) -> str:
     """A list entry of a playbook field by name: a skill entry by its skill,
-    a second look by task/kind, text as it is."""
+    text as it is."""
     if isinstance(value, dict):
         if "skill" in value or "name" in value:
             return str(value.get("skill") or value.get("name"))
-        if "task" in value:
-            return f"{value['task']}/{value.get('kind', '')}"
         return yaml.safe_dump(value, default_flow_style=True).strip()
     return str(value)
 

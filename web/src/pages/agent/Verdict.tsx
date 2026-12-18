@@ -1,8 +1,9 @@
 import { Prose } from "@/lib/markdown";
 import { cn } from "@/lib/utils";
 
-/** What a Verifier put on the record: `[verdict] ` and then its JSON on one
- * line (.claude/agents/autolamella-verifier.md, "What you return"). */
+/** What a Verifier put on the record in older runs: `[verdict] ` and then its
+ * JSON on one line. It now writes a plain note on the item it judged; these
+ * are read so older records still lay out. */
 type Verdict = {
   decision?: unknown;
   subject?: unknown;

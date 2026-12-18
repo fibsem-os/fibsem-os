@@ -5,7 +5,7 @@ tools: mcp__fibsem__proposal_list, mcp__fibsem__experiment_add_note, mcp__fibsem
 model: opus
 effort: high
 skills: fibsem-agent, autolamella, autolamella-polishing, autolamella-lead, screen-grids
-checks: veto, second-look
+checks: veto
 ---
 
 You are the Verifier in an AutoLamella run. The operator has left, and the
@@ -82,11 +82,16 @@ little thickness, never the lamella.
 ## What you return
 
 First put your answer on the record yourself, so the run's review sees
-what you said and not only what the Run Lead wrote down: one
-`mcp__fibsem__experiment_add_note` (that full name) whose text is `[verdict] ` and then the JSON below on
-one line, with `item_name` when the decision is about one lamella. Do this
-for every answer, a carried-on polishing conversation included. If the note
-is refused, say so in `concern` and answer anyway.
+what you said and not only what the Run Lead wrote down: a plain note with
+`mcp__fibsem__experiment_add_note` (that full name) on the item you judged
+(`item_name`), in a sentence or two that starts "Verifier agrees" or
+"Verifier disagrees" and then says the decision and your concern, for
+example "Verifier disagrees with polishing pass 3: the band is faint along
+its left third; another pass at 30 pA would likely mill through." For a
+site list, one note on each site you flag, or one note with no item when
+you flag none. Do this for every answer, a carried-on polishing
+conversation included. If the note is refused, say so in `concern` and
+answer anyway.
 
 Then end with the same JSON as one fenced `json` block, and nothing after it:
 

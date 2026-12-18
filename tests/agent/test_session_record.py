@@ -44,7 +44,7 @@ def test_the_conversation_is_the_session_s():
 def test_notes_and_the_run_are_the_experiment_s():
     assert not is_session_record(_record(NOTE, {"text": "[run_state] grid 1"}))
     assert not is_session_record(
-        _record(NOTE, note_record("[verdict] ok", item_id="i1", item_name="L1"))
+        _record(NOTE, note_record("Verifier agrees", item_id="i1", item_name="L1"))
     )
     assert not is_session_record(
         _record(ACTION, action_record("Stop the workflow", stops="workflow"))

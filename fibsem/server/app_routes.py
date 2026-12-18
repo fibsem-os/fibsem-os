@@ -16,7 +16,6 @@ import functools
 import gzip
 import inspect
 import json
-import logging
 import os
 from dataclasses import asdict
 from typing import (
@@ -1226,37 +1225,6 @@ def build_app_router(context: "AppContext", agent: AgentPart) -> APIRouter:
     return _served(router, context)
 
 
-_log = logging.getLogger(__name__)
-
-
-def _second_look_asked(context, looks, body: DecideBody, proposal_id: str):
-    """(item name, when it was asked) for a pending question one of *looks*
-    (the session playbook's ``second_look``) wants a second look on; None for
-    any other."""
-    item_id, task_name = body.item_id, body.task_name
-    try:
-        experiment = context._experiment
-        item = experiment.get_item_by_id(item_id) if experiment else None
-        if item is None or not looks:
-            return None
-        for proposal in item.current_proposals(task_name):
-            if not proposal.pending:
-                continue
-            if not any(look.wants(task_name, proposal.kind) for look in looks):
-                continue
-            if proposal_id and proposal.id != proposal_id:
-                continue
-            return item.name, proposal.created_at
-    except Exception:  # noqa: BLE001 - only a flag rests on it
-        _log.debug("could not read the proposal being decided", exc_info=True)
-    return None
-
-
-def _applied(result: Any) -> bool:
-    """Whether a decision was applied; a refusal was not, and is answered as it is."""
-    return not isinstance(result, Refusal) and bool(result.get("applied"))
-
-
 def build_app_control_router(context: "AppContext", agent: AgentPart) -> APIRouter:
     """Routes that act on the session rather than observe it.
 
@@ -1267,7 +1235,7 @@ def build_app_control_router(context: "AppContext", agent: AgentPart) -> APIRout
     router = _router()
 
     @router.post("/workflow/decide", response_model=Decided)
-    def decide(body: DecideBody, request: Request):
+    def decide(body: DecideBody):
         # The same function the operator's decision goes through, on the main thread, blocking
         # until applied. Item by id, never by name: names change.
         # What the decision is on: the proposal's own id, or -- from a caller
@@ -1285,11 +1253,6 @@ def build_app_control_router(context: "AppContext", agent: AgentPart) -> APIRout
         if body.outcome == "Rejected" and not body.reason.strip():
             raise _missing_field("A reject needs a reason; it is recorded on the item.")
         cited = agent.cited_evidence(context)
-        # The operator's decision, or one they approved, wants no second look.
-        call = current_call()
-        agents = call is not None and not call.approved
-        looks = agent.second_looks(request.app.state.auth) if agents else []
-        wanted = _second_look_asked(context, looks, body, proposal_id)
         result = context.decide(
             body.item_id,
             body.task_name,
@@ -1303,16 +1266,6 @@ def build_app_control_router(context: "AppContext", agent: AgentPart) -> APIRout
             patch=body.patch,
             **({"evidence": cited["evidence_id"]} if cited else {}),
         )
-        if wanted is not None and _applied(result):
-            # The playbook wants a second look before this; a decision made
-            # without one goes on the review list for the operator.
-            agent.flag_unchecked_decision(
-                request,
-                lambda: context.experiment_path,
-                wanted[0],
-                body.task_name,
-                wanted[1],
-            )
         return _answer_or_refusal(result)
 
     @router.post("/workflow/start", response_model=RunStarted)

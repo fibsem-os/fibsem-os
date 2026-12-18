@@ -90,12 +90,8 @@ def test_a_plain_run_writes_the_chain_unchanged_and_keeps_it_flat_too(
             ),
         ),
         (
-            {"remove": {"second_look": ["setup/alignment_area"], "skills": "all"}},
-            lambda p: (
-                [(s.task, s.kind) for s in p.second_look]
-                == [("setup", "site_placement")]
-                and "autolamella" not in p.skills
-            ),
+            {"remove": {"skills": "all"}},
+            lambda p: "autolamella" not in p.skills,
         ),
     ],
 )

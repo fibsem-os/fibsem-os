@@ -333,10 +333,9 @@ def test_a_playbooks_hook_is_checked_when_it_loads(tmp_path, lab, hook, why):
         playbooks.load("clash", root)
 
 
-def test_a_playbook_names_its_scores_and_second_looks(lab, checkout):
-    """What the review list scores and which decisions want a second look are
-    the agent's rules, so a playbook says them; one that extends it may
-    change a kind by name."""
+def test_a_playbook_names_its_scores(lab, checkout):
+    """What the review list scores is the agent's rules, so a playbook says
+    it; one that extends it may change a kind by name."""
     shipped = playbooks.load("autolamella", checkout)
     kinds = {k.name: k for k in shipped.scores}
     polishing = kinds["milling-polishing"]
@@ -362,12 +361,6 @@ def test_a_playbook_names_its_scores_and_second_looks(lab, checkout):
         "site-correlation",
         "milling-fm-check",
     ]
-    assert [(look.task, look.kind) for look in shipped.second_look] == [
-        ("setup", "alignment_area"),
-        ("setup", "site_placement"),
-    ]
-    assert shipped.second_look[0].wants("Setup Lamella Position", "alignment_area")
-    assert not shipped.second_look[0].wants("Rough Milling", "alignment_area")
     (lab / "mine.yaml").write_text(
         "extends: autolamella\nscores:\n  milling-polishing: "
         "{score: milling, label: Thin, item: lamella, on_fail: Why.}\n"
@@ -394,15 +387,19 @@ def test_a_playbook_names_its_scores_and_second_looks(lab, checkout):
         ("scores: {p: {label: L, item: x, on_fail: y}}", "needs its score"),
         ("scores: {p: {score: m, label: L, item: x, on_fail: y}}", "m-<part>"),
         ("scores: {m-p: {score: M, label: L, item: x, on_fail: y}}", "one lower case"),
-        ("second_look: [{task: setup, kind: placement}]", "kind 'placement'"),
-        ("second_look: [{task: '(', kind: alignment_area}]", "second_look task"),
-        ("second_look: [setup]", "is {task, kind}"),
     ],
 )
 def test_a_playbooks_review_rules_are_checked_when_it_loads(lab, checkout, text, why):
     (lab / "bad.yaml").write_text(text + "\n")
     with pytest.raises(playbooks.PlaybookError, match=re.escape(why)):
         playbooks.load("bad", checkout)
+
+
+def test_an_older_playbooks_second_look_is_read_and_left_unused(lab, checkout):
+    (lab / "old.yaml").write_text(
+        "extends: autolamella\nsecond_look: [{task: setup, kind: alignment_area}]\n"
+    )
+    assert playbooks.load("old", checkout).chain[-1] == "old"
 
 
 def test_an_autolamella_session_can_move_on_to_correlative_lamellae(lab, checkout):

@@ -20,7 +20,7 @@ keeps the subagent's answer, with ``verdict`` (agree or concern) and
 ``attention`` (true when someone should look) when it gave them. The call's
 line also carries ``call``, its id, which the operator's message to the run
 names, ``background`` when the lead carried on while it ran, and ``checks``,
-what the subagent's file says its answer is (``veto``, ``second-look``).
+what the subagent's file says its answer is (``veto``).
 
 A session resumed in a new ``fibsem-agent`` numbers its lines from 1 again, in
 the same file. Read back, each later run's numbers follow on from the run
@@ -43,7 +43,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse
 
 from fibsem.ai.agent.files import PICTURES, AgentFiles
-from fibsem.ai.agent.subagents import CHECKS
+from fibsem.ai.agent.subagents import CHECKS, RETIRED_CHECKS
 from fibsem.server.access.levels import AgentLevel
 from fibsem.server.agent import time_use
 from fibsem.server.auth import AuthConfig, refusal_error, require_level
@@ -162,10 +162,10 @@ def _entry(raw: Any, now: float) -> Dict[str, Any]:
     checks = raw.get("checks")
     if checks is not None:
         if not isinstance(checks, list) or not all(
-            isinstance(c, str) and c in CHECKS for c in checks
+            isinstance(c, str) and c in (*CHECKS, *RETIRED_CHECKS) for c in checks
         ):
             raise _invalid(f"checks is a list of {list(CHECKS)}.")
-        entry["checks"] = list(checks)
+        entry["checks"] = [c for c in checks if c in CHECKS]
     # brief: what an Agent call asked its subagent, for the run's card.
     brief = raw.get("brief")
     if brief is not None:

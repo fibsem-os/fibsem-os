@@ -204,8 +204,8 @@ function Message({ row, unread }: { row: RecentRow; unread?: [string, string, bo
   );
 }
 
-/** The agent's words, or a Verifier's `[verdict]` note laid out rather than
- * as its one line of JSON. */
+/** The agent's words, or an older run's Verifier `[verdict]` note laid out
+ * rather than as its one line of JSON. */
 function NoteText({ row }: { row: RecentRow }) {
   const look = "max-w-[72ch] text-[14px] leading-[1.6] text-[var(--fibsem-text-color)]";
   const verdict = row.kind === "note" ? verdictOf(row.text) : null;

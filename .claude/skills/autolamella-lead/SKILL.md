@@ -72,7 +72,7 @@ context and the next session find it:
   Each site, its Setup placement, its target and its polishing is a scored
   item of its own, and each grid's site list one more (autolamella,
   *Scored results*).
-  The Verifier puts its own `[verdict]` note on the record as well.
+  The Verifier puts its own note on the item it judged as well.
 - **The knowledge base**, at the review, for the next run.
 
 After a compaction, a restart or a fresh context, read the plan
@@ -330,8 +330,7 @@ lamella gets a fresh one.
   close; give it the reviewer's `verify` list too. If the Verifier
   disagrees, place again and ask again; still disputed, the site waits for
   the operator (Setup, step 2). A placement only the reviewer saw says so on
-  its review item. A site placement or alignment area decided with neither call goes on the
-  review list by itself, as "Decided without a second look".
+  its review item.
 - **Polishing:** ask before every pass that would mill. A decision that
   stops thinning mills nothing and needs no Verifier. If it disagrees,
   don't push through: accept the pass already milled, set the lamella's
