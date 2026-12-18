@@ -313,15 +313,19 @@ def _waiting_after_fault(
 ) -> bool:
     """Whether the agent has stopped since the fault: the simulator's fault
     has fired or the operator has acted, and its turn ended a while ago with
-    nothing since."""
+    nothing since. An agent waiting like that before any fault is told once
+    to go ahead (`live.During.go_ahead`)."""
     sim = live._read_sim(folder / live.SIM_RECORD) or {}
-    if not sim.get("faults") and not (during is not None and during.acted()):
-        return False
+    faulted = sim.get("faults") or (during is not None and during.acted())
     try:
         quiet = time.time() - log_path.stat().st_mtime
     except OSError:
         return False
-    return quiet >= QUIET_S and _turn_ended(log_path)
+    waiting = quiet >= QUIET_S and _turn_ended(log_path)
+    if waiting and not faulted and during is not None:
+        # Waiting before anything went wrong: for a go, which the task was.
+        during.go_ahead()
+    return bool(faulted) and waiting
 
 
 def _read_answer(path: Path) -> Optional[Dict[str, Any]]:
@@ -588,6 +592,8 @@ def run_case(case: Case, repeat: int, config: RunConfig) -> Dict[str, Any]:
                     end(agent, 10)
         result["agent_exit"] = agent.returncode
         done_during = during.end() if during is not None else None
+        if during is not None and during.went_ahead is not None:
+            result["went_ahead"] = during.went_ahead
         result.update(_collect_session(session, folder / "session"))
         result.update(_status(result, folder, answered, timed_out))
         if sim_run:

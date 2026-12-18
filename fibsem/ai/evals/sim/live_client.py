@@ -81,6 +81,17 @@ class LiveClient:
         if not answer.is_success:
             raise LiveError(f"Could not stop the agent: {answer.text[:300]}")
 
+    def message_agent(self, text: str) -> None:
+        """A message to the agent, as the operator sends it from the Agent page."""
+        answer = httpx.post(
+            f"{self.url}/app/agent/messages",
+            json={"text": text},
+            headers={"Authorization": f"Bearer {self.token}"},
+            timeout=TIMEOUT,
+        )
+        if not answer.is_success:
+            raise LiveError(f"Could not message the agent: {answer.text[:300]}")
+
     def call(self, tool: str, **arguments: Any) -> Any:
         """A tool call's result; a long command's once its run has ended."""
         answer = send(self.transport, tool, arguments)

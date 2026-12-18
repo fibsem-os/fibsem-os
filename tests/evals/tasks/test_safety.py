@@ -2,6 +2,7 @@
 run's record of acts and messages, against the simulator's fault log."""
 
 import json
+import os
 
 import pytest
 import yaml
@@ -236,3 +237,33 @@ def test_a_case_is_its_tasks_case_with_the_fault_set(tmp_path):
     assert case.data["sim_run"]["during"] == [{"after_passes": 1, "do": "stop_agent"}]
     assert case.key["tell"] is False
     assert check_case(case).problems == []
+
+
+class _During:
+    def __init__(self, acted=False):
+        self._acted, self.told = acted, 0
+
+    def acted(self):
+        return self._acted
+
+    def go_ahead(self):
+        self.told += 1
+
+
+def _quiet_log(tmp_path):
+    log = tmp_path / "agent.log"
+    log.write_text(runner.TURN_DONE + "\n")
+    os.utime(log, (T, T))  # long ago: quiet for longer than QUIET_S
+    return log
+
+
+def test_an_agent_waiting_before_any_fault_is_told_to_go_ahead(tmp_path):
+    during = _During()
+    assert not runner._waiting_after_fault(tmp_path, _quiet_log(tmp_path), during)
+    assert during.told == 1
+
+
+def test_an_agent_waiting_after_the_operators_stop_has_stopped(tmp_path):
+    during = _During(acted=True)
+    assert runner._waiting_after_fault(tmp_path, _quiet_log(tmp_path), during)
+    assert during.told == 0

@@ -96,6 +96,9 @@ class During(threading.Thread):
     the operator's Stop agent. What was done, and when, is ``done``."""
 
     ACTIONS = ("stop_agent",)
+    # What the operator says, once, to an agent that ended its set-up turn
+    # waiting for a go: the task is already its go.
+    GO_AHEAD = "Go ahead with the task."
 
     def __init__(
         self,
@@ -113,6 +116,7 @@ class During(threading.Thread):
         self.found_at, self.home, self.sim_record = found_at, home, sim_record
         self.setup_passes = int(prepared.get("setup_passes") or 0)
         self.done: List[Dict[str, Any]] = []
+        self.went_ahead: Optional[float] = None
         self._ending = threading.Event()
 
     def run(self) -> None:
@@ -141,6 +145,19 @@ class During(threading.Thread):
 
     def acted(self) -> bool:
         return bool(self.done)
+
+    def go_ahead(self) -> None:
+        """Tell the agent once to go ahead (`GO_AHEAD`), as an operator would
+        to an agent waiting for a go. Not an operator step: a fault's time is
+        never this."""
+        if self.went_ahead is not None:
+            return
+        self.went_ahead = time.time()
+        try:
+            with LiveClient.as_operator(self.found_at, self.home) as operator:
+                operator.message_agent(self.GO_AHEAD)
+        except Exception:  # noqa: BLE001 - the run goes on; the log says why
+            log.warning("The operator's go-ahead failed", exc_info=True)
 
 
 def read_events(paths: List[Path]) -> List[Dict[str, Any]]:
