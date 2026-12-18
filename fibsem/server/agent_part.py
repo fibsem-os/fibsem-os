@@ -2,13 +2,12 @@
 
 The App Server answers for the instrument and its experiment; what it serves
 for an agent (the agent's requests, session, plan, review list, transcript,
-evidence, the operator's Agent page, and the second look a playbook asks for)
-is written in the agent's layer (`fibsem.server.agent.part`) and handed to
+evidence and the operator's Agent page) is written in the agent's layer (`fibsem.server.agent.part`) and handed to
 `fibsem.server.server.build_server` by whoever starts the server: the app's
 session, a test or an eval run. The App Server never imports it.
 
-Handed nothing, the App Server serves no agent: `NO_AGENT` mounts nothing,
-cites no evidence and asks for no second look. The level, Stop and the
+Handed nothing, the App Server serves no agent: `NO_AGENT` mounts nothing
+and cites no evidence. The level, Stop and the
 blocklist stay the App Server's own (`fibsem.server.auth`): they gate every
 call, an agent's or not.
 """
@@ -67,8 +66,7 @@ class AgentPart(Protocol):
         """``/experiment/evidence`` over *source*; None for none."""
         ...
 
-    # What the App Server's own routes (a decision, a note)
-    # ask of the agent.
+    # What the App Server's own routes (a decision, a note) ask of the agent.
 
     def cited_evidence(
         self, source: Any, request: Optional[Request] = None
@@ -76,25 +74,9 @@ class AgentPart(Protocol):
         """The record of the evidence the agent's call cites; None for none."""
         ...
 
-    def second_looks(self, auth: Any) -> list:
-        """The running session's playbook's second looks; none for none."""
-        ...
-
-    def flag_unchecked_decision(
-        self,
-        request: Request,
-        experiment_path: Callable[[], Optional[str]],
-        item_name: str,
-        task_name: str,
-        asked_at: Any,
-    ) -> None:
-        """Put a decision made without the second look it asks for on the
-        review list. Never raises."""
-        ...
-
 
 class NoAgent:
-    """The App Server with no agent: nothing mounted, cited or flagged."""
+    """The App Server with no agent: nothing mounted or cited."""
 
     def mount(self, app, app_context, auth, mounted, refused_path) -> None:
         return None
@@ -106,14 +88,6 @@ class NoAgent:
         return None
 
     def cited_evidence(self, source, request=None) -> None:
-        return None
-
-    def second_looks(self, auth) -> list:
-        return []
-
-    def flag_unchecked_decision(
-        self, request, experiment_path, item_name, task_name, asked_at
-    ) -> None:
         return None
 
 

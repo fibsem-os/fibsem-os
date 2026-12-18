@@ -1,8 +1,7 @@
 """What a playbook says of the agent's review list: the kinds of result its
-runs are scored on (``scores``), and the decisions that want a second look
-(``second_look``). The agent's rules, kept in its playbook beside its hooks;
-the server reads them from the running session's playbook
-(`fibsem.server.agent.review`, `fibsem.server.agent.unchecked`).
+runs are scored on (``scores``). The agent's rules, kept in its playbook
+beside its hooks; the server reads them from the running session's playbook
+(`fibsem.server.agent.review`).
 
 In a playbook::
 
@@ -13,8 +12,6 @@ In a playbook::
         item: lamella                    # what one item of it scores
         on_fail: "Say why in the note: too thick, too thin, damaged."
         task_types: [MILL_POLISHING]     # a run of one makes an item due
-    second_look:
-      - {task: setup, kind: alignment_area}
 
 Each kind is one part of a score (``grid``, ``site``, ``milling``): its name
 is the score, a dash, and the part (``milling-polishing``), the same name the
@@ -24,16 +21,12 @@ A kind scored per grid says ``per_grid: true`` (its grid in ``about``); one
 due for every item new in the session says ``new_items: true``; one whose
 item's ``about`` names the item's grid says ``grid_in_about: true``. A kind
 with neither ``new_items`` nor ``task_types`` is never due: it counts only
-where the agent files it. A second look's
-``task`` is a pattern found in the task's name, case aside (as a hook's
-``arguments``), and ``kind`` the question's proposal kind.
+where the agent files it.
 """
 
 import re
 from dataclasses import dataclass
 from typing import Any, Dict, List, Sequence, Tuple
-
-from fibsem.workflows.proposals import PROPOSAL_KINDS
 
 SCORE_FIELDS = (
     "score",
@@ -50,7 +43,7 @@ _SCORE = re.compile(r"[a-z]+")
 
 
 class RuleError(ValueError):
-    """A playbook's scores or second looks that can't be used, in words."""
+    """A playbook's scores that can't be used, in words."""
 
 
 @dataclass(frozen=True)
@@ -102,18 +95,6 @@ class ScoreKind:
             "per_grid": self.per_grid,
             "grid_in_about": self.grid_in_about,
         }
-
-
-@dataclass(frozen=True)
-class SecondLook:
-    """A decision that wants a second look: a question of *kind* asked by a
-    task whose name *task* is found in, case aside, as a hook's arguments."""
-
-    task: str
-    kind: str
-
-    def wants(self, task_name: str, kind: str) -> bool:
-        return kind == self.kind and bool(re.search(self.task, task_name, re.I))
 
 
 def _texts(value: Any, key: str) -> Tuple[str, ...]:
@@ -169,31 +150,6 @@ def scores(value: Any) -> List[ScoreKind]:
                 task_types=_texts(entry.get("task_types"), "task_types"),
             )
         )
-    return found
-
-
-def second_looks(value: Any) -> List[SecondLook]:
-    """A playbook's ``second_look``, checked: a list of {task, kind}."""
-    if value is None:
-        return []
-    if not isinstance(value, list):
-        raise RuleError("second_look is a list of {task, kind}")
-    found = []
-    for entry in value:
-        if not isinstance(entry, dict) or set(entry) != {"task", "kind"}:
-            raise RuleError("each second_look is {task, kind}")
-        task, kind = entry["task"], entry["kind"]
-        if not isinstance(task, str) or not isinstance(kind, str) or not kind:
-            raise RuleError("a second_look's task and kind are text")
-        if kind not in PROPOSAL_KINDS:
-            raise RuleError(
-                f"second_look kind {kind!r} is one of {', '.join(PROPOSAL_KINDS)}"
-            )
-        try:
-            re.compile(task)
-        except re.error as error:
-            raise RuleError(f"second_look task {task!r}: {error}") from None
-        found.append(SecondLook(task, kind))
     return found
 
 

@@ -11,7 +11,6 @@
 - `customisation` and `library`: what the agent runs with: tools, skills,
   subagents and playbooks.
 - `record`: the evidence it keeps and its calls cite.
-- `unchecked`: a decision that asks for a second look, made with none.
 
 `part.agent_part` is all of it as the App Server takes it
 (`fibsem.server.agent_part`): handed to ``build_server`` when it starts,

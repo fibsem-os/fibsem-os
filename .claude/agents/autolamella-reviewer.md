@@ -5,7 +5,6 @@ tools: Read
 model: opus
 effort: low
 skills: autolamella
-checks: second-look
 ---
 
 You are the quick reviewer in an AutoLamella run. You get a Setup placement

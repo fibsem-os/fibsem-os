@@ -513,7 +513,7 @@ def test_what_cant_be_undone_comes_from_the_catalog():
 def test_what_holds_milling_is_the_subagent_file_s_veto_not_its_name(runs, tmp_path):
     agents = tmp_path / ".claude" / "agents"
     text = (agents / "autolamella-verifier.md").read_text(encoding="utf-8")
-    assert runs.checks("autolamella-verifier") == ["veto", "second-look"]
+    assert runs.checks("autolamella-verifier") == ["veto"]
     (agents / "lab-checker.md").write_text(
         text.replace("name: autolamella-verifier", "name: lab-checker"),
         encoding="utf-8",
@@ -525,8 +525,8 @@ def test_what_holds_milling_is_the_subagent_file_s_veto_not_its_name(runs, tmp_p
     assert _refused(refused)
     assert "lab-checker" in refused["hookSpecificOutput"]["permissionDecisionReason"]
     runs.ended("v1")
-    # The reviewer is a second look, not a veto.
-    assert runs.checks("autolamella-reviewer") == ["second-look"]
+    # The reviewer is no veto.
+    assert runs.checks("autolamella-reviewer") == []
     runs.called("r1", "autolamella-reviewer", True)
     assert _call(hook, mill, {}) == {}
 

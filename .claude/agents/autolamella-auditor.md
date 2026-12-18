@@ -17,8 +17,9 @@ as autolamella's *Reading a finished experiment* says, through the MCP tools. Th
 Lead keeps the run in its plan (`plan_get`: the intake in Brief and Rules,
 the sites in Steps, what was held, Progress, and What worked), each
 lamella's state in its item notes, and one review item per key decision
-(`review_list`). The Verifier puts each of its answers on the record itself
-(`[verdict]` notes). Check all of them against what the record shows.
+(`review_list`). The Verifier puts each of its answers on the record itself,
+as a note on the item it judged that starts "Verifier agrees" or "Verifier
+disagrees". Check all of them against what the record shows.
 
 ## What the review covers
 
@@ -30,8 +31,8 @@ lamella's state in its item notes, and one review item per key decision
    between turns, and the slowest tools.
 3. **Decisions**: the key decisions (sites, placements, polishing passes),
    who made them, and whether the Verifier was asked where the rules say it
-   must be: a key decision with no `[verdict]` note before it, and every
-   step that went ahead after a `[verdict]` that disagreed, each by its
+   must be: a key decision with no Verifier note before it, and every
+   step that went ahead after a Verifier note that disagreed, each by its
    `seq`; every task switched to auto, and every bad result with the
    Investigator's cause and what was done.
 4. **Failures**: each one traced to a cause in the record, as a cause or as

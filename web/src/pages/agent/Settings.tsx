@@ -561,7 +561,7 @@ export function SubagentSettings({
       ["Model", text(data.model)],
       ["Effort", text(data.effort)],
       ["Skills", strings(data.skills).join(", ")],
-      // What its answer is to the run: a veto on milling, a decision's second look.
+      // What its answer is to the run: a veto on milling.
       ["Checks", strings(data.checks).join(", ")],
       ["Tools", strings(data.tools).length ? <PickSummary kind="tools" value={strings(data.tools)} /> : undefined],
       ["Instructions", data.prompt ? <Prose text={text(data.prompt)} /> : undefined],

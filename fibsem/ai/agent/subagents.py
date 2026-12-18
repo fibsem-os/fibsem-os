@@ -31,11 +31,10 @@ CHECKS = {
     # A disagreement stops the work: while it runs in the background,
     # nothing mills until it answers (`background.wait_hook`).
     "veto": "nothing mills while it runs in the background",
-    # A call to it is the second look a decision that asks one gets; a
-    # decision made with none goes on the review list
-    # (`fibsem.server.agent.unchecked`).
-    "second-look": "a call to it is a decision's second look",
 }
+# Checks a subagent's file once could name, read and left unused so an older
+# lab subagent still loads.
+RETIRED_CHECKS = ("second-look",)
 # The CLI's tools a subagent may list besides the fibsem ones; the session's
 # own allow and deny lists still decide whether it gets them.
 BUILT_IN = tuple(code_mode.CODE_TOOLS) + ("Skill", "ToolSearch")
@@ -187,7 +186,9 @@ def check(
     if unknown:
         raise SubagentError(f"unknown setting(s) {', '.join(unknown)}")
     tools = names(data.get("tools"))
-    wrong = [c for c in names(data.get("checks")) if c not in CHECKS]
+    wrong = [
+        c for c in names(data.get("checks")) if c not in (*CHECKS, *RETIRED_CHECKS)
+    ]
     if wrong:
         raise SubagentError(
             f"no check {', '.join(wrong)}: checks is any of {', '.join(CHECKS)}"

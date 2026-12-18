@@ -93,7 +93,6 @@ const PART_NAMES: Record<string, string> = {
   reminders: "Reminders",
   rules: "Rules",
   scores: "Scored results",
-  second_look: "Second looks",
 };
 
 const ICON =
@@ -153,12 +152,11 @@ function dataOf(d: Draft, numbers: string[]): FileData {
 }
 
 /** A list entry of the loaded playbook by its name: a skill entry by its
- * skill, a reminder by when it is given, a second look by task/kind. */
+ * skill, a reminder by when it is given. */
 const named = (v: unknown): string => {
   if (typeof v !== "object" || !v) return String(v);
   const o = v as Record<string, unknown>;
   if (o.skill ?? o.name ?? o.when) return String(o.skill ?? o.name ?? o.when);
-  if (o.task) return `${o.task}/${o.kind ?? ""}`;
   return JSON.stringify(v);
 };
 

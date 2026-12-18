@@ -141,10 +141,3 @@ scores:
     item: lamella
     on_fail: "Say why in the note: too thick, too thin, target lost, damaged."
     task_types: [MILL_COINCIDENT]
-# The decisions that want a second look before the agent makes them: Setup's
-# alignment area, or its site placement (the point of interest and the area
-# together), which ends a placement. One made with no call to a
-# subagent whose file says it is one goes on the review list.
-second_look:
-  - {task: setup, kind: alignment_area}
-  - {task: setup, kind: site_placement}
