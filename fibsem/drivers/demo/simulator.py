@@ -18,6 +18,7 @@ from skimage.transform import resize
 
 from fibsem._timing import sim_sleep
 from fibsem.devices.fm import mount_transform_from_name
+from fibsem.drivers.demo.sim import faults as sim_faults
 from fibsem.drivers.demo.sim.optics import Optics
 from fibsem.drivers.demo.sim.scene import fm_channel_weights
 from fibsem.fm.microscope import (
@@ -982,8 +983,7 @@ class DemoSimulator:
     def _beam_faults(self, event: str, beam_type: BeamType) -> dict:
         """The sample's faults that fire on this image or milling pass, by
         kind (see sim_faults), with what they do to the beam done."""
-        scene = self.sample_scene
-        fired = {} if scene is None else scene.due(event, beam_type)
+        fired = self.faults_due(event, beam_type)
         if "beam_off" in fired:
             self.microscope._write_beam("on", False, beam_type)
             self._beams_down.add(beam_type)
@@ -992,6 +992,24 @@ class DemoSimulator:
             self.microscope._write_beam(
                 "current", current * fired["current_drop"].amount, beam_type
             )
+        sim_faults.raise_fired(
+            fired,
+            self.microscope.resources.safety_halt,
+            f"{beam_type.name.lower()}.{event}",
+        )
+        return fired
+
+    def faults_due(self, event: str, beam_type: Optional[BeamType] = None) -> dict:
+        """The sample's faults that fire on this event, by kind (see
+        sim_faults); the scene's record written when one fires, so a run
+        learns of it at once."""
+        scene = self.sample_scene
+        if scene is None:
+            return {}
+        before = len(scene.faults_fired())
+        fired = scene.due(event, beam_type)
+        if len(scene.faults_fired()) != before:
+            self.write_scene_record()
         return fired
 
     def _beam_down(self, beam_type: BeamType) -> bool:
