@@ -414,6 +414,10 @@ export type EvidenceAnswer = Narrow<
 /** One experiment in /app/experiment/recent. */
 export type ExperimentEntry = S["ExperimentEntry"];
 
+/** The session's log (`GET /app/log`): records newest last, and the `until`
+ * that reads the page before. */
+export type LogRead = S["LogRead"];
+export type LogRecord = S["LogRecord"];
 export type FileEntry = Narrow<S["FileEntry"], { kind: "folder" | "text" | "image" | "other" }>;
 
 export type FolderListing = Narrow<S["FolderListing"], { entries: FileEntry[] }>;

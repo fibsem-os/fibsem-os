@@ -12,11 +12,15 @@ import * as fmt from "@/lib/format";
 import { Markdown } from "@/lib/markdown";
 import type { Capabilities, FileEntry, FileRead, FolderListing } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { isSessionLog, LogView } from "./experiment/LogView";
 import { Replay } from "./experiment/Replay";
 import { Tabs } from "@/components/ui/tabs";
 import { ErrorLine, Reading } from "@/components/ui/status";
 
 const ICON = { folder: Folder, image: FileImage, text: FileText, other: FileIcon };
+
+// The experiment's event record, read on the Events page.
+const EVENTS_FILE = "events.jsonl";
 
 // TIFFs open in the image viewer; a PNG or JPEG is a picture, shown as it is, in colour.
 const viewable = (entry: FileEntry) => entry.kind === "image" && /\.tiff?$/i.test(entry.name);
@@ -96,10 +100,12 @@ function Metadata() {
  * through the folder's *images*; a text file's text. */
 export function FilePreview({ entry, images }: { entry: FileEntry; images: string[] }) {
   const [big, setBig] = useState(false);
+  // The log reads as lines through the log route; the events have their own page.
+  const special = isSessionLog(entry.path) || entry.path === EVENTS_FILE;
   const read = useQuery({
     queryKey: ["app/experiment/files", entry.path, "read"],
     queryFn: () => api<FileRead>(`/app/experiment/files/${encodePath(entry.path)}?width=1024`),
-    enabled: entry.kind === "image" || entry.kind === "text",
+    enabled: entry.kind === "image" || (entry.kind === "text" && !special),
   });
   const p = read.data?.preview;
   const fm = read.data?.summary?.fm;
@@ -115,6 +121,12 @@ export function FilePreview({ entry, images }: { entry: FileEntry; images: strin
       <div className="text-[12px] text-muted-foreground">
         {[fmt.bytes(entry.size), fmt.when(entry.modified)].filter(Boolean).join(" · ")}
       </div>
+      {isSessionLog(entry.path) && <LogView />}
+      {entry.path === EVENTS_FILE && (
+        <a className="text-[13px] text-link" href="/ui/events">
+          Read the experiment's events on the Events page
+        </a>
+      )}
       {read.isLoading && <Reading />}
       {read.error && <ErrorLine error={read.error} />}
       {p && (
