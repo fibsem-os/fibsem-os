@@ -18,7 +18,7 @@ def _make_experiment_dir(tmp_path):
     (exp_dir / "01-lam" / "Milling").mkdir(parents=True)
 
     home = os.path.expanduser("~")
-    (exp_dir / "logfile.log").write_text(f"path {home}/secret error boom")
+    (exp_dir / "logfile.jsonl").write_text(f"path {home}/secret error boom")
     (exp_dir / "experiment.yaml").write_text(f"path: {home}/secret\nname: exp")
     (exp_dir / "protocol.yaml").write_text("tasks: 4")
     (exp_dir / "01-lam" / "shot.png").write_bytes(b"PNGDATA")
@@ -60,7 +60,7 @@ def test_bundle_includes_selected_text_files_scrubbed(tmp_path):
 
     with zipfile.ZipFile(zip_path) as zf:
         names = zf.namelist()
-        log_name = next(n for n in names if n.endswith("logfile.log"))
+        log_name = next(n for n in names if n.endswith("logfile.jsonl"))
         log_text = zf.read(log_name).decode()
 
     assert any(n.endswith("experiment.yaml") for n in names)
@@ -455,7 +455,7 @@ def test_the_agent_log_goes_in_only_when_asked(this_pc):
         output_dir=str(this_pc),
     )
 
-    assert _read(zip_path, "agent/fibsem-agent.log") == "the agent said hello"
+    assert _read(zip_path, "agent/fibsem-agent.jsonl") == "the agent said hello"
 
 
 def test_this_pcs_records_can_be_left_out(this_pc):
@@ -505,7 +505,7 @@ def test_the_command_line_makes_a_bundle(this_pc, capsys):
     assert stopped.value.code == 0
 
     (bundle,) = out.glob("bug-report-fibsem-*.zip")
-    assert "AutoLamella-test/logfile.log" in _names(bundle)
+    assert "AutoLamella-test/logfile.jsonl" in _names(bundle)
     assert "it stopped" in _read(bundle, "report.md")
     assert str(bundle) in capsys.readouterr().out
 

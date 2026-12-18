@@ -1,5 +1,5 @@
-"""The JSON log beside each text log: the fields each line carries, where they
-come from, and the text log left as it was."""
+"""The JSON logs: the fields each line carries, where they come from, and the
+lines read as text."""
 
 import json
 import logging
@@ -17,7 +17,6 @@ from fibsem.util import app_log, log_fields
 def clean(monkeypatch):
     monkeypatch.setattr(log_fields, "_static", {})
     monkeypatch.setattr(log_fields, "_providers", {})
-    monkeypatch.setattr(log_fields, "enabled", lambda: True)
     root = logging.getLogger()
     before, level = list(root.handlers), root.level
     yield
@@ -104,11 +103,8 @@ def test_a_traceback_goes_under_exc(clean):
     assert line["msg"] == "failed"
 
 
-def test_the_experiment_log_gets_a_json_twin_and_its_text_is_unchanged(
-    clean, tmp_path, monkeypatch
-):
+def test_the_experiment_log_is_json_and_reads_as_text(clean, tmp_path, monkeypatch):
     monkeypatch.setattr(app_log, "_handler", None)
-    monkeypatch.setattr(app_log, "_json_handler", None)
     logfile = utils.configure_logging(path=tmp_path)
     with acting(AGENT), tagged("toolu_2"):
         logging.getLogger("fibsem.somewhere").info("moved the stage")
@@ -116,47 +112,51 @@ def test_the_experiment_log_gets_a_json_twin_and_its_text_is_unchanged(
     (line,) = [
         line for line in _lines(tmp_path / "logfile.jsonl") if "stage" in line["msg"]
     ]
-    text = (tmp_path / "logfile.log").read_text("utf-8")
+    text = list(log_fields.text_lines(logfile))
 
     assert line["msg"] == "moved the stage" and line["call_id"] == "toolu_2"
-    assert " — fibsem.somewhere — INFO — " in text and "toolu_2" not in text
-    assert logfile.endswith("logfile.log")
+    assert logfile.endswith("logfile.jsonl")
+    assert not (tmp_path / "logfile.log").exists()
+    assert any(
+        " — INFO — fibsem.somewhere — " in t and t.endswith(" — moved the stage")
+        for t in text
+    )
 
 
-def test_the_program_log_gets_one_too_named_by_program(clean, tmp_path, monkeypatch):
+def test_a_line_reads_as_text_with_its_traceback_and_a_cut_line_as_it_is(
+    tmp_path, capsys
+):
+    path = tmp_path / "logfile.jsonl"
+    whole = {
+        "ts": "2026-12-15T10:00:00.000+11:00",
+        "level": "ERROR",
+        "logger": "fibsem.milling",
+        "func": "run",
+        "line": 12,
+        "msg": "milling failed",
+        "exc": "Traceback ...\nValueError: bad",
+    }
+    path.write_text(json.dumps(whole) + '\n{"ts": "2026-12', encoding="utf-8")
+
+    assert log_fields.main([str(path)]) == 0
+
+    assert capsys.readouterr().out.splitlines() == [
+        "2026-12-15T10:00:00.000+11:00 — ERROR — fibsem.milling — run:12 — milling failed",
+        "Traceback ...",
+        "ValueError: bad",
+        '{"ts": "2026-12',
+    ]
+
+
+def test_the_program_log_is_named_by_program(clean, tmp_path, monkeypatch):
     monkeypatch.setattr(app_log.cfg, "LOG_PATH", str(tmp_path))
     monkeypatch.setattr(app_log, "_handler", None)
-    monkeypatch.setattr(app_log, "_json_handler", None)
     path = app_log.start("fibsem-test")
     logging.getLogger("fibsem.somewhere").info("connecting")
 
-    (line,) = [
-        line
-        for line in _lines(path.with_suffix(".jsonl"))
-        if line["msg"] == "connecting"
-    ]
+    (line,) = [line for line in _lines(path) if line["msg"] == "connecting"]
+    assert path.name == "fibsem-test.jsonl"
     assert line["program"] == "fibsem-test"
-
-
-def test_switched_off_there_is_no_json_file(clean, tmp_path, monkeypatch):
-    monkeypatch.setattr(log_fields, "enabled", lambda: False)
-    monkeypatch.setattr(app_log, "_handler", None)
-    monkeypatch.setattr(app_log, "_json_handler", None)
-    utils.configure_logging(path=tmp_path)
-    logging.getLogger("fibsem.somewhere").info("text only")
-
-    assert not (tmp_path / "logfile.jsonl").exists()
-
-
-def test_the_preference_is_on_by_default():
-    from fibsem.config import UserPreferences
-
-    assert UserPreferences().install.json_logs is True
-    assert UserPreferences.from_dict({}).install.json_logs is True
-    assert (
-        UserPreferences.from_dict({"install": {"json_logs": False}}).install.json_logs
-        is False
-    )
 
 
 def test_a_large_file_is_kept_as_the_older_one(tmp_path):

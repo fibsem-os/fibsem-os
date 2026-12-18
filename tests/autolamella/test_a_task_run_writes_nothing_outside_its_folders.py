@@ -47,7 +47,7 @@ EXPERIMENT_RECORDS = {
     "experiment.yaml",
     "experiment.summary.json",
     "events.jsonl",
-    "logfile.log",
+    "logfile.jsonl",
 }
 
 # What a lamella's folder holds for itself, beside its runs' folders, each

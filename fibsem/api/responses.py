@@ -702,6 +702,8 @@ class LogRead:
     level: Optional[str] = None
     truncated: Optional[bool] = None
     read_from: Optional[str] = None
+    # Given as until, reads the page of older lines before these.
+    older_until: Optional[str] = None
 
 
 @dataclass

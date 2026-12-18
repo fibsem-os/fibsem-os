@@ -922,12 +922,6 @@ export interface components {
         HTTPValidationError: {
             detail: components["schemas"]["ValidationError"][];
         };
-        /** @description POST /app/agent/handoff: a handoff note fibsem-agent keeps as the agent
-         *     starts a fresh context. */
-        HandoffBody: {
-            session_id: string;
-            text: string;
-        };
         /** @description POST /app/experiment/analysis/histogram: a saved image's values, on a
          *     plane and in a box when given. */
         HistogramBody: {
@@ -1437,6 +1431,7 @@ export interface components {
         };
         LogRead: {
             level: string | null;
+            older_until: string | null;
             read_from: string | null;
             records: components["schemas"]["LogRecord"][];
             since: string | null;

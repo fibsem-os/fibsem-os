@@ -693,11 +693,6 @@ class Harness:
         if note is None:
             return
         self._handoff.keep(note)
-        session_id = getattr(self._agent, "session_id", None)
-        if self._client is not None and session_id:
-            await asyncio.get_running_loop().run_in_executor(
-                None, handoff_mod.post, self._client, session_id, note.markdown()
-            )
 
     def _ceiling_line(self, lines: List[str]) -> Optional[str]:
         """The context's size, for a wake at a natural point past the
@@ -835,12 +830,6 @@ class Harness:
         )
         skills, read = self._skills_to_read()
         handoff.keep(note)
-        session_id = getattr(self._agent, "session_id", None)
-        kept = None
-        if self._client is not None and session_id:
-            kept = await asyncio.get_running_loop().run_in_executor(
-                None, handoff_mod.post, self._client, session_id, note.markdown()
-            )
         spent = self._spent_usd or 0.0
         try:
             conversation = await self._agent.new_context()
@@ -860,11 +849,7 @@ class Harness:
                 self._keep_context(conversation, spent)
             except Exception:  # noqa: BLE001 - the session goes on
                 log.debug("Keeping the new context failed.", exc_info=True)
-        where = (
-            f"{kept} in the session's folder on the App Server's PC"
-            if kept
-            else "handoff.md in the session's folder on the agent's PC"
-        )
+        where = "handoff.md in the session's folder on the agent's computer"
         handoff.started(note, skills, read, where)
         log.info(
             "Fresh context %d (conversation %s): the agent carries on from its "

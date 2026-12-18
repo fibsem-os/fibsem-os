@@ -72,13 +72,6 @@ def _handoff(kept=None, marks=None):
     )
 
 
-def _handoff_text(session):
-    with _http(session) as http:
-        answer = http.get("/app/agent/handoff")
-    assert answer.status_code == 200, answer.text
-    return answer.json()["text"]
-
-
 def test_a_reset_starts_a_new_conversation_when_the_turn_ends(session):
     """The tool queues it; the turn goes on to its end; the next turn is the
     fresh context's, with the note, the lines that came in around the reset,
@@ -158,9 +151,8 @@ def test_a_reset_starts_a_new_conversation_when_the_turn_ends(session):
     assert sent["during_turn"] in read and sent["during_reset"] in read
 
     # The note is kept beside the plan, and the chat shows where it started.
-    text = _handoff_text(session)
-    assert "## Handoff to context 2, " in text and "Start Setup on site 01." in text
-    assert "handoff-scripted.md in the session's folder on the App Server's PC" in fresh
+    assert "Start Setup on site 01." in kept[0]
+    assert "handoff.md in the session's folder on the agent's computer" in fresh
     with _http(session) as http:
         entries = http.get("/app/agent/transcript").json()["entries"]
     marker = [e for e in entries if e["kind"] == "context"]
@@ -205,14 +197,15 @@ def test_a_second_reset_keeps_the_first_note(session):
         return TurnEnd(cost_usd=0.5, session_id="scripted")
 
     agent = ResettingAgent(reply)
-    handoff = _handoff()
+    kept = []
+    handoff = _handoff(kept)
     running = _harness(session, agent, handoff=handoff)
     assert wait_for(lambda: len(agent.prompts) >= 3, timeout=30), "no third turn"
     assert running.stop() == 0
     assert len(agent.conversations) == 2
     assert agent.prompts[1].startswith(START) and "Step 1" in agent.prompts[1]
     assert agent.prompts[2].startswith(START) and "Step 2" in agent.prompts[2]
-    text = _handoff_text(session)
+    text = "".join(kept)
     first = text.index("## Handoff to context 2, ")
     second = text.index("## Handoff to context 3, ")
     assert first < second and text.index("Step 1") < text.index("Step 2")
@@ -513,24 +506,6 @@ def test_lines_held_for_a_digest_reach_the_fresh_context(session):
     assert "EVENT task_started 01-a Setup" in fresh
     assert "EVENT task_completed 01-a Setup" in fresh
     assert not policy.held
-
-
-def test_only_the_running_session_adds_handoff_notes(session):
-    with _http(session) as http:
-        note = {"session_id": "scripted", "text": "## Handoff to context 2"}
-        refused = http.post("/app/agent/handoff", json=note)
-        assert refused.status_code == 409, "no session is running"
-        assert refused.json()["detail"]["error_type"] == "not_running"
-        http.post("/app/agent/session", json={"session_id": "scripted"})
-        other = http.post(
-            "/app/agent/handoff", json={**note, "session_id": "someone-else"}
-        )
-        assert other.status_code == 409
-        kept = http.post("/app/agent/handoff", json=note)
-        assert kept.status_code == 200, kept.text
-        assert kept.json()["path"] == "handoff-scripted.md"
-        http.post("/app/agent/session", json={"session_id": "scripted", "ended": True})
-        assert http.post("/app/agent/handoff", json=note).status_code == 409
 
 
 def _result(data):

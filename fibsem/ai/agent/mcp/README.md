@@ -253,7 +253,7 @@ fibsem-agent
 - **Its session's folder.** Each session has one,
   `~/.fibsem/agent/sessions/<date>-<session id>/`, kept by a resume:
   `session.json` (what it runs with, and each run's start, exit code, reason
-  and spend) and `fibsem-agent.log`. A `stop` file there ends the run as
+  and spend) and `fibsem-agent.jsonl`, its log. A `stop` file there ends the run as
   Ctrl-C does, which is how the gateway and the hub stop an agent they started
   (`fibsem.ai.agent.manager`); `--session-id <uuid>` starts a new session
   with an id chosen beforehand.

@@ -13,7 +13,6 @@ from fibsem.util import app_log
 def log_folder(tmp_path, monkeypatch):
     monkeypatch.setattr(app_log.cfg, "LOG_PATH", str(tmp_path))
     monkeypatch.setattr(app_log, "_handler", None)
-    monkeypatch.setattr(app_log, "_json_handler", None)
     root = logging.getLogger()
     before, level = list(root.handlers), root.level
     yield tmp_path
@@ -35,7 +34,7 @@ def test_it_is_written_before_any_experiment(log_folder):
     path = app_log.start("fibsem-test")
     logging.getLogger("fibsem.somewhere").info("connecting to the microscope")
 
-    assert path == log_folder / "app" / "fibsem-test.log"
+    assert path == log_folder / "app" / "fibsem-test.jsonl"
     assert "connecting to the microscope" in _text(path)
 
 
@@ -56,7 +55,7 @@ def test_it_goes_on_after_an_experiment_log_is_set_up(log_folder, tmp_path):
     logging.getLogger("fibsem.somewhere").info("after the experiment opened")
 
     assert "after the experiment opened" in _text(path)
-    assert "after the experiment opened" in _text(experiment / "logfile.log")
+    assert "after the experiment opened" in _text(experiment / "logfile.jsonl")
 
 
 def test_a_handler_already_there_hears_what_it_heard_before(log_folder):
@@ -79,7 +78,7 @@ def test_a_handler_already_there_hears_what_it_heard_before(log_folder):
 
 
 def test_a_large_file_is_kept_as_the_older_one(log_folder, monkeypatch):
-    monkeypatch.setattr(app_log, "MAX_BYTES", 10)
+    monkeypatch.setattr(app_log.log_fields, "MAX_BYTES", 10)
     path = app_log.path_for("fibsem-test")
     path.parent.mkdir(parents=True)
     path.write_text("the last run's lines\n", encoding="utf-8")
@@ -87,7 +86,7 @@ def test_a_large_file_is_kept_as_the_older_one(log_folder, monkeypatch):
     app_log.start("fibsem-test")
     logging.getLogger("fibsem.somewhere").info("this run")
 
-    assert "the last run" in (path.parent / "fibsem-test.1.log").read_text("utf-8")
+    assert "the last run" in (path.parent / "fibsem-test.1.jsonl").read_text("utf-8")
     assert "the last run" not in _text(path)
 
 
@@ -110,4 +109,4 @@ def test_a_bug_report_includes_it(log_folder):
 
     members = bug_report._files_from_this_pc(bug_report.BugReportContent())
 
-    assert (str(path), "app-log/fibsem-test.log") in members
+    assert (str(path), "app-log/fibsem-test.jsonl") in members

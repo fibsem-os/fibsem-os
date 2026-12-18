@@ -14,9 +14,19 @@ from tests.run_state import stub_session
 T0 = datetime(2026, 10, 12, 9, 0, 0)
 
 
-def _line(time, level, message, name="root", where="run:10"):
-    stamp = time.strftime("%Y-%m-%d %H:%M:%S") + f",{time.microsecond // 1000:03d}"
-    return f"{stamp} — {name} — {level} — {where} — {message}\n"
+def _line(time, level, message, exc=None):
+    """One line of the JSON log (`fibsem.util.log_fields`)."""
+    line = {
+        "ts": time.isoformat(timespec="milliseconds") + "+11:00",
+        "level": level,
+        "logger": "root",
+        "func": "run",
+        "line": 10,
+        "msg": message,
+    }
+    if exc:
+        line["exc"] = exc
+    return json.dumps(line) + "\n"
 
 
 def _write_log(path, lines):
@@ -30,17 +40,18 @@ def _a_long_log(path, count=20000):
     for i in range(count):
         time = T0 + timedelta(seconds=i)
         if i % 1000 == 999:
-            lines.append(_line(time, "ERROR", f"failed {i}"))
-            lines.append("Traceback (most recent call last):\n")
-            lines.append(f'  File "x.py", line {i}, in run\n')
+            trace = (
+                f'Traceback (most recent call last):\n  File "x.py", line {i}, in run'
+            )
+            lines.append(_line(time, "ERROR", f"failed {i}", exc=trace))
         else:
             lines.append(_line(time, "INFO", f"step {i} " + "x" * 80))
     return _write_log(path, lines)
 
 
 def test_the_tail_is_the_latest_records(tmp_path):
-    log = _a_long_log(tmp_path / "logfile.log")
-    out = log_tail.read_log(log, lines=3)
+    log = _a_long_log(tmp_path / "logfile.jsonl")
+    out = log_tail.read_json_log(log, lines=3)
     assert out["records"][-1]["time"] == (T0 + timedelta(seconds=19999)).isoformat()
     assert len(out["records"]) == 3
     assert out["truncated"] is True
@@ -48,18 +59,44 @@ def test_the_tail_is_the_latest_records(tmp_path):
 
 def test_the_tail_reads_only_the_end_of_a_long_log(tmp_path, monkeypatch):
     monkeypatch.setattr(log_tail, "TAIL_BYTES", 50_000)
-    log = _a_long_log(tmp_path / "logfile.log")
-    out = log_tail.read_log(log, lines=2000)
-    # about 500 records fit in 50 kB; the read says where it started
-    assert 300 < len(out["records"]) < 700
+    log = _a_long_log(tmp_path / "logfile.jsonl")
+    out = log_tail.read_json_log(log, lines=2000)
+    # about 250 records fit in 50 kB; the read says where it started
+    assert 150 < len(out["records"]) < 400
     assert out["read_from"] == out["records"][0]["time"]
     assert out["truncated"] is False
 
 
+def test_older_until_pages_back_through_the_whole_log(tmp_path, monkeypatch):
+    monkeypatch.setattr(log_tail, "TAIL_BYTES", 50_000)
+    log = _a_long_log(tmp_path / "logfile.jsonl", count=3000)
+    seen, until, reads = set(), None, 0
+    while True:
+        out = log_tail.read_json_log(log, until=until, lines=400)
+        seen.update(r["time"] for r in out["records"])
+        reads += 1
+        if "older_until" not in out:
+            break
+        assert out["older_until"] == out["records"][0]["time"]
+        until = datetime.fromisoformat(out["older_until"])
+    # every record, a page at a time, the first page the tail
+    assert len(seen) == 3000
+    assert 8 <= reads <= 20
+
+
+def test_a_read_from_the_start_of_the_file_has_no_older_page(tmp_path):
+    log = _a_long_log(tmp_path / "logfile.jsonl", count=50)
+    assert "older_until" not in log_tail.read_json_log(log)
+    since = T0 + timedelta(seconds=10)
+    # within an asked window, a cut answer pages back toward its start
+    out = log_tail.read_json_log(log, since=since, lines=5)
+    assert out["older_until"] == out["records"][0]["time"]
+
+
 def test_a_window_deep_in_the_file(tmp_path):
-    log = _a_long_log(tmp_path / "logfile.log")
+    log = _a_long_log(tmp_path / "logfile.jsonl")
     since, until = T0 + timedelta(seconds=5000), T0 + timedelta(seconds=5009)
-    out = log_tail.read_log(log, since=since, until=until, lines=2000)
+    out = log_tail.read_json_log(log, since=since, until=until, lines=2000)
     times = [r["time"] for r in out["records"]]
     assert times[0] == since.isoformat()
     assert times[-1] == until.isoformat()
@@ -67,8 +104,8 @@ def test_a_window_deep_in_the_file(tmp_path):
 
 
 def test_level_keeps_errors_with_their_tracebacks(tmp_path):
-    log = _a_long_log(tmp_path / "logfile.log")
-    out = log_tail.read_log(
+    log = _a_long_log(tmp_path / "logfile.jsonl")
+    out = log_tail.read_json_log(
         log,
         since=T0 + timedelta(seconds=2990),
         until=T0 + timedelta(seconds=3010),
@@ -78,30 +115,20 @@ def test_level_keeps_errors_with_their_tracebacks(tmp_path):
     record = out["records"][0]
     assert record["level"] == "ERROR"
     assert record["text"].splitlines() == [
-        _line(T0 + timedelta(seconds=2999), "ERROR", "failed 2999").rstrip("\n"),
+        "root — run:10 — failed 2999",
         "Traceback (most recent call last):",
         '  File "x.py", line 2999, in run',
     ]
-
-
-def test_a_cp1252_line_still_parses(tmp_path):
-    log = tmp_path / "logfile.log"
-    log.write_bytes(
-        _line(T0, "INFO", "utf-8").encode("utf-8")
-        + _line(T0 + timedelta(seconds=1), "WARNING", "old install").encode("cp1252")
-    )
-    out = log_tail.read_log(log, level="WARNING")
-    assert [r["level"] for r in out["records"]] == ["WARNING"]
 
 
 def test_the_answer_is_capped_in_bytes(tmp_path, monkeypatch):
     monkeypatch.setattr(log_tail, "MAX_TEXT_BYTES", 2000)
     monkeypatch.setattr(log_tail, "MAX_RECORD_CHARS", 500)
     log = _write_log(
-        tmp_path / "logfile.log",
+        tmp_path / "logfile.jsonl",
         [_line(T0 + timedelta(seconds=i), "INFO", "y" * 1000) for i in range(10)],
     )
-    out = log_tail.read_log(log, lines=10)
+    out = log_tail.read_json_log(log, lines=10)
     assert out["truncated"] is True
     assert sum(len(r["text"]) for r in out["records"]) <= 2000
     assert out["records"][-1]["text"].endswith("…[cut]")
@@ -152,7 +179,7 @@ def host(tmp_path):
     host = stub_session()
     # the log route reads only the experiment's folder
     host.experiment = SimpleNamespace(path=tmp_path)
-    _a_long_log(tmp_path / "logfile.log", count=3000)
+    _a_long_log(tmp_path / "logfile.jsonl", count=3000)
     _write_events(tmp_path, [_event("task_started", 2995), _event("task_failed", 2999)])
     return host
 
@@ -184,7 +211,7 @@ def test_a_failed_runs_errors_over_http(client):
 def test_a_runs_log_defaults_to_info(client, host):
     # At DEBUG a run's window is mostly noise, and the cap keeps
     # its end. Given a level, the agent gets what it asked for.
-    log = host.experiment.path / "logfile.log"
+    log = host.experiment.path / "logfile.jsonl"
     with open(log, "a", encoding="utf-8") as f:
         f.write(_line(T0 + timedelta(seconds=2996), "DEBUG", "noise"))
     get = lambda **q: client.get("/app/log", params=q, headers=AUTH).json()  # noqa: E731
@@ -308,14 +335,14 @@ def test_the_json_log_keeps_the_lines_asked_for(tmp_path, keep, expected):
     assert _msgs(log_tail.read_json_log(log, keep=keep)) == expected
 
 
-def test_a_json_record_reads_as_the_text_log_s_and_says_who(tmp_path):
+def test_a_json_record_reads_as_text_and_says_who(tmp_path):
     log = _write_json_log(tmp_path / "logfile.jsonl")
     (record,) = log_tail.read_json_log(log, keep=log_tail.LogFilter(call_id="tu_2"))[
         "records"
     ]
     assert record["text"].splitlines()[0] == "fibsem.milling — run:10 — Milling failed"
     assert record["text"].splitlines()[-1] == "RuntimeError: Beam Blanked"
-    # The instrument's wall clock, as the text log's times are.
+    # The instrument's wall clock: the offset is dropped.
     assert record["time"] == (T0 + timedelta(seconds=4)).isoformat()
     assert (record["call_id"], record["actor"], record["agent"]) == (
         "tu_2",
@@ -364,14 +391,16 @@ def test_filters_over_http_read_the_json_log(client, host):
 
     body = get(call_id="tu_2").json()
     assert [r["agent"] for r in body["records"]] == ["autolamella-verifier"]
-    # A plain read is the text log's, and its records carry no empty fields.
+    # A line nobody marked carries no empty fields.
     plain = get(lines=1).json()["records"][0]
     assert set(plain) == {"time", "level", "text"}
     # A run's window narrows a filter too.
     assert get(task_id="run-1", match="milling").json()["records"] == []
 
 
-def test_a_filter_with_no_json_log_says_why(client):
-    answer = client.get("/app/log", params={"agent": "fibsem-worker"}, headers=AUTH)
-    assert answer.status_code == 404
-    assert "logfile.jsonl" in answer.json()["detail"]["message"]
+def test_an_experiment_with_no_log_has_no_records(client, host):
+    (host.experiment.path / "logfile.jsonl").unlink()
+    for params in ({}, {"agent": "fibsem-worker"}):
+        answer = client.get("/app/log", params=params, headers=AUTH)
+        assert answer.status_code == 200
+        assert answer.json()["records"] == []

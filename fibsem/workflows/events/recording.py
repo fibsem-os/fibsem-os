@@ -8,7 +8,7 @@ any server runs, and owns:
   open experiment's questions and decisions, and the task lifecycle hook
   (which the runner registers on every run);
 * an :class:`EventFileWriter` recording every event to ``events.jsonl`` beside
-  the experiment's ``logfile.log``.
+  the experiment's ``logfile.jsonl``.
 
 A workflow run records through the same recorder: the task manager finds the
 microscope's with :func:`recorder_for`, or makes one for the run when nothing

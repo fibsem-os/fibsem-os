@@ -250,21 +250,19 @@ def configure_logging(
     log_level=logging.DEBUG,
     _DEBUG: bool = False,
 ):
-    """Log to the terminal and to file simultaneously."""
-    logfile = os.path.join(path, f"{log_filename}.log")
+    """Log to the terminal and to the JSON log ``<log_filename>.jsonl`` in
+    *path* (`fibsem.util.log_fields`; read it as text with
+    ``python -m fibsem.util.log_fields``). Returns that file's path."""
+    logfile = os.path.join(path, f"{log_filename}{log_fields.SUFFIX}")
 
-    file_handler = log_fields.ClosedFileHandler(logfile, encoding="utf-8")
     stream_handler = logging.StreamHandler(sys.stdout)
     stream_handler.setLevel(logging.INFO if _DEBUG is False else logging.DEBUG)
-    # The same lines as JSON, beside the text log (fibsem.util.log_fields).
     json_handler = log_fields.json_handler(logfile)
 
     logging.basicConfig(
         format="%(asctime)s — %(name)s — %(levelname)s — %(funcName)s:%(lineno)d — %(message)s",
         level=log_level,
-        # Multiple handlers can be added to your logging configuration.
-        # By default log messages are appended to the file if it exists already
-        handlers=[file_handler, stream_handler]
+        handlers=[stream_handler]
         + ([json_handler] if json_handler is not None else []),
         force=True,
     )

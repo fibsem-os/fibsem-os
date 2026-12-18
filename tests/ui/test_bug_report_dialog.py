@@ -27,7 +27,7 @@ def _wait_for(qapp, done, seconds=10.0):
 def experiment(tmp_path):
     folder = tmp_path / "exp"
     folder.mkdir()
-    (folder / "logfile.log").write_text("it stopped")
+    (folder / "logfile.jsonl").write_text("it stopped")
     (folder / "events.jsonl").write_text('{"kind": "stop"}\n')
     return str(folder)
 

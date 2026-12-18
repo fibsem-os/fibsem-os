@@ -23,14 +23,13 @@ def fresh(tmp_path, monkeypatch):
     monkeypatch.setattr(diagnostics, "_told", {})
     monkeypatch.setattr(diagnostics, "_fault_file", None)
     monkeypatch.setattr(app_log, "_handler", None)
-    monkeypatch.setattr(app_log, "_json_handler", None)
     monkeypatch.setattr(sys, "excepthook", sys.excepthook)
     monkeypatch.setattr(threading, "excepthook", threading.excepthook)
     yield tmp_path
-    for kept in (app_log.handler(), app_log._json_handler):
-        if kept is not None:
-            logging.getLogger().removeHandler(kept)
-            kept.close()
+    kept = app_log.handler()
+    if kept is not None:
+        logging.getLogger().removeHandler(kept)
+        kept.close()
     faulthandler.disable()
     if diagnostics._fault_file is not None:
         diagnostics._fault_file.close()
@@ -208,5 +207,5 @@ def test_install_starts_the_program_log(fresh):
     logging.getLogger("fibsem.somewhere").warning("before any experiment")
     app_log.handler().flush()
 
-    text = (fresh / "app" / "test-app.log").read_text(encoding="utf-8")
+    text = (fresh / "app" / "test-app.jsonl").read_text(encoding="utf-8")
     assert "before any experiment" in text

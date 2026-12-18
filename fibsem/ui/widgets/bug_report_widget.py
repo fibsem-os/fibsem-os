@@ -129,7 +129,7 @@ class BugReportDialog(QDialog):
         data_layout = QVBoxLayout(data)
         data_layout.setContentsMargins(8, 8, 8, 8)
 
-        self.checkbox_logfile = QCheckBox("Log file (logfile.log)")
+        self.checkbox_logfile = QCheckBox("Log file (logfile.jsonl)")
         self.checkbox_experiment = QCheckBox("Experiment file (experiment.yaml)")
         self.checkbox_protocol = QCheckBox("Protocol file (protocol.yaml)")
         self.checkbox_events = QCheckBox("Event record (events.jsonl)")

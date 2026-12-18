@@ -41,7 +41,7 @@ log = logging.getLogger("fibsem.agent.manager")
 
 RECORD = "session.json"
 MANAGED = "manager.json"
-LOG = "fibsem-agent.log"
+LOG = "fibsem-agent.jsonl"
 # fibsem-agent's console: what it says before its log opens, such as a refusal.
 OUTPUT = "fibsem-agent-output.txt"
 STOP = "stop"
