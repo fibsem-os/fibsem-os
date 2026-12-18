@@ -5,16 +5,17 @@ Key edits go on the case's review log beside the settles, with the key as it
 was, so Undo covers both.
 """
 
+import functools
 import io
 import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 import yaml
 from PIL import Image
 
-from fibsem.ai.evals.core import folders, review, runner, visual
+from fibsem.ai.evals.core import folders, review, runner, scan, visual
 from fibsem.ai.evals.core.cases import (
     Case,
     _key_problems,
@@ -89,6 +90,12 @@ def listing(roots: Roots) -> List[Dict[str, Any]]:
                 # what else a search finds a case by
                 "experiment": (source.get("experiment") or {}).get("name") or "",
                 "item": (source.get("item") or {}).get("name") or "",
+                "instrument": case.data.get("instrument")
+                or (source.get("experiment") or {}).get("instrument")
+                or "",
+                "sample": case.data.get("sample")
+                or (source.get("experiment") or {}).get("sample")
+                or "",
             }
         )
     return rows
@@ -101,8 +108,7 @@ def _image_size(path: Path) -> Optional[List[int]]:
     if not path.is_file():
         return None
     if path.suffix.lower() in (".tif", ".tiff"):
-        image = visual._read_image(path)
-        return [int(image.shape[1]), int(image.shape[0])]
+        return visual.image_size(path)
     with Image.open(path) as image:
         return [image.width, image.height]
 
@@ -120,10 +126,16 @@ def _image_scale(path: Path) -> Optional[Dict[str, Any]]:
     pixel size."""
     if path.suffix.lower() not in (".tif", ".tiff") or not path.is_file():
         return None
+    return _scale_of(scan.stamp(path))
 
+
+@functools.lru_cache(maxsize=4096)
+def _scale_of(stamp: Tuple[str, int, int]) -> Optional[Dict[str, Any]]:
+    """`_image_scale` of the file *stamp* names, kept while it is unchanged."""
+    path = stamp[0]
     try:
-        pixel = image_pixel_size(str(path))
-        height, width = image_shape(str(path))
+        pixel = image_pixel_size(path)
+        height, width = image_shape(path)
     except Exception:  # noqa: BLE001 - an image without readable metadata
         return None
     if not pixel:
@@ -210,6 +222,8 @@ def editor(case: Case) -> Dict[str, Any]:
             "picture": _picture(case, inputs.get("fib_image")),
             "target_px": key.get("target_px"),
             "tolerance_um": key.get("tolerance_um") or coincidence_task.TOLERANCE_UM,
+            # x or y when the key scores that axis only, else both
+            "axis": key.get("axis"),
             "pixel_size_um": inputs.get("fib_pixel_size_um"),
         }
     if case.task == "milling-polishing-static":
@@ -336,29 +350,37 @@ def file_text(case: Case, rel: str) -> str:
 
 def _png(array: np.ndarray, mode: Optional[str] = None) -> bytes:
     buffer = io.BytesIO()
-    Image.fromarray(array, mode).save(buffer, format="PNG")
+    Image.fromarray(array, mode).save(buffer, format="PNG", compress_level=1)
     return buffer.getvalue()
 
 
-def image_png(case: Case, rel: str) -> bytes:
-    """One of the case's images as a PNG at most LARGEST px across; the page
+def image_png(case: Case, rel: str, most: int = LARGEST) -> bytes:
+    """One of the case's images as a PNG at most *most* px across (at most
+    LARGEST); the page
     stretches it over the image's own px. A grey image is filtered as the
     app's image views show it and stretched to its own range; a colour one is
     sent as drawn."""
     path = _inside(case, rel)
+    most = max(64, min(int(most), LARGEST))
+    return scan.picture(
+        ("case image", scan.stamp(path), most), lambda: _image_png(path, most)
+    )
+
+
+def _image_png(path: Path, most: int) -> bytes:
     if path.suffix.lower() not in (".tif", ".tiff"):
         with Image.open(path) as opened:
             if opened.mode not in ("L", "I", "I;16", "F"):
                 # a drawn picture (patterns, marks): its colours as they are
                 opened = opened.convert("RGB")
-                opened.thumbnail((LARGEST, LARGEST))
+                opened.thumbnail((most, most))
                 buffer = io.BytesIO()
-                opened.save(buffer, format="PNG")
+                opened.save(buffer, format="PNG", compress_level=1)
                 return buffer.getvalue()
             image = np.asarray(opened.convert("L"))
     else:
         image = visual._read_image(path)
-    image, _ = visual._shrink(visual.displayed(image), LARGEST)
+    image, _ = visual._shrink(visual.displayed(image), most)
     image = image.astype(np.float32)
     lo, hi = np.percentile(image, (0.5, 99.5))
     scaled = np.clip((image - lo) / max(hi - lo, 1e-9), 0, 1)
@@ -375,23 +397,35 @@ def _now() -> str:
 STATUSES = ("draft", "ready")
 
 
+def _todo_done(case: Case) -> Optional[Dict[str, Any]]:
+    """*case*'s key without its to-do status, or None when it isn't to do."""
+    if not str(case.key.get("status", "")).lower().startswith("todo"):
+        return None
+    return {k: v for k, v in case.key.items() if k != "status"}
+
+
 def set_status(case: Case, status: str, by: str = "") -> Case:
     """Mark the case draft or ready; ready only once it has a key with no
-    problems.
-    The old status goes on the review log so Undo puts it back."""
+    problems. Marking ready confirms a key still marked to do, as saving it
+    would. The old status (and key) go on the review log so Undo puts them
+    back."""
     if status not in STATUSES:
         raise CaseBookError(f"status {status!r} is not one of {', '.join(STATUSES)}")
     before = str(case.data.get("status") or "")
     if status == before:
         return case
+    keyed = _todo_done(case) if status == "ready" else None
     if status == "ready":
-        problems = check_case(case).problems
-        if case.status == "parked":
+        judged = case if keyed is None else Case(case.path, {**case.data, "key": keyed})
+        problems = check_case(judged).problems
+        if judged.status == "parked":
             problems.insert(0, "it is parked")
-        elif case.status == "unkeyed":
+        elif judged.status == "unkeyed":
             problems.insert(0, "it has no key yet")
         if problems:
             raise CaseBookError("not ready: " + "; ".join(problems))
+    if keyed is not None:
+        review._write_key(case, keyed)
     review._write_status(case, status)
     review._log(
         case,
@@ -403,6 +437,7 @@ def set_status(case: Case, status: str, by: str = "") -> Case:
             "by": by,
             "status_before": before,
             "status": status,
+            **({"key_before": case.key} if keyed is not None else {}),
         },
     )
     return load_case(case.path)

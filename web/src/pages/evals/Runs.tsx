@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { duration } from "@/lib/format";
@@ -166,7 +166,12 @@ function AllRuns({ compare, open }: { compare: (runs: EvalRun[]) => void; open: 
         </Button>
         <NewRun open={starting} close={() => setStarting(false)} />
       </header>
-      <Running />
+      <Running
+        open={(name) => {
+          const run = all.find((r) => r.folder === name);
+          if (run) open(run);
+        }}
+      />
       {runs.isError && (
         <p className="px-4 text-[13px] text-destructive">
           No eval server here. Start it with: python -m fibsem.ai.evals serve
@@ -225,8 +230,8 @@ function AllRuns({ compare, open }: { compare: (runs: EvalRun[]) => void; open: 
                 </td>
                 <td className="py-1.5 pr-3 text-right tabular-nums">${r.spent_usd.toFixed(2)}</td>
                 <td className="py-1.5 pr-3 text-right tabular-nums">{duration(r.seconds)}</td>
-                <td className="py-1.5 text-[11px] text-[var(--fibsem-warn-color)]">
-                  {r.key_changed > 0 && `${r.key_changed} rescored`}
+                <td className="py-1.5 text-[11px] text-[var(--fibsem-warn-color)]" onClick={(e) => e.stopPropagation()}>
+                  {r.key_changed > 0 && <SaveRescored run={r.id} count={r.key_changed} />}
                 </td>
               </tr>
             ))}
@@ -235,7 +240,7 @@ function AllRuns({ compare, open }: { compare: (runs: EvalRun[]) => void; open: 
       )}
       <p className="px-4 py-3 text-[12px] text-muted-foreground">
         Pass is on the keys as they are now. Rescored: a key changed after the run, so its saved answers were scored
-        again.
+        again; Save writes those scores into the run's results, keeping the old ones beside them.
       </p>
     </div>
   );
@@ -400,6 +405,7 @@ interface CompareSetup {
   cases: CompareCase[];
 }
 
+// A difference from the baseline's pass rate this big (in %) is coloured.
 const BIG = 25;
 const rowKey = (t: { task: string | null; tier: string }) => `${t.task ?? "?"} · ${t.tier}`;
 
@@ -415,9 +421,12 @@ function Compare({ runs, open }: { runs: EvalRun[]; open: (run: EvalRun, caseId:
   });
   const [tier, setTier] = useState("");
   const [picked, setPicked] = useState<{ setup: string; row: string } | null>(null);
+  const [baseName, setBaseName] = useState<string | null>(null);
   if (!runs.length)
     return <p className="p-4 text-[13px] text-muted-foreground">Tick runs on All runs, then Compare runs.</p>;
-  const setups = found.data?.setups ?? [];
+  const foundSetups = found.data?.setups ?? [];
+  // The baseline is shown first; any other column's name makes it the baseline.
+  const setups = [...foundSetups.filter((s) => s.name === baseName), ...foundSetups.filter((s) => s.name !== baseName)];
   const tiers = [...new Set(setups.flatMap((s) => s.tasks.map((t) => t.tier)))].sort();
   const rows = [...new Set(setups.flatMap((s) => s.tasks.filter((t) => !tier || t.tier === tier).map(rowKey)))].sort();
   const hitsOf = (s: CompareSetup, row: string) => s.tasks.find((t) => rowKey(t) === row);
@@ -445,7 +454,17 @@ function Compare({ runs, open }: { runs: EvalRun[]; open: (run: EvalRun, caseId:
               <th className="py-1 pr-3 font-normal">Task</th>
               {setups.map((s, n) => (
                 <th key={s.name} className="py-1 pr-3 font-normal">
-                  <div className="text-foreground">{setupText(s.setup)}</div>
+                  {n === 0 ? (
+                    <div className="text-foreground">{setupText(s.setup)}</div>
+                  ) : (
+                    <button
+                      onClick={() => setBaseName(s.name)}
+                      title="Make this the baseline"
+                      className="cursor-pointer border-0 bg-transparent p-0 text-left text-[12px] text-foreground hover:underline"
+                    >
+                      {setupText(s.setup)}
+                    </button>
+                  )}
                   <div className="font-mono text-[11px]">
                     {n === 0 && "baseline · "}
                     {s.setup.commit ?? "?"}
@@ -493,7 +512,7 @@ function Compare({ runs, open }: { runs: EvalRun[]; open: (run: EvalRun, caseId:
                           {diff != null && (
                             <span
                               className={cn(
-                                "w-12 text-right text-[11px] tabular-nums",
+                                "w-14 text-right text-[11px] tabular-nums",
                                 Math.abs(diff) >= BIG
                                   ? diff > 0
                                     ? "text-link"
@@ -501,8 +520,8 @@ function Compare({ runs, open }: { runs: EvalRun[]; open: (run: EvalRun, caseId:
                                   : "text-muted-foreground",
                               )}
                             >
-                              {diff > 0 ? "+" : ""}
-                              {diff} pts
+                              ({diff > 0 ? "+" : ""}
+                              {diff}%)
                             </span>
                           )}
                         </button>
@@ -534,7 +553,8 @@ function Compare({ runs, open }: { runs: EvalRun[]; open: (run: EvalRun, caseId:
         />
       )}
       <p className="m-0 text-[12px] text-muted-foreground">
-        Pass is on the keys as they are now. Differences of {BIG} points or more are coloured.
+        Pass is on the keys as they are now. Hits/runs, with (±X%) the pass rate's difference from the baseline's (the
+        first column); {BIG}% or more is coloured. Click another column's name to make it the baseline.
       </p>
     </div>
   );
@@ -586,5 +606,30 @@ function CaseDots({
         ))}
       </div>
     </section>
+  );
+}
+
+// A run's scores on today's keys, written into its results (the old scores
+// kept under `rescored`), so the files hold what the page shows.
+function SaveRescored({ run, count }: { run: string; count: number }) {
+  const client = useQueryClient();
+  const save = useMutation({
+    mutationFn: () => call<{ saved: number }>(`/evals/results/${encodeURIComponent(run)}/rescore`, {}),
+    onSuccess: () => client.invalidateQueries({ queryKey: ["evals-all-runs"] }),
+  });
+  return (
+    <span className="flex items-center gap-1.5 whitespace-nowrap">
+      {count} rescored
+      <Button
+        variant="ghost"
+        className="h-auto px-1.5 py-0.5 text-[11px]"
+        disabled={save.isPending}
+        title="Write the scores on today's keys into this run's results"
+        onClick={() => save.mutate()}
+      >
+        Save
+      </Button>
+      {save.error && <span className="text-destructive">{save.error.message}</span>}
+    </span>
   );
 }

@@ -12,7 +12,7 @@ from fibsem.ai.evals.core.visual import (
     _figure,
     _input,
     _legend,
-    _read_image,
+    _read_shown,
     _show,
     _shrink,
 )
@@ -129,7 +129,7 @@ def _nearest(case: Case, at, cells, tolerance: float) -> Optional[int]:
 def draw_site_selection(case: Case, runs: List[Run]):
     from matplotlib.patches import Ellipse
 
-    image, step = _shrink(_read_image(_input(case, "overview")))
+    image, step = _shrink(_read_shown(_input(case, "overview")))
     fig, ax = _figure(12, 5.5)
     h, w = image.shape
     _show(ax, image, extent=(0, w * step, h * step, 0))

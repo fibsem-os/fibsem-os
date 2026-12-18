@@ -16,7 +16,7 @@ from fibsem.ai.evals.core.visual import (
     _input,
     _legend,
     _mark_points,
-    _read_image,
+    _read_shown,
     _show,
     log,
 )
@@ -64,7 +64,7 @@ def draw_correlation(case: Case, runs: List[Run]):
     """The FM stack (when it can be read) beside the FIB image: the key's
     target and fiducials in green, each repeat's in its colour, fiducial
     pairs numbered alike on both sides."""
-    fib = _read_image(_input(case, "fib_image"))
+    fib = _read_shown(_input(case, "fib_image"))
     key = case.key
     fm = None
     if case.data.get("inputs", {}).get("fm_stack"):

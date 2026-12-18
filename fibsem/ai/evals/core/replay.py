@@ -91,7 +91,7 @@ def _text(kind: str, p: Dict[str, Any]) -> str:
 
 def _thumb(path: Path) -> Optional[str]:
     try:
-        image = visual._read_image(path)
+        image = visual._read_shown(path)
     except Exception as exc:  # a missing or odd image does not stop the page
         logger.debug("replay: could not read %s: %s", path, exc)
         return None

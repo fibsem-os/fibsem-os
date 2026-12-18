@@ -351,6 +351,7 @@ def build(ablation: Ablation, home: Path, checkout: Path, keep: Path) -> Dict[st
     (keep / FLAT).write_text(flat, encoding="utf-8")
     record: Dict[str, Any] = {
         "mode": loaded.session.mode or "files",
+        "fibsem_tools": loaded.session.fibsem_tools or "all",
         "playbook_hash": loaded.hash,
         "files": files,
         "flat": f"{KEPT}/{FLAT}",
@@ -459,6 +460,7 @@ def options(playbook: str, checkout: Path) -> Dict[str, Any]:
         # harness's own default
         "now": {
             "knowledge": "on",
+            "fibsem_tools": "all",
             **playbooks.load(
                 playbook, checkout, lab=Path("/nonexistent")
             ).session.as_dict(),
@@ -466,6 +468,7 @@ def options(playbook: str, checkout: Path) -> Dict[str, Any]:
         "session": {
             "mode": list(playbooks.MODES),
             "knowledge": list(playbooks.KNOWLEDGE),
+            "fibsem_tools": list(playbooks.FIBSEM_TOOLS),
             "numbers": [k for k in playbooks.NUMBERS],
         },
     }

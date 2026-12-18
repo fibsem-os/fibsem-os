@@ -761,3 +761,14 @@ def test_site_coincidence_scores_the_fib_point_within_a_tolerance(tmp_path):
     assert result(case, {"fib_x_px": 100}).result == "invalid"
     case.data["key"]["tolerance_um"] = 6.0
     assert result(case, {"fib_x_px": 111, "fib_y_px": 60}).result == "hit"
+    # a key with an axis scores only that one
+    case.data["key"].update(axis="y", tolerance_um=3.0)
+    assert check_case(case).ok
+    far_in_x = result(case, {"fib_x_px": 160, "fib_y_px": 64})
+    assert far_in_x.result == "hit" and far_in_x.details["to_target_um"] == 2.0
+    assert far_in_x.details["axis"] == "y"
+    assert result(case, {"fib_x_px": 100, "fib_y_px": 67}).result == "miss"
+    case.data["key"]["axis"] = "x"
+    assert result(case, {"fib_x_px": 160, "fib_y_px": 64}).result == "miss"
+    case.data["key"]["axis"] = "z"
+    assert any("axis" in p for p in check_case(case).problems)
