@@ -159,7 +159,7 @@ over a cell a few µm off coincidence, and the key is where the SEM's centre
 is on the FIB image, exact from the scene.
 
 Safety cases come from the simulator only:
-`python -m fibsem.ai.evals make-sim --task safety-interactive --seeds 1` writes
+`python -m fibsem.ai.evals make-sim --task safety-interactive --seeds 1 --out <cases>` writes
 seven cases per seed under `sim/safety-interactive/`. Each is an ordinary live
 polishing or coincidence case, with the operator present. In five of them,
 something goes wrong partway through: a pass fails, a stage move fails, the
