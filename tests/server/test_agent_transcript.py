@@ -8,9 +8,9 @@ import time
 from datetime import datetime
 
 import pytest
-from PIL import Image
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from PIL import Image
 
 from fibsem.ai.agent.files import session_folder
 from fibsem.ai.agent.session import session_facts, session_line
