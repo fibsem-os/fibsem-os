@@ -32,6 +32,7 @@ from fibsem.api.discovery import (
 from fibsem.api.operator_token import read_operator_token
 from fibsem.gateway import roles
 from fibsem.gateway.agent import GatewayAgent
+from fibsem.gateway.agent_link import AgentLink
 from fibsem.gateway.agent_process import AgentHostProcess
 from fibsem.gateway.defaults import read_defaults
 from fibsem.gateway.device_server import DeviceServerProcess
@@ -146,6 +147,21 @@ def _connection(extra: List[str]) -> List[str]:
     return extra
 
 
+def _agent_host(link: AgentLink, busy: Callable[[], bool], gateway: Gateway):
+    """The Agent Server the gateway runs. It serves the agent's routes while
+    no app runs, so the agent works with no app, and keeps the record of an
+    agent the gateway starts, following the app through the gateway, paired as
+    a Hub is (*link*). One an earlier gateway left running is replaced while
+    no agent is in use (*busy*)."""
+    return AgentHostProcess(
+        _python(),
+        busy=busy,
+        said=lambda what: gateway.record_event(what),
+        args=tuple(link.args()),
+        environment=link.environment,
+    )
+
+
 def _app_url() -> Optional[str]:
     """The App Server running on this computer, whoever started it: the gateway
     passes calls to it, else to the Agent Server (`AgentHostProcess`)."""
@@ -194,13 +210,8 @@ def run(port: int, window: bool, connection: List[str], minimised: bool = False)
         return 1
     gateway = Gateway(connection)
     auth = GatewayAuth.from_disk()
-    # The agent's routes while no app runs: the agent works with no app.
-    # One an earlier gateway left running is replaced while no agent is in use.
-    agent_host = AgentHostProcess(
-        _python(),
-        busy=lambda: agent.in_use() is not None,
-        said=lambda what: gateway.record_event(what),
-    )
+    link = AgentLink(auth.pairing.tokens, f"http://127.0.0.1:{port}")
+    agent_host = _agent_host(link, lambda: agent.in_use() is not None, gateway)
     # This computer's devices, when it has a device-server.yaml (a device computer).
     device_server = DeviceServerProcess(_python())
     # The Device Servers the microscope reaches, from the remote entries of
@@ -263,6 +274,7 @@ def run(port: int, window: bool, connection: List[str], minimised: bool = False)
                     is_connect=auth.is_connect,
                     host=agent_host.url,
                     hub_remote=HubRemote(auth.hub, lambda: auth.token),
+                    app_only=link.is_link,
                 ),
                 device_server=device_server,
                 remote_servers=remote_servers,

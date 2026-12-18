@@ -1086,13 +1086,48 @@ def test_start_with_no_app_runs_on_the_agent_host_and_moves_to_the_app(
     assert state.agent_host
     assert app.levels == [(HOST_URL, "assist")]
     assert until(lambda: _record(tmp_path).get("args"), agent)
-    assert _record(tmp_path)["args"][-2:] == ["--url", "http://127.0.0.1:8010"]
+    assert _record(tmp_path)["args"][-4:] == [
+        "--url",
+        "http://127.0.0.1:8010",
+        "--host",
+        "http://127.0.0.1:8010/agent-server",
+    ]
     # The app answers: it gets the level the agent runs at, and nothing restarts.
     _levels_on(app, monkeypatch, "assist")
     app.up, app.pid, gateway.mode = True, 2, RUNNING
     agent._follow_level()
     assert app.levels == [(HOST_URL, "assist"), (URL, "assist")]
     assert len(_record(tmp_path)["runs"]) == 1
+    agent.end("operator", "page")
+
+
+def test_an_agent_keeps_its_record_on_the_agent_server_the_gateway_runs(made, tmp_path):
+    agent, _, _ = made(host=Host(), own_url="http://127.0.0.1:8010")
+    state = agent.start("default", None, "assist", "operator", "page")
+    # Its record goes to the gateway's Agent Server, reached through the
+    # gateway with the token it is paired with, which nobody writes down.
+    assert state.running["record_at"] == "host"
+    assert until(lambda: _record(tmp_path).get("args"), agent)
+    assert _record(tmp_path)["args"][-2:] == [
+        "--host",
+        "http://127.0.0.1:8010/agent-server",
+    ]
+    assert "FIBSEM_HOST_TOKEN" not in json.dumps(_record(tmp_path))
+    session_id = state.running["session_id"]
+    agent.end("operator", "page")
+    # Resumed, it keeps it there.
+    agent.resume(session_id, "assist", "operator", "page")
+    managed = read_json(folders(tmp_path / "sessions")[0] / MANAGED)
+    assert managed["about"]["record_at"] == "host"
+    agent.end("operator", "page")
+
+
+def test_with_no_agent_server_an_agent_keeps_its_record_at_the_app(made, tmp_path):
+    agent, _, _ = made(own_url="http://127.0.0.1:8010")
+    state = agent.start("default", None, "assist", "operator", "page")
+    assert "record_at" not in state.running
+    assert until(lambda: _record(tmp_path).get("args"), agent)
+    assert "--host" not in _record(tmp_path)["args"]
     agent.end("operator", "page")
 
 

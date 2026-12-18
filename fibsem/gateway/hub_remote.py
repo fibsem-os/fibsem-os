@@ -31,7 +31,7 @@ from urllib.parse import unquote
 
 from fibsem import config
 from fibsem.server.access.levels import AgentLevel
-from fibsem.server.pairing import SWITCH_MODES
+from fibsem.server.pairing import STOP_AGENT, SWITCH_MODES
 
 logger = logging.getLogger(__name__)
 
@@ -55,6 +55,7 @@ _READ = re.compile(
     r"|microscope/(?:devices|services)(?:/.*)?)$"
 )
 LEVEL = ("PUT", "/app/agent/level")
+STOPPED = "Stopped the agent"
 _ACTS = (
     ("POST", re.compile(r"^/app/agent/messages$"), "Messaged the agent"),
     (
@@ -63,7 +64,7 @@ _ACTS = (
         "Interrupted the agent for a message",
     ),
     ("POST", re.compile(r"^/app/agent/review/[^/]+/answer$"), "Answered the agent"),
-    ("POST", re.compile(r"^/app/agent/stop$"), "Stopped the agent"),
+    ("POST", re.compile(r"^/app/agent/stop$"), STOPPED),
 )
 
 
@@ -153,14 +154,20 @@ class HubRemote:
                     "devices. This is read at the microscope computer.",
                 )
             return False
-        if act_name(method, path) is None:
+        did = act_name(method, path)
+        grants = tuple(getattr(hub, "grants", ()) or ())
+        if did == STOPPED and STOP_AGENT in grants:
+            # Stop only takes the agent down: this computer's own Agent
+            # Server presses it whatever a Hub may do.
+            return False
+        if did is None:
             raise HubRefused(
                 403,
                 "not_from_a_hub",
                 "A Hub may message the agent, answer it, stop it and change its "
                 "level. This is done at the microscope computer.",
             )
-        if SWITCH_MODES not in tuple(getattr(hub, "grants", ()) or ()):
+        if SWITCH_MODES not in grants:
             raise HubRefused(
                 403,
                 "no_grant",

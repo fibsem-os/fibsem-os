@@ -17,7 +17,8 @@ import { QuickSearch } from "@/shell/QuickSearch";
 import { Rail } from "@/shell/Rail";
 import { Settings } from "@/shell/Settings";
 import { TopLine } from "@/shell/TopLine";
-import { forgotten, getToken, loadToken, onTokenChange, setApiBase } from "@/lib/api";
+import { forgotten, getToken, loadToken, onTokenChange, setAgentBase, setApiBase } from "@/lib/api";
+import { AGENT_SERVER_PREFIX, useRecordAt } from "@/pages/agent/Cards";
 import { useEventLoop } from "@/lib/events";
 import { useAgentReleased, useVolume } from "@/lib/experiment";
 import { type Page, usePage, useSettingsPath } from "@/lib/route";
@@ -114,5 +115,14 @@ function Paired() {
   if (location.pathname.startsWith("/ui/hub")) return <HubPage key={token} />;
   // AutoLamella's simple mode: its own page, with no rail.
   if (location.pathname.startsWith("/ui/simple")) return <SimplePage key={token} />;
-  return <Shell key={token} />;
+  return <OwnShell key={token} />;
+}
+
+/** The app's pages, with the agent's own calls sent to the gateway's Agent
+ * Server while the agent it runs keeps its record there. */
+function OwnShell() {
+  const recordAt = useRecordAt();
+  if (recordAt === undefined) return null;
+  setAgentBase(recordAt === "host" ? AGENT_SERVER_PREFIX : null);
+  return <Shell key={recordAt ?? "app"} />;
 }

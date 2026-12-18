@@ -41,13 +41,15 @@ from fibsem.ai.agent.manager import (
     sessions_dir,
 )
 from fibsem.api.discovery import read_discovery_file
-from fibsem.api.report import MAX_GOAL
+from fibsem.api.report import MAX_GOAL, RECORD_ELSEWHERE
+from fibsem.client.transport import HOST_TOKEN_ENV
 from fibsem.gateway import records
 from fibsem.gateway import slot as slot_mod
 from fibsem.gateway.gateway import RUNNING, Gateway, GatewayRefused
 from fibsem.gateway.health import STARTING
 from fibsem.gateway.host import call_host
 from fibsem.gateway.hub_agent import HubAgents
+from fibsem.gateway.passthrough import HOST_PREFIX
 from fibsem.keystore import stored_secret
 from fibsem.server.access.levels import AGENT_LISTENING_S, AgentLevel
 from fibsem.server.pairing import AGENT, PairedTokens
@@ -531,6 +533,7 @@ class GatewayAgent:
                     self._unpair()
                     raise
             args = ["--playbook", playbook, "--url", self._own_url or url]
+            args += self._keeps_record(env)
             if budget_usd is not None:
                 args += ["--max-budget-usd", f"{float(budget_usd):g}"]
             about = {
@@ -542,6 +545,7 @@ class GatewayAgent:
                 "via": via,
                 "budget_usd": budget_usd,
                 "app_pid": self._server_pid(),
+                **({"record_at": RECORD_ELSEWHERE} if "--host" in args else {}),
             }
             try:
                 started = self._manager.start(
@@ -607,6 +611,10 @@ class GatewayAgent:
                 "--url",
                 self._own_url or url,
             ]
+            # One that kept its record on the Agent Server keeps it there;
+            # one from before keeps it where it ran.
+            if started.get("record_at") == RECORD_ELSEWHERE:
+                args += self._keeps_record(env)
             cwd = record.get("cwd")
             if mode in ("code", "files"):
                 # Its own work/ is the flag alone; any other folder is named.
@@ -631,6 +639,7 @@ class GatewayAgent:
                 "budget_usd": budget_usd,
                 "resumed": True,
                 "app_pid": self._server_pid(),
+                **({"record_at": RECORD_ELSEWHERE} if "--host" in args else {}),
             }
             try:
                 self._manager.resume(
@@ -1000,6 +1009,17 @@ class GatewayAgent:
         if seen is None or time.monotonic() - seen[0] > KEY_KEPT_S:
             seen = self._key_seen = (time.monotonic(), bool(self._api_key()))
         return seen[1]
+
+    def _keeps_record(self, env: Dict[str, str]) -> List[str]:
+        """``--host`` for an agent that keeps its record on this computer's
+        Agent Server (`fibsem.gateway.passthrough.HOST_PREFIX`), reached
+        through the gateway with the token *env* pairs it with: the Agent Server
+        reads the same paired file. None while the gateway runs no Agent
+        Server."""
+        if self._own_url is None or self._host() is None:
+            return []
+        env[HOST_TOKEN_ENV] = env["FIBSEM_SERVER_TOKEN"]
+        return ["--host", f"{self._own_url}{HOST_PREFIX}"]
 
     def _pair(self) -> Dict[str, str]:
         """A fresh agent token, replacing any agent paired before, and the
