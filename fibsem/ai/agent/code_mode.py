@@ -48,7 +48,8 @@ playbook names, and code mode's shell, \
 Read, Write, Edit, Glob and Grep, which work in {work} only, in a sandbox with no \
 network: code can't reach the App Server or the web, so the mcp__fibsem__* \
 tools are the only way to the microscope and its data. \
-{fetch}Run Python \
+{fetch}Your subagents get the same shell and folder, \
+so a brief may ask one for code. Run Python \
 with {python}: it has fibsem and what fibsem-agent's environment has. You \
 can't install anything: say what you are missing. Write code to a file in \
 {work} and run that file, not python -c, and run commands from {work} \
@@ -61,6 +62,24 @@ playbook names, and Read, Write, Edit, Glob and Grep, which work in {work} \
 only. There is no shell and no web: you can't run code. Where a skill shows \
 curl, python or a script, use the matching mcp__fibsem__ tool, or say what \
 you can't do.{fetch_read}
+"""
+# Put on the copy of every subagent, in code mode only
+# (`subagents.fit_to_mode`): its file's own instructions never say how the
+# session runs.
+SUBAGENT_HEADING = "## Code in this session"
+SUBAGENT_PROMPT = """\
+{heading}
+
+You have a shell and Read, Write, Edit, Glob and Grep in {work}, in a sandbox \
+with no network: the mcp__fibsem__ tools are still your only way to the \
+microscope and its data, and experiment_fetch_file saves a file under fetched/ \
+for your code. Where a measurement, or a look across many images or crops, is \
+easier in code than in calls, write it. Run Python with {python}: it has \
+fibsem and what fibsem-agent's environment has, and you can't install \
+anything. Other agents work in {work} at the same time: keep your files in a \
+folder of your own, agents/<your job>/, write code to a file there and run \
+it from {work}, without cd and not python -c. Your answer gives what the \
+code found and an image of it by path, not the code.
 """
 # What the fibsem MCP server adds: its experiment's files and record. Left out
 # when the session has no fibsem server (an agent host's own servers).
@@ -281,6 +300,13 @@ def prompt(
     if given is not None and given.sites and code:
         text += SITES_PROMPT.format(sites=", ".join(given.sites))
     return text + (EXPERIMENT_PROMPT if fibsem else "") + PROMPT
+
+
+def subagent_prompt(work: Path) -> str:
+    """What a subagent with the shell is told about it (`SUBAGENT_PROMPT`)."""
+    return SUBAGENT_PROMPT.format(
+        heading=SUBAGENT_HEADING, work=work, python=sys.executable
+    )
 
 
 def tools(code: bool = True) -> List[str]:
