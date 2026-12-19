@@ -1,11 +1,25 @@
 """Milling fields in the device Parameter's vocabulary: SI limits and a Display."""
 
+from dataclasses import dataclass
+
 import pytest
 
+from fibsem.milling.base import MillingStrategyConfig
 from fibsem.milling.properties import distance_param
 from fibsem.milling.strategy.coincidence import CoincidenceMillingStrategyConfig
-from fibsem.milling.strategy.overtilt import OvertiltTrenchMillingConfig
-from fibsem.structures.params import RangeLimit
+from fibsem.structures.params import Display, RangeLimit, param
+
+
+@dataclass
+class _ExampleConfig(MillingStrategyConfig):
+    """A config with one advanced field and one area, to read their metadata."""
+
+    tuning: bool = param(
+        False, doc="An advanced field.", display=Display("Tuning", advanced=True)
+    )
+    area: float = param(
+        1e-6, unit="m²", doc="An area.", display=Display("Area", scale=1e12, unit="µm²")
+    )
 
 
 def test_a_distance_is_metres_shown_in_microns():
@@ -20,7 +34,7 @@ def test_hidden_and_advanced_come_from_the_display():
     """The strategy lists read the field specs, where a Display's flags land."""
     config = CoincidenceMillingStrategyConfig()
     assert "bbox" in config._hidden_attributes
-    assert "secret_parameter" in OvertiltTrenchMillingConfig().advanced_attributes
+    assert "tuning" in _ExampleConfig().advanced_attributes
 
 
 def test_whole_number_fields_are_typed_as_ints():
@@ -32,6 +46,6 @@ def test_whole_number_fields_are_typed_as_ints():
 
 
 def test_an_area_is_shown_in_square_microns():
-    area = OvertiltTrenchMillingConfig.params["area_parameter"]
+    area = _ExampleConfig.params["area"]
     assert area.scale == pytest.approx(1e12)
     assert area.suffix == "µm²"
