@@ -399,6 +399,10 @@ class HubAgents:
                     return key
         return None
 
+    def running(self, session_id: str) -> bool:
+        """Whether the agent of session *session_id* runs on this computer."""
+        return self._key(session_id) is not None
+
     def _address(self, session_id: str) -> str:
         url = self._url() if self._url is not None else ""
         return f"{url.rstrip('/')}{AGENT_SERVERS_AT}/{session_id}"

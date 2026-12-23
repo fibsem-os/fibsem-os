@@ -35,7 +35,8 @@ from fibsem.gateway.main import pythonw
 from fibsem.hub.agents import HubAgents, stored_key
 from fibsem.hub.history import HubHistory
 from fibsem.hub.hub import Hub
-from fibsem.hub.server import ADMIN, build_hub_app, hub_auth
+from fibsem.hub.schedules import Schedules
+from fibsem.hub.server import ADMIN, build_hub_app, build_schedules_router, hub_auth
 from fibsem.hub.simulator import Simulator
 from fibsem.server.uvicorn_server import Server
 from fibsem.tools.apps import HUB
@@ -124,6 +125,12 @@ def _stop_on_signals(stopping: threading.Event) -> None:
             logger.debug("No handler for %s.", name, exc_info=True)
 
 
+def _with_schedules(app, schedules: Schedules, auth):
+    """*app* with the schedules' routes (`build_schedules_router`)."""
+    app.include_router(build_schedules_router(schedules, auth))
+    return app
+
+
 def run(port: int, window: bool = True, minimised: bool = False) -> int:
     import uvicorn
 
@@ -146,6 +153,7 @@ def run(port: int, window: bool = True, minimised: bool = False) -> int:
         url=lambda: f"http://127.0.0.1:{port}",
     )
     simulator = Simulator(hub)
+    schedules = Schedules(hub, agents, history)
     stopping = threading.Event()
     # The window sets *has_window* once up; the shortcut sets *bring_forward*.
     has_window = threading.Event()
@@ -158,7 +166,13 @@ def run(port: int, window: bool = True, minimised: bool = False) -> int:
 
     server = Server(
         uvicorn.Config(
-            build_hub_app(hub, auth, stopping.set, agents, simulator, history, on_show),
+            _with_schedules(
+                build_hub_app(
+                    hub, auth, stopping.set, agents, simulator, history, on_show
+                ),
+                schedules,
+                auth,
+            ),
             host="127.0.0.1",
             port=port,
             log_level="warning",
@@ -175,6 +189,7 @@ def run(port: int, window: bool = True, minimised: bool = False) -> int:
     )
     hub.start()
     agents.start_keeping()
+    schedules.start()
     _stop_on_signals(stopping)
     print(f"Hub at http://127.0.0.1:{port}. Its page: agent-hub open")
     try:
@@ -196,6 +211,7 @@ def run(port: int, window: bool = True, minimised: bool = False) -> int:
     except KeyboardInterrupt:
         pass
     finally:
+        schedules.stop()
         # Before the tunnels close: each slot is given back through one.
         agents.stop()
         simulator.stop()
