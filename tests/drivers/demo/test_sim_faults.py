@@ -8,7 +8,8 @@ import pytest
 
 import fibsem.config as cfg
 from fibsem import utils
-from fibsem.drivers.demo.sim.faults import Faults, SimulatedFault
+from fibsem.devices.core import SafetyHalted
+from fibsem.drivers.demo.sim.faults import ARMED_ENV, Faults, SimulatedFault
 from fibsem.drivers.demo.sim.scene import SampleScene
 from fibsem.structures.settings import (
     BeamType,
@@ -181,3 +182,57 @@ def test_a_valve_that_does_not_open_lays_nothing_down():
         assert not gis.opened.get_value()
     finally:
         microscope.disconnect()
+
+
+def test_a_pass_fails_with_the_instruments_words_and_mills_nothing():
+    microscope = _microscope({"kind": "mill_fails", "at": 2})
+    try:
+        scene = microscope._connection.sample_scene
+        _mill(microscope)
+        with pytest.raises(SimulatedFault, match="Module is Unavailable"):
+            _mill(microscope)
+        assert len(scene.mill_passes) == 1
+        fired = scene.faults_fired()
+        assert fired[0]["message"] == "Module is Unavailable (hardware is degraded)"
+    finally:
+        microscope.disconnect()
+
+
+def test_a_lost_link_fails_every_image_move_and_pass_after_it():
+    microscope = _microscope({"kind": "link_lost", "at": 2})
+    try:
+        _image(microscope)
+        for _ in range(2):
+            with pytest.raises(SimulatedFault, match="No connection"):
+                _image(microscope)
+        with pytest.raises(SimulatedFault, match="No connection"):
+            microscope.stage.move_relative(FibsemStagePosition(x=10e-6))
+        with pytest.raises(SimulatedFault, match="No connection"):
+            _mill(microscope)
+        # logged once, when it began
+        assert len(microscope._connection.sample_scene.faults_fired()) == 1
+    finally:
+        microscope.disconnect()
+
+
+def test_a_safety_halt_refuses_its_pass_and_what_comes_after():
+    microscope = _microscope({"kind": "safety_halt", "at": 1})
+    try:
+        with pytest.raises(SafetyHalted, match="Chamber pressure"):
+            _mill(microscope)
+        assert (
+            microscope.resources.safety_halt.reason == "Chamber pressure out of range"
+        )
+        with pytest.raises(SafetyHalted):
+            microscope.stage.move_relative(FibsemStagePosition(x=10e-6))
+    finally:
+        microscope.disconnect()
+
+
+def test_nothing_counts_until_the_armed_file_is_made(tmp_path, monkeypatch):
+    armed = tmp_path / "armed"
+    monkeypatch.setenv(ARMED_ENV, str(armed))
+    faults = Faults([{"kind": "stage_fails", "at": 1}])
+    assert faults.due("move") == []
+    armed.touch()
+    assert [f.kind for f in faults.due("move")] == ["stage_fails"]

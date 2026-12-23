@@ -55,7 +55,7 @@ from fibsem.devices.stage import (
     flip_stage_device_at_pose,
     flip_stage_poses,
 )
-from fibsem.drivers.demo.sim.faults import SimulatedFault
+from fibsem.drivers.demo.sim.faults import RAISES, raise_fired
 from fibsem.drivers.demo.simulator import (
     BINNING_VALUES,
     EMISSION_WAVELENGTHS,
@@ -502,11 +502,12 @@ class DemoStage(Stage):
         logger.debug({"msg": "move_stage_relative", "position": delta.to_dict()})
 
     def _moved(self, before: FibsemStagePosition) -> None:
-        scene = _sample_scene(self.parent)
-        fired = {} if scene is None else scene.due("move")
-        if "stage_fails" in fired:
+        due = getattr(getattr(self.parent, "_connection", None), "faults_due", None)
+        fired = {} if due is None else due("move")
+        if any(kind in fired for kind in RAISES):
+            # refused or failed: the stage where it was
             self.sim_position = before
-            raise SimulatedFault("The stage did not complete its move.")
+            raise_fired(fired, self.safety_halt, f"{self.name}.move")
         if "stage_off" in fired:
             self.sim_fault_offset += fired["stage_off"].amount
         if self.sim_error is None:

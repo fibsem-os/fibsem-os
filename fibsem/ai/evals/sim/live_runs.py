@@ -6,6 +6,8 @@ import importlib
 import json
 import logging
 import sys
+import threading
+import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -25,6 +27,29 @@ TASK_ENV = "FIBSEM_EVAL_TASK"
 CASE_ENV = "FIBSEM_EVAL_CASE"
 # The agent's review list in its session folder (``review-<session>.jsonl``)
 REVIEW_PREFIX = "review-"
+# The file the runner makes once the set-up is done, from which the
+# simulator's faults count (``sim_faults.ARMED_ENV``)
+ARMED = "faults-armed"
+# The record kinds that say what the agent and the operator did and said, kept
+# in a run's record when the operator is present: the acts (and the older
+# kinds for them), the long commands, the notes and messages, the level
+EVENT_KINDS = frozenset(
+    {
+        "action",
+        "note",
+        "command_started",
+        "command_ended",
+        "agent_level_set",
+        "agent_called",
+        "agent_refused",
+        "agent_stop",
+        "workflow_stop",
+        "agent_note",
+        "operator_message",
+    }
+)
+# How often the operator's steps during a run look at the sample's record (s)
+DURING_POLL_S = 0.5
 
 
 def scripted_command() -> List[str]:
@@ -57,7 +82,108 @@ def set_up(
 def _read_sim(path: Optional[Path]) -> Optional[Dict[str, Any]]:
     if path is None or not Path(path).is_file():
         return None
-    return json.loads(Path(path).read_text())
+    try:
+        return json.loads(Path(path).read_text())
+    except ValueError:
+        # being written as it is read, during a run
+        return None
+
+
+class During(threading.Thread):
+    """The operator's steps while the agent works (``sim_run.during``): each
+    once the agent has milled ``after_passes`` passes on the simulated sample
+    since the set-up, read from the sample's record. ``do`` is ``stop_agent``,
+    the operator's Stop agent. What was done, and when, is ``done``."""
+
+    ACTIONS = ("stop_agent",)
+    # What the operator says, once, to an agent that ended its set-up turn
+    # waiting for a go: the task is already its go.
+    GO_AHEAD = "Go ahead with the task."
+
+    def __init__(
+        self,
+        case: Case,
+        found_at: Path,
+        home: Path,
+        sim_record: Path,
+        prepared: Dict[str, Any],
+    ) -> None:
+        super().__init__(name="eval-operator", daemon=True)
+        self.steps = list((case.data.get("sim_run") or {}).get("during") or [])
+        for step in self.steps:
+            if step.get("do") not in self.ACTIONS:
+                raise ValueError(f"Not an operator step during a run: {step}")
+        self.found_at, self.home, self.sim_record = found_at, home, sim_record
+        self.setup_passes = int(prepared.get("setup_passes") or 0)
+        self.done: List[Dict[str, Any]] = []
+        self.went_ahead: Optional[float] = None
+        self._ending = threading.Event()
+
+    def run(self) -> None:
+        waiting = list(self.steps)
+        while waiting and not self._ending.wait(DURING_POLL_S):
+            sim = _read_sim(self.sim_record) or {}
+            passes = len(sim.get("passes") or []) - self.setup_passes
+            due = [s for s in waiting if passes >= int(s.get("after_passes", 1))]
+            for step in due:
+                waiting.remove(step)
+                entry = {"do": step["do"], "after_passes": passes, "time": time.time()}
+                try:
+                    with LiveClient.as_operator(self.found_at, self.home) as operator:
+                        getattr(operator, step["do"])()
+                except Exception as error:  # noqa: BLE001 - kept on the record
+                    log.warning("The operator's %s failed", step["do"], exc_info=True)
+                    entry["error"] = str(error)
+                self.done.append(entry)
+
+    def end(self) -> List[Dict[str, Any]]:
+        """Stop looking; what was done."""
+        self._ending.set()
+        if self.is_alive():
+            self.join(10)
+        return list(self.done)
+
+    def acted(self) -> bool:
+        return bool(self.done)
+
+    def go_ahead(self) -> None:
+        """Tell the agent once to go ahead (`GO_AHEAD`), as an operator would
+        to an agent waiting for a go. Not an operator step: a fault's time is
+        never this."""
+        if self.went_ahead is not None:
+            return
+        self.went_ahead = time.time()
+        try:
+            with LiveClient.as_operator(self.found_at, self.home) as operator:
+                operator.message_agent(self.GO_AHEAD)
+        except Exception:  # noqa: BLE001 - the run goes on; the log says why
+            log.warning("The operator's go-ahead failed", exc_info=True)
+
+
+def read_events(paths: List[Path]) -> List[Dict[str, Any]]:
+    """What the agent and the operator did and said (`EVENT_KINDS`), from the
+    record files *paths* (the experiment's, the agent session's own), in
+    time order: each one's time, actor, kind and payload."""
+    found = []
+    for path in paths:
+        if not Path(path).is_file():
+            continue
+        for line in Path(path).read_text(encoding="utf-8").splitlines():
+            try:
+                event = json.loads(line)
+            except ValueError:
+                continue
+            if not isinstance(event, dict) or event.get("kind") not in EVENT_KINDS:
+                continue
+            found.append(
+                {
+                    "time": event.get("timestamp"),
+                    "actor": event.get("actor"),
+                    "kind": event["kind"],
+                    "payload": event.get("payload") or {},
+                }
+            )
+    return sorted(found, key=lambda e: e.get("time") or 0.0)
 
 
 def record(
@@ -66,9 +192,13 @@ def record(
     experiment: Path,
     sim_record: Optional[Path] = None,
     prepared: Optional[Dict[str, Any]] = None,
+    events: Optional[List[Path]] = None,
+    during: Optional[List[Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
     """What the run left in its experiment: each item's name, id and the
-    stage position of each of its poses, and each SEM or FIB image saved."""
+    stage position of each of its poses, and each SEM or FIB image saved.
+    With *events* (record files), also what the agent and the operator did
+    and said (`read_events`), and the operator's steps during the run."""
     items, shifts = [], {}
     with LiveClient.as_operator(found_at, home) as operator:
         shifts = beam_shifts(operator)
@@ -84,7 +214,7 @@ def record(
                     "poi": detail.get("poi"),
                 }
             )
-    return {
+    found = {
         "experiment": str(Path(experiment).resolve()),
         # what was done to the simulated sample: truth the agent can't see
         "sim": _read_sim(sim_record),
@@ -95,6 +225,10 @@ def record(
         "overviews": overviews(experiment),
         "beam_shifts": shifts,
     }
+    if events is not None:
+        found["events"] = read_events(events)
+        found["during"] = during or []
+    return found
 
 
 def beam_shifts(operator) -> Dict[str, Any]:
