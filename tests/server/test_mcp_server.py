@@ -118,8 +118,15 @@ def test_each_tool_takes_the_types_and_defaults_its_catalog_entry_declares():
         declared.__signature__ = spec.signature
         expected = func_metadata(declared).arg_model.model_json_schema()
         for name, schema in properties.items():
-            schema = {k: v for k, v in schema.items() if k != "description"}
-            assert schema == expected["properties"][name], (spec.name, name)
+            # Titles are left out: mcp 2.4 drops the ones pydantic derives
+            # from field names, so whether they appear depends on its version.
+            schema = {
+                k: v for k, v in schema.items() if k not in ("description", "title")
+            }
+            wanted = {
+                k: v for k, v in expected["properties"][name].items() if k != "title"
+            }
+            assert schema == wanted, (spec.name, name)
 
 
 def test_hardware_tools_are_offered_at_watch():
