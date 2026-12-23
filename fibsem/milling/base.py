@@ -326,6 +326,10 @@ class FibsemMillingStage(Configurable):
     # current (``alignment.full_frame_below``). Set with reference_image, never
     # saved with the stage.
     reference_image_full_frame: Annotated[Optional[FibsemImage], NotSaved] = None
+    # The alignment area as the beam sees it at the milling current, once the
+    # alignment before milling has run: what drift correction during the mill
+    # compares against. Set by setup_milling, never saved with the stage.
+    reference_image_milling: Annotated[Optional[FibsemImage], NotSaved] = None
     # Where this stage's run writes: its alignment reference, the drift
     # correction, anything a strategy saves. Set by FibsemMillingTask before the
     # strategy runs, like reference_image, and never saved with the stage -- it

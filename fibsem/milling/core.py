@@ -39,6 +39,7 @@ def setup_milling(
 
     # acquire reference image for drift correction
     alignment_settings = milling_stage.alignment
+    milling_stage.reference_image_milling = None  # this setup's, or none
     full_frame_reference: Optional[FibsemImage] = None
     if alignment_settings.enabled:
         raise_if_cancelled(stop_event)  # no beam after a stop
@@ -88,7 +89,7 @@ def setup_milling(
             alignment_path = os.path.join(
                 milling_stage.output_dir, alignment.ALIGNMENT_SUBDIR
             )
-        alignment.multi_step_alignment_v2(
+        run = alignment.multi_step_alignment_v2(
             microscope=microscope,
             ref_image=reference_image,
             steps=milling_stage.alignment.steps,
@@ -99,6 +100,9 @@ def setup_milling(
             stop_event=stop_event,  # abort between alignment steps
             path=alignment_path,
         )  # high current -> damaging
+        # The aligned view at the milling current: drift checks during the mill
+        # compare against it, at the same current, contrast and blur.
+        milling_stage.reference_image_milling = getattr(run, "final_image", None)
 
 
 def get_stage_reference_image(

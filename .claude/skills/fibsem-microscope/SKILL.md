@@ -331,6 +331,12 @@ them with their config fields; you pick one by name and set its config, never
 supply code. FM Intensity is experimental: never turn it on unless the
 operator asks for it.
 SEM Peek pauses the mill every `interval` seconds of milled time for an SEM image.
+Drift Correction is experimental, like FM Intensity: never turn it on unless
+the operator asks for it. It pauses every `interval` seconds of milled time,
+takes a FIB image of the alignment area and moves the beam back by the shift
+it measures; a shift it refuses (a weak match, more than `max_step` in one
+check, or a beam moved over `max_total` from where the alignment left it)
+triggers.
 RTM, listed only where the instrument has it, reads what the ion beam reads
 back from the patterns as they mill; each reading carries every pattern's
 mean value, by its draw index. It only watches: it never ends a stage.
