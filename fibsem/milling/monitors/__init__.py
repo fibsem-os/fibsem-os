@@ -19,12 +19,14 @@ from fibsem.milling.monitors.base import (
     MillingPeriodicMonitorConfig,
     MillingStreamMonitor,
 )
+from fibsem.milling.monitors.drift import DriftCorrectionMonitor
 from fibsem.milling.monitors.fm_intensity import FmIntensityMonitor
 from fibsem.milling.monitors.rtm import RtmMonitor
 from fibsem.milling.monitors.sem_peek import SemPeekMonitor
 from fibsem.plugins.loader import PluginRegistry, subclass_of
 
 __all__ = [
+    "DriftCorrectionMonitor",
     "FmIntensityMonitor",
     "RtmMonitor",
     "SemPeekMonitor",
@@ -45,6 +47,7 @@ BUILTIN_MONITORS: typing.Dict[str, typing.Type[MillingMonitor[typing.Any]]] = {
     FmIntensityMonitor.name: FmIntensityMonitor,
     SemPeekMonitor.name: SemPeekMonitor,
     RtmMonitor.name: RtmMonitor,
+    DriftCorrectionMonitor.name: DriftCorrectionMonitor,
 }
 
 MONITOR_PLUGINS: PluginRegistry[typing.Type[MillingMonitor[typing.Any]]] = (

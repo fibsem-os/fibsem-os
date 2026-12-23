@@ -249,14 +249,19 @@ class MillingPeriodicMonitor(MillingMonitor[TPeriodic]):
         due = float(self.config.interval)
         while not step.ending.is_set() and self.error is None:
             if step.milled_time() >= due:
-                due += float(self.config.interval)
                 self.ticks += 1
                 self.guarded(self.on_tick)
+                due += float(self.next_interval())
                 continue
             step.ending.wait(self.look_interval)
 
     def on_tick(self) -> None:
         """Every ``config.interval`` seconds of milled time."""
+
+    def next_interval(self) -> float:
+        """The milled time from this tick to the next; ``config.interval`` unless
+        a monitor spaces its ticks by what it saw."""
+        return float(self.config.interval)
 
 
 class MillingStreamMonitor(MillingMonitor[TMillingMonitorConfig]):
