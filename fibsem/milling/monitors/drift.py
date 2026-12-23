@@ -26,6 +26,7 @@ import os
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Tuple
 
+from fibsem import acquire, alignment
 from fibsem.milling.monitors.base import (
     ON_TRIGGER_END,
     ON_TRIGGER_SUGGEST,
@@ -34,6 +35,7 @@ from fibsem.milling.monitors.base import (
     MillingPeriodicMonitorConfig,
 )
 from fibsem.structures.params import Display, param
+from fibsem.structures.settings import ImageSettings
 
 logger = logging.getLogger(__name__)
 
@@ -163,8 +165,6 @@ class DriftCorrectionMonitor(MillingPeriodicMonitor[DriftCorrectionConfig]):
     def _check(self, milled: float) -> Tuple[DriftCheck, Any]:
         """Image the alignment area, measure the shift and correct it unless
         it is refused. The pattern is paused."""
-        from fibsem import alignment
-
         microscope = self.step.microscope
         image = alignment._acquire_from_reference_image(microscope, self.reference)
         result = alignment._calculate_shift(self.reference, image)
@@ -183,9 +183,6 @@ class DriftCorrectionMonitor(MillingPeriodicMonitor[DriftCorrectionConfig]):
     def _acquire_first_reference(self) -> Any:
         """The alignment area now, at the milling current, when the stage has no
         reference from its alignment."""
-        from fibsem import acquire
-        from fibsem.structures.settings import ImageSettings
-
         stage = self.step.stage
         settings = ImageSettings(
             hfw=stage.milling.hfw,
