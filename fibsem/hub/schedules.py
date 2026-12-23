@@ -295,7 +295,7 @@ class Schedules:
         if not goal or len(goal) > MAX_GOAL:
             raise _refused(f"Give it a goal of at most {MAX_GOAL} characters.")
         try:
-            budget = float(body.get("budget_usd"))
+            budget = float(str(body.get("budget_usd")))
         except (TypeError, ValueError):
             budget = 0.0
         if not budget > 0:
