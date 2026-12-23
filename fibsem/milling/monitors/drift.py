@@ -1,6 +1,7 @@
 """Drift correction: every ``interval`` seconds of milled time, pause the mill,
 image the alignment area with the milling beam, measure how far it has moved,
-correct it with beam shift and resume.
+correct it with beam shift and resume. The drawn patterns keep their place in
+the field of view, so a beam shift moves them on the sample with the image.
 
 Not a live monitor: it images only while the pattern is paused. The reference
 is the alignment area as the milling beam saw it once the alignment before
@@ -8,11 +9,16 @@ milling had run (``stage.reference_image_milling``), so every check compares
 images at the same current, contrast and blur. Without one, the first check
 takes the reference and corrects nothing.
 
+Each image is milling-current dose on the alignment area, so checks image as
+little as they can: one frame of the alignment area only, at ``dwell_time``
+(never longer than the reference's), and while checks find nothing to correct
+the interval doubles, up to ``max_interval``. A shift under 1.5 pixels is the
+measurement's own noise and moves nothing.
+
 Each check is guarded. A weak match, a shift over ``max_step`` or a correction
 that would put the beam more than ``max_total`` from where the alignment left
 it corrects nothing and is a notable reading; ``on_trigger`` says
-whether the step then ends or carries on. No check autofocuses: a working
-distance change moves where the beam lands.
+whether the step then ends or carries on. No check autofocuses: a working distance change moves where the beam lands.
 
 Its files: each check's image (``check-NNN.tif``) and a plot of the drift
 against milled time (``drift.png``).
@@ -39,6 +45,9 @@ from fibsem.structures.settings import ImageSettings
 
 logger = logging.getLogger(__name__)
 
+# A shift under this many of the reference's pixels is the measurement's noise.
+STILL_PIXELS = 1.5
+
 
 @dataclass
 class DriftCorrectionConfig(MillingPeriodicMonitorConfig):
@@ -61,12 +70,26 @@ class DriftCorrectionConfig(MillingPeriodicMonitorConfig):
         doc="On a refused check: keep milling and flag it, or end the step.",
         display=Display("On Refusal"),
     )
+    dwell_time: float = param(
+        0.2e-6,
+        unit="s",
+        doc="Dwell time of each check's image, never longer than the "
+        "reference's: the alignment area takes the milling current's dose.",
+        display=Display("Dwell Time", scale=1e6, unit="µs"),
+    )
+    max_interval: float = param(
+        120.0,
+        unit="s",
+        doc="While checks find nothing to correct, the interval doubles up to "
+        "this; the same as the interval keeps it fixed.",
+    )
     save_images: bool = param(True, doc="Save each check's image.")
 
 
 @dataclass
 class DriftCheck:
-    """One check: what it measured, in metres, and what it did about it."""
+    """One check: how far the alignment area had moved since the last
+    correction, in metres (x to the right, y down), and what it did about it."""
 
     milled_time: float
     dx: float
@@ -74,6 +97,7 @@ class DriftCheck:
     score: float
     applied: bool
     refused: Optional[str] = None
+    still: bool = False
 
     def reading(self, index: int, total: Tuple[float, float]) -> Dict[str, Any]:
         reading: Dict[str, Any] = {
@@ -87,6 +111,8 @@ class DriftCheck:
         }
         if self.refused:
             reading["refused"] = self.refused
+        if self.still:
+            reading["still"] = True
         return reading
 
 
@@ -99,7 +125,8 @@ def judge(
 ) -> Optional[str]:
     """Why a measured shift must not be corrected, or None to correct it.
     *total* is the step's checks' corrections added up, x and y in metres: the
-    limit is on where the beam ends up, so a correction and its undoing cancel."""
+    limit is on where the beam ends up, so a correction and its undoing
+    cancel."""
     if not success:
         return "weak match: the alignment area was not found"
     size = math.hypot(dx, dy)
@@ -125,6 +152,7 @@ class DriftCorrectionMonitor(MillingPeriodicMonitor[DriftCorrectionConfig]):
         self.reference: Any = None
         self.checks: List[DriftCheck] = []
         self.total = (0.0, 0.0)
+        self._interval = float(self.config.interval)
         self._figure: Optional[str] = None
 
     def on_start(self) -> None:
@@ -152,6 +180,7 @@ class DriftCorrectionMonitor(MillingPeriodicMonitor[DriftCorrectionConfig]):
                 return
             check, image = self._check(milled)
         self.checks.append(check)
+        self._space(check)
         reading = check.reading(self.ticks, self.total)
         if self.config.save_images and self.folder is not None:
             path = os.path.join(self.folder, f"check-{self.ticks:03d}.tif")
@@ -163,16 +192,24 @@ class DriftCorrectionMonitor(MillingPeriodicMonitor[DriftCorrectionConfig]):
             self.report(reading)
 
     def _check(self, milled: float) -> Tuple[DriftCheck, Any]:
-        """Image the alignment area, measure the shift and correct it unless
-        it is refused. The pattern is paused."""
-        microscope = self.step.microscope
-        image = alignment._acquire_from_reference_image(microscope, self.reference)
+        """Image the alignment area, measure the shift and correct it with beam
+        shift, unless it is noise or refused. The pattern is paused."""
+        image = self._acquire_check()
         result = alignment._calculate_shift(self.reference, image)
+        # each correction puts the image back, so this is the drift since the
+        # last one: dx to the right, dy down
         dx, dy = float(result.shift.x), float(result.shift.y)
+        pixel = float(self.reference.metadata.pixel_size.x)
+        if result.success and math.hypot(dx, dy) < STILL_PIXELS * pixel:
+            still = DriftCheck(milled, dx, dy, float(result.score), False, still=True)
+            return still, image
         refused = judge(dx, dy, result.success, self.total, self.config)
         if refused is None:
             alignment._apply_shift(
-                microscope, dx=dx, dy=dy, beam_type=self.reference.metadata.beam_type
+                self.step.microscope,
+                dx=dx,
+                dy=dy,
+                beam_type=self.reference.metadata.beam_type,
             )
             self.total = (self.total[0] + dx, self.total[1] + dy)
         check = DriftCheck(
@@ -180,13 +217,32 @@ class DriftCorrectionMonitor(MillingPeriodicMonitor[DriftCorrectionConfig]):
         )
         return check, image
 
+    def _acquire_check(self) -> Any:
+        """One frame of the alignment area as the reference was taken, at the
+        check's dwell time."""
+        settings = ImageSettings.fromFibsemImage(self.reference)
+        settings.autocontrast = False
+        settings.save = False
+        settings.dwell_time = min(float(self.config.dwell_time), settings.dwell_time)
+        return acquire.acquire_image(self.step.microscope, settings)
+
+    def _space(self, check: DriftCheck) -> None:
+        """Check less often while there is nothing to correct."""
+        if check.still:
+            self._interval = min(2 * self._interval, float(self.config.max_interval))
+        else:
+            self._interval = float(self.config.interval)
+
+    def next_interval(self) -> float:
+        return max(self._interval, float(self.config.interval))
+
     def _acquire_first_reference(self) -> Any:
         """The alignment area now, at the milling current, when the stage has no
         reference from its alignment."""
         stage = self.step.stage
         settings = ImageSettings(
             hfw=stage.milling.hfw,
-            dwell_time=1e-6,
+            dwell_time=self.config.dwell_time,
             resolution=(1536, 1024),
             beam_type=stage.milling.milling_channel,
             reduced_area=stage.alignment.rect,
@@ -219,7 +275,7 @@ class DriftCorrectionMonitor(MillingPeriodicMonitor[DriftCorrectionConfig]):
             ys.append(y * 1e9)
         ax.plot(times, xs, marker="o", label="x")
         ax.plot(times, ys, marker="o", label="y")
-        refused = [c for c in self.checks if not c.applied]
+        refused = [c for c in self.checks if c.refused]
         for c in refused:
             ax.axvline(c.milled_time, color="grey", linestyle=":", linewidth=1)
         ax.set_xlabel("Milled time (s)")
@@ -236,11 +292,13 @@ class DriftCorrectionMonitor(MillingPeriodicMonitor[DriftCorrectionConfig]):
 
     def result(self) -> MillingMonitorResult:
         applied = [c for c in self.checks if c.applied]
+        still = [c for c in self.checks if c.still]
         return MillingMonitorResult(
             facts={
                 "Checks": len(self.checks),
                 "Corrected": len(applied),
-                "Refused": len(self.checks) - len(applied),
+                "Within noise": len(still),
+                "Refused": len(self.checks) - len(applied) - len(still),
                 "Total corrected (nm)": round(math.hypot(*self.total) * 1e9, 1),
             },
             figure=self._figure,

@@ -3,6 +3,7 @@ shift with beam shift, resume; refuse what looks wrong."""
 
 import threading
 import time
+from types import SimpleNamespace
 
 import pytest
 
@@ -12,6 +13,7 @@ from fibsem.milling import FibsemMillingStage
 from fibsem.milling.monitors import get_monitors
 from fibsem.milling.monitors.base import ON_TRIGGER_END
 from fibsem.milling.monitors.drift import (
+    DriftCheck,
     DriftCorrectionConfig,
     DriftCorrectionMonitor,
     judge,
@@ -53,13 +55,13 @@ def _stage(**config) -> FibsemMillingStage:
 
 @pytest.fixture
 def drifting(scene):
-    """The ion beam drifts 10 nm a second while the test runs, as a sample would."""
+    """The ion beam drifts 20 nm a second while the test runs, as a sample would."""
     stop = threading.Event()
     beam = scene.beams[BeamType.ION]
 
     def drift():
         while not stop.wait(1.0):
-            beam.shift_by(10e-9, 5e-9)
+            beam.shift_by(20e-9, 10e-9)
 
     thread = threading.Thread(target=drift, daemon=True)
     thread.start()
@@ -120,7 +122,7 @@ def test_it_holds_a_drifting_beam_in_place(drifting, tmp_path, no_pyplot):
     # A check here comes about 10 s after the last, and the demo measures in
     # 98 nm pixels give or take one, so the step limit is set well above the
     # drift: the guards have their own tests.
-    stage = _stage(max_step=500e-9, max_total=5e-6)
+    stage = _stage(max_step=500e-9, max_total=5e-6, max_interval=1.5)
     beam = drifting.beams[BeamType.ION]
 
     answer = drifting.milling.run_stage(stage, path=str(tmp_path))
@@ -129,27 +131,22 @@ def test_it_holds_a_drifting_beam_in_place(drifting, tmp_path, no_pyplot):
     (record,) = step["monitors"]
     facts = record["facts"]
     assert facts["Checks"] >= 2
-    assert facts["Corrected"] == facts["Checks"]
-    assert facts["Total corrected (nm)"] > 0
+    assert facts["Corrected"] >= 1
+    assert facts["Refused"] == 0
     assert all(p["by"] == "monitor:Drift Correction" for p in step["pauses"])
     # Corrected back: the beam ends near where the alignment left it, not a few
     # hundred nm off as the drift alone would leave it.
     shift = beam.shift.value
-    assert abs(shift.x) < 150e-9 and abs(shift.y) < 150e-9
+    assert abs(shift.x) < 300e-9 and abs(shift.y) < 300e-9
 
 
 def test_a_refused_check_ends_the_step_when_asked(
-    demo, tmp_path, no_pyplot, monkeypatch
+    scene, tmp_path, no_pyplot, monkeypatch
 ):
     """A check that is refused ends the step, with nothing corrected."""
-    stage = _stage(max_step=1e-9, on_trigger=ON_TRIGGER_END)
-    start = DriftCorrectionMonitor.on_start
-
-    def on_start(self):
-        start(self)
-        demo.beams[BeamType.ION].shift_by(100e-9, 0.0)
-
-    monkeypatch.setattr(DriftCorrectionMonitor, "on_start", on_start)
+    demo = scene
+    stage = _stage(max_step=100e-9, on_trigger=ON_TRIGGER_END)
+    _shift_the_image_at_start(demo, monkeypatch, 400e-9)
 
     answer = demo.milling.run_stage(stage, path=str(tmp_path))
 
@@ -158,3 +155,46 @@ def test_a_refused_check_ends_the_step_when_asked(
     (record,) = step["monitors"]
     assert record["facts"]["Refused"] == 1
     assert record["facts"]["Corrected"] == 0
+
+
+def test_checks_space_out_while_nothing_moves():
+    monitor = DriftCorrectionMonitor(
+        DriftCorrectionConfig(interval=10, max_interval=35)
+    )
+    still = DriftCheck(0.0, 0.0, 0.0, 1.0, False, still=True)
+    moved = DriftCheck(0.0, 1e-7, 0.0, 1.0, True)
+    spacing = []
+    for check in (still, still, still, moved):
+        monitor._space(check)
+        spacing.append(monitor.next_interval())
+    assert spacing == [20, 35, 35, 10]
+
+
+def test_the_check_image_is_no_longer_than_the_dwell_time(demo):
+    from fibsem.milling import setup_milling
+
+    stage = FibsemMillingStage(name="ref")
+    setup_milling(demo, stage)
+    try:
+        monitor = DriftCorrectionMonitor(DriftCorrectionConfig(dwell_time=0.1e-6))
+        monitor.reference = stage.reference_image_milling
+        monitor.step = SimpleNamespace(microscope=demo)
+        image = monitor._acquire_check()
+        assert image.metadata.image_settings.dwell_time == pytest.approx(0.1e-6)
+        assert image.metadata.image_settings.reduced_area == (
+            stage.reference_image_milling.metadata.image_settings.reduced_area
+        )
+    finally:
+        demo.milling.finish()
+
+
+def _shift_the_image_at_start(demo, monkeypatch, shift: float) -> None:
+    """Move the image by *shift* once the monitor has its reference, as a
+    sudden drift would."""
+    start = DriftCorrectionMonitor.on_start
+
+    def on_start(self):
+        start(self)
+        demo.beams[BeamType.ION].shift_by(shift, 0.0)
+
+    monkeypatch.setattr(DriftCorrectionMonitor, "on_start", on_start)
