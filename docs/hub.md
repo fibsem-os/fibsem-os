@@ -208,6 +208,26 @@ against them as they are then: a folder that isn't listed, a site that isn't all
 local address are each refused by name. Hovering an agent's row, and **Sessions**, say
 what it was given, such as "runs code, sandboxed".
 
+### Schedules
+
+**Schedules** starts agents with no instrument by itself. A schedule is a name, a goal, a budget
+for each run, what the run is given (a folder, connectors, code execution, as in the New agent
+form), and **When**: **Once** at a date and time, or **Repeat** every N hours (at a minute),
+every N days, on chosen weekdays, or on a day of each month (the last day of a shorter month).
+The form shows the next three runs before you save.
+
+Each run is an ordinary agent session on this hub computer, started as **+** starts one, so it is
+in the sidebar and in Sessions, with the schedule's name as who started it. It counts towards the
+limit of agents with no instrument, and ends at its budget. The list shows each schedule's next run
+and its last: running, ended, skipped or could not start, with why; the last run links to its
+Agent page. **…** on a row has **Edit**, **Run now** and **Delete**; the tick switches it off and on.
+
+Times are the hub computer's clock. A run due while the Hub was off is skipped, not made up later,
+and so is one due while that schedule's last run still goes. Schedules are made and changed at this
+computer, or from an admin browser; any signed in browser sees them. They are kept in the Hub's
+file (`~/.fibsem/hub.yaml`, under `schedules`), and what each last did in
+`~/.fibsem/hub/schedules.json`. No agent can make, change or start a schedule.
+
 ### Sessions
 
 **Sessions** lists the agent sessions of every instrument in one place: those that ran on

@@ -23,6 +23,7 @@ import { SetupAt } from "@/pages/agent/Connectors";
 import { AppCard, type DeviceServerState, type GatewayState } from "@/pages/Gateway";
 import { keyOf } from "@/pages/gateway/RemotePair";
 import { AgentSettingsPart, type Given, GivenFields } from "@/pages/hub/Given";
+import { HubSchedules } from "@/pages/hub/Schedules";
 import { HubSessions } from "@/pages/hub/Sessions";
 import { agentPagePath, askedOfHub, type Go, hubPath, type Tab } from "@/pages/hub/paths";
 import {
@@ -1244,6 +1245,7 @@ export function HubPage() {
               )
             ))}
           {tab === "sessions" && <HubSessions instruments={instruments} />}
+          {tab === "schedules" && <HubSchedules />}
           {tab === "pairing" && (
             <>
               <h1 className="m-0 text-[17px] font-semibold">Browsers</h1>

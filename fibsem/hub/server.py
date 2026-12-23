@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, Optional, cast
 from urllib.parse import quote
 
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, RedirectResponse
 from starlette.requests import HTTPConnection
 
@@ -34,6 +34,7 @@ from fibsem.hub.history import AGENT, APP, INSTRUMENT, SETUP, HubHistory
 from fibsem.hub.hub import TOKENS_DIR, Hub, HubState
 from fibsem.hub.marks import Marks
 from fibsem.hub.relay import AgentPageRelay
+from fibsem.hub.schedules import Schedules
 from fibsem.hub.simulator import NAME as SIMULATOR
 from fibsem.hub.simulator import Simulator
 from fibsem.server.agent.library import build_library_router
@@ -45,7 +46,13 @@ from fibsem.server.web_app import web_app_router
 
 logger = logging.getLogger(__name__)
 
-__all__ = ["ADMIN", "PAIRED_FILE", "build_hub_app", "hub_auth"]
+__all__ = [
+    "ADMIN",
+    "PAIRED_FILE",
+    "build_hub_app",
+    "build_schedules_router",
+    "hub_auth",
+]
 
 PAIRED_FILE = TOKENS_DIR / "_paired.json"
 # A browser paired with this grant changes the agents' setup as the hub's own
@@ -139,6 +146,62 @@ def _admin_paired_here(auth: GatewayAuth, request: HTTPConnection) -> None:
             "at_this_pc_only",
             "An admin browser is paired only at this computer: agent-hub pair --admin",
         )
+
+
+def build_schedules_router(schedules: Schedules, auth: GatewayAuth) -> APIRouter:
+    """The Hub's schedules (`fibsem.hub.schedules`): anyone signed in reads
+    them; making, changing, removing and running one is done at this
+    computer, or from an admin browser, as with the agents' other setup."""
+    router = APIRouter()
+
+    def operator(request: HTTPConnection) -> str:
+        who = auth.operator(_bearer_token(request))
+        if who is None:
+            raise _refused(401, "unauthorized", "Sign in to the hub first.")
+        return who
+
+    def sets_up(request: HTTPConnection, who: str = Depends(operator)) -> str:
+        _setup_only(auth, request)
+        return who
+
+    def act(do):
+        try:
+            return do()
+        except GatewayRefused as refusal:
+            raise _refused(refusal.status, refusal.error_type, str(refusal)) from None
+
+    @router.get("/hub/schedules")
+    def get_schedules(request: Request, who: str = Depends(operator)) -> dict:
+        """``{schedules, at_this_pc}``: each with its words, next and last run."""
+        return {**schedules.listed(), "at_this_pc": _sets_up(auth, request)}
+
+    @router.post("/hub/schedules/preview")
+    def preview_schedule(body: Dict[str, Any], who: str = Depends(operator)) -> dict:
+        """``{when}`` -> ``{words, next}``: the next three times it runs."""
+        return act(lambda: schedules.preview((body or {}).get("when")))
+
+    @router.post("/hub/schedules")
+    def add_schedule(body: Dict[str, Any], who: str = Depends(sets_up)) -> dict:
+        """``{name, goal, budget_usd, when, settings, on}``."""
+        return act(lambda: schedules.add(body, who))
+
+    @router.put("/hub/schedules/{schedule_id}")
+    def change_schedule(
+        schedule_id: str, body: Dict[str, Any], who: str = Depends(sets_up)
+    ) -> dict:
+        """Any of the fields of a new one; those not given stay."""
+        return act(lambda: schedules.change(schedule_id, body, who))
+
+    @router.delete("/hub/schedules/{schedule_id}")
+    def remove_schedule(schedule_id: str, who: str = Depends(sets_up)) -> dict:
+        return act(lambda: schedules.remove(schedule_id, who))
+
+    @router.post("/hub/schedules/{schedule_id}/run")
+    def run_schedule(schedule_id: str, who: str = Depends(sets_up)) -> dict:
+        """Start its run now, whatever its time."""
+        return act(lambda: schedules.run_now(schedule_id, who))
+
+    return router
 
 
 def build_hub_app(
