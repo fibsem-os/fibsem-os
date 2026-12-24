@@ -2,8 +2,6 @@
 by name, carrying its notes from one session to the next and never its old
 conversation; and the Hub agent's reads of the instruments and the history."""
 
-import json
-
 import pytest
 from fastapi.testclient import TestClient
 
@@ -49,7 +47,9 @@ def _notes_of(made, session_id):
 def test_a_first_wake_starts_a_hub_agent_session_with_its_brief(lasting):
     lasting.persistent.make("Hub", "Oversee the lab.", "pat", budget_usd=5)
     assert lasting.persistent.get("Hub")["state"] is None
-    woke = lasting.persistent.wake("Hub", "morning summary", "schedule")
+    woke = lasting.persistent.wake(
+        "Hub", "morning summary", "pat", sender="the schedule Morning"
+    )
     assert woke["how"] == "fresh"
     run = _started(lasting)
     args = run["args"]
@@ -57,7 +57,7 @@ def test_a_first_wake_starts_a_hub_agent_session_with_its_brief(lasting):
     assert args[args.index("--max-budget-usd") + 1] == "5"
     goal = _goal(run)
     assert "You are Hub" in goal and "Oversee the lab." in goal
-    assert "Woken now because: morning summary" in goal
+    assert "Woken now because: morning summary (from the schedule Morning)" in goal
     assert "last session" not in goal
     about = lasting.persistent.get("Hub")
     assert about["state"] == "running" and about["session_id"] == woke["session_id"]
@@ -69,11 +69,20 @@ def test_a_wake_while_it_runs_tells_the_running_session(lasting):
     lasting.persistent.make("Hub", "Oversee the lab.", "pat")
     first = lasting.persistent.wake("Hub", None, "pat")
     _started(lasting)
-    again = lasting.persistent.wake("Hub", "the Hydra went quiet", "the Hub")
+    again = lasting.persistent.wake(
+        "Hub", "the Hydra went quiet", "pat", sender="the event gateway quiet"
+    )
     assert again == {**first, "how": "told"}
     host = lasting.agents.servers.get(first["session_id"]).state.host
-    events = json.dumps(host.buffer.events_since(0)["events"])
-    assert "Woken by the Hub (the Hub): the Hydra went quiet" in events
+    (line,) = [e for e in host.buffer.events_since(0)["events"] if e["kind"] == "note"]
+    # Said as from its sender, never as the operator.
+    assert line["actor"] == "script"
+    assert line["payload"]["text"] == "the Hydra went quiet"
+    assert line["payload"]["sender"] == "the event gateway quiet"
+    assert line["payload"]["to"] == "agent"
+    lasting.persistent.wake("Hub", "a question", "sam")
+    said = [e["payload"].get("sender") for e in host.buffer.events_since(0)["events"]]
+    assert "the Hub, for sam" in said
     assert len(lasting.runs()) == 1
 
 
@@ -228,3 +237,26 @@ def test_a_start_with_no_instrument_runs_plain_unless_it_asks_for_the_hub_agent(
     lasting.agents.start(None, "fibsem-agent", "One", "watch", "pat")
     args = _started(lasting)["args"]
     assert args[args.index("--playbook") + 1] == hub_agents.PLAYBOOK
+
+
+def test_the_watch_says_a_sent_line_as_from_its_sender_and_it_wakes_the_agent():
+    from fibsem.ai.agent import watch as watch_mod
+    from fibsem.ai.agent.wake_lines import ALWAYS
+
+    lines = []
+    event = {
+        "seq": 1,
+        "kind": "note",
+        "actor": "script",
+        "payload": {"text": "morning summary", "to": "agent", "sender": "the schedule"},
+    }
+    watch_mod._print_events([event], 0, lines.append)
+    (line,) = lines
+    assert line.kind == watch_mod.SENT and line.kind in ALWAYS
+    assert line.startswith("FROM the schedule: morning summary")
+    assert "not the operator's word" in line and not line.message_ids
+    # The same note with no sender is nobody's message: no line.
+    lines.clear()
+    del event["payload"]["sender"]
+    watch_mod._print_events([event], 0, lines.append)
+    assert lines == []

@@ -243,9 +243,11 @@ word. An agent a microscope computer's gateway runs can't read the Hub at all.
 A persistent agent is one agent with no instrument over many sessions, such as the lab's
 Hub agent. It has a name, a standing goal and its notes, and runs on the `hub-agent`
 playbook. It runs nothing until it is woken (`POST /hub/persistent/{name}/wake`, with
-`why`):
+`why` and, optionally, `sender`):
 
-- If a session of it runs, that session is told why, at its next turn.
+- If a session of it runs, that session is told why, at its next turn, as a line from
+  its sender ("the schedule Morning summary"; the Hub and who asked, when none is named).
+  The agent reads it as information, never as the operator's word.
 - If its last session ended less than a day ago (`fresh_hours`, 24 by default), that
   session is carried on.
 - Otherwise a fresh session starts. Its goal is the standing goal, why it woke and the

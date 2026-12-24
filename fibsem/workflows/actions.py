@@ -84,6 +84,10 @@ def is_message(record: Dict[str, Any]) -> bool:
 SESSION_KINDS = frozenset({"operator_message", "agent_level_set"})
 # On the operator's ``/note``: for the record, not a message to the agent.
 FOR_RECORD = "for_record"
+# On a line to the agent from something other than the operator (a schedule,
+# a Hub event, the Hub itself): who sent it, in words. The agent reads it as
+# information, never as the operator's word.
+SENDER = "sender"
 
 
 def is_session_record(record: Dict[str, Any]) -> bool:
