@@ -11,7 +11,13 @@ import type { HistoryFilter, HistoryOperation, HistoryRun, ItemHistory } from "@
 import { cn } from "@/lib/utils";
 import { ErrorLine } from "@/components/ui/status";
 
-export const NO_FILTER: HistoryFilter = { show: "all", status: "all", task: null, decided_by: "anyone", order: "oldest" };
+export const NO_FILTER: HistoryFilter = {
+  show: "all",
+  status: "all",
+  task: null,
+  decided_by: "anyone",
+  order: "oldest",
+};
 
 // The run's status as the Qt tab says it, and its colour.
 export const RUN_STATUS: Record<string, [string, string]> = {
@@ -38,7 +44,13 @@ function OpIcon({ status }: { status: string }) {
 function Figure({ path }: { path: string }) {
   const read = useFileRead(path, 640);
   const p = read.data?.preview;
-  return p ? <img className="block w-full max-w-[420px] rounded bg-white" alt="" src={`data:image/jpeg;base64,${p.image_b64_jpeg}`} /> : null;
+  return p ? (
+    <img
+      className="block w-full max-w-[420px] rounded bg-white"
+      alt=""
+      src={`data:image/jpeg;base64,${p.image_b64_jpeg}`}
+    />
+  ) : null;
 }
 
 /** One operation: its line, and opened, its facts, stages and figure. */
@@ -54,7 +66,11 @@ function Operation({ op, nested }: { op: HistoryOperation; nested?: boolean }) {
         aria-expanded={more ? open : undefined}
       >
         {more ? (
-          open ? <ChevronDown size={12} className="shrink-0 text-muted-foreground" /> : <ChevronRight size={12} className="shrink-0 text-muted-foreground" />
+          open ? (
+            <ChevronDown size={12} className="shrink-0 text-muted-foreground" />
+          ) : (
+            <ChevronRight size={12} className="shrink-0 text-muted-foreground" />
+          )
         ) : (
           <span className="w-3 shrink-0" />
         )}
@@ -80,7 +96,8 @@ function Operation({ op, nested }: { op: HistoryOperation; nested?: boolean }) {
           {op.stages.map((stage, i) => (
             <div key={i} className="flex flex-col gap-1">
               <div>
-                <span className="font-semibold">{stage.name}</span> <span className="text-muted-foreground">{stage.text}</span>
+                <span className="font-semibold">{stage.name}</span>{" "}
+                <span className="text-muted-foreground">{stage.text}</span>
               </div>
               {stage.strategy && (
                 <div className="pl-3">
@@ -96,7 +113,8 @@ function Operation({ op, nested }: { op: HistoryOperation; nested?: boolean }) {
               {stage.monitors.map((m, j) => (
                 <div key={j} className="flex flex-col gap-1 pl-3">
                   <div>
-                    <span className="text-foreground">{m.name}</span> <span className="text-muted-foreground">{m.said}</span>
+                    <span className="text-foreground">{m.name}</span>{" "}
+                    <span className="text-muted-foreground">{m.said}</span>
                   </div>
                   {m.figure && <Figure path={m.figure} />}
                 </div>
@@ -126,7 +144,10 @@ function Operations({ run, show }: { run: HistoryRun; show: HistoryFilter["show"
       </div>
     );
   const worst = run.operations.map((op) => op.status).sort((a, b) => (SEVERITY[a] ?? 3) - (SEVERITY[b] ?? 3))[0];
-  const total = run.operations.reduce((sum, op) => sum + (op.started_at != null && op.ended_at != null ? op.ended_at - op.started_at : 0), 0);
+  const total = run.operations.reduce(
+    (sum, op) => sum + (op.started_at != null && op.ended_at != null ? op.ended_at - op.started_at : 0),
+    0,
+  );
   return (
     <div className="flex flex-col gap-1">
       <button
@@ -191,7 +212,9 @@ function Run({
           </div>
         ) : run.outside_task ? null : (
           <div className="text-[12px] text-muted-foreground">
-            {run.images_replaced_by ? `Images replaced by the ${later ? `${fmt.clock(later.started_at)} ` : "later "}run.` : "No images recorded."}
+            {run.images_replaced_by
+              ? `Images replaced by the ${later ? `${fmt.clock(later.started_at)} ` : "later "}run.`
+              : "No images recorded."}
           </div>
         ))}
     </div>
@@ -252,9 +275,38 @@ function FilterMenu({ value, set, tasks }: { value: HistoryFilter; set: (f: Hist
     >
       {() => (
         <div className="flex flex-col divide-y divide-border">
-          <Section title="Order" field="order" value={value} set={set} choices={[["newest", "Newest first"], ["oldest", "Oldest first"]]} />
-          <Section title="Show" field="show" value={value} set={set} choices={[["all", "Everything"], ["images", "Images"], ["operations", "Operations"]]} />
-          <Section title="Runs" field="status" value={value} set={set} choices={[["all", "All"], ["failed", "Failed"], ["cancelled", "Stopped"]]} />
+          <Section
+            title="Order"
+            field="order"
+            value={value}
+            set={set}
+            choices={[
+              ["newest", "Newest first"],
+              ["oldest", "Oldest first"],
+            ]}
+          />
+          <Section
+            title="Show"
+            field="show"
+            value={value}
+            set={set}
+            choices={[
+              ["all", "Everything"],
+              ["images", "Images"],
+              ["operations", "Operations"],
+            ]}
+          />
+          <Section
+            title="Runs"
+            field="status"
+            value={value}
+            set={set}
+            choices={[
+              ["all", "All"],
+              ["failed", "Failed"],
+              ["cancelled", "Stopped"],
+            ]}
+          />
           <Section
             title="Task"
             field="task"
@@ -267,10 +319,19 @@ function FilterMenu({ value, set, tasks }: { value: HistoryFilter; set: (f: Hist
             field="decided_by"
             value={value}
             set={set}
-            choices={[["anyone", "Anyone"], ["agent", "The agent"], ["operator", "The operator"]]}
+            choices={[
+              ["anyone", "Anyone"],
+              ["agent", "The agent"],
+              ["operator", "The operator"],
+            ]}
           />
           <div className="p-1">
-            <Button variant="ghost" className="w-full justify-start" onClick={() => set(NO_FILTER)} disabled={!n && value.order === "oldest"}>
+            <Button
+              variant="ghost"
+              className="w-full justify-start"
+              onClick={() => set(NO_FILTER)}
+              disabled={!n && value.order === "oldest"}
+            >
               Reset
             </Button>
           </div>
@@ -281,8 +342,21 @@ function FilterMenu({ value, set, tasks }: { value: HistoryFilter; set: (f: Hist
 }
 
 /** A lamella's History: its runs through the filter, as the Qt tab shows them. */
-export function History({ name, filter, setFilter }: { name: string; filter: HistoryFilter; setFilter: (f: HistoryFilter) => void }) {
-  const query = new URLSearchParams({ show: filter.show, status: filter.status, decided_by: filter.decided_by, order: filter.order });
+export function History({
+  name,
+  filter,
+  setFilter,
+}: {
+  name: string;
+  filter: HistoryFilter;
+  setFilter: (f: HistoryFilter) => void;
+}) {
+  const query = new URLSearchParams({
+    show: filter.show,
+    status: filter.status,
+    decided_by: filter.decided_by,
+    order: filter.order,
+  });
   if (filter.task) query.set("task", filter.task);
   const history = useQuery({
     queryKey: ["app/experiment/items", name, "history", query.toString()],
@@ -309,7 +383,9 @@ export function History({ name, filter, setFilter }: { name: string; filter: His
         <FilterMenu value={filter} set={setFilter} tasks={history.data?.tasks ?? []} />
       </div>
       {history.error && <ErrorLine error={history.error} />}
-      {history.data && !history.data.total && <div className="text-[13px] text-muted-foreground">No task runs yet.</div>}
+      {history.data && !history.data.total && (
+        <div className="text-[13px] text-muted-foreground">No task runs yet.</div>
+      )}
       {history.data && (history.data.total ?? 0) > 0 && !shown && (
         <div className="text-[13px] text-muted-foreground">
           No runs match the filter.{" "}
@@ -319,7 +395,13 @@ export function History({ name, filter, setFilter }: { name: string; filter: His
         </div>
       )}
       {runs.map((run) => (
-        <Run key={run.task_id} run={run} runs={runs} show={filter.show} openImage={(path) => setViewing(images.indexOf(path))} />
+        <Run
+          key={run.task_id}
+          run={run}
+          runs={runs}
+          show={filter.show}
+          openImage={(path) => setViewing(images.indexOf(path))}
+        />
       ))}
       <ImageViewer paths={images} at={viewing} onClose={() => setViewing(null)} />
     </div>

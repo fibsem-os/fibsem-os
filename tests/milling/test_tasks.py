@@ -466,7 +466,9 @@ def test_a_stage_records_the_current_it_milled_at(tmp_path):
     assert between["milling_current_used"] == pytest.approx(
         stages[1].milling.milling_current
     )
-    assert "is not a current the milling beam lists" in between["current_warning"]
+    assert (
+        "isn't one of the milling beam's listed currents" in between["current_warning"]
+    )
 
 
 def test_a_failed_stage_is_recorded_and_the_stages_after_it_skipped(tmp_path):

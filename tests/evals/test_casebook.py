@@ -90,6 +90,17 @@ def test_every_case_is_listed_with_where_it_stands(root):
     assert set(rows) == {"g1", "p1", "s1"}
     assert rows["g1"]["status"] == "draft" and rows["p1"]["status"] == ""
     assert rows["g1"]["folder"] == "grid-selection-static/g1"
+    # what a search finds it by: the case's own, else its experiment's
+    assert rows["p1"]["instrument"] == "" and rows["g1"]["sample"] == ""
+
+
+def test_a_real_case_is_found_by_its_experiments_instrument_and_sample(root):
+    path = root / "grid-selection-static" / "g1" / "case.yaml"
+    data = yaml.safe_load(path.read_text())
+    data["source"] = {"experiment": {"instrument": "Arctis", "sample": "RPE"}}
+    path.write_text(yaml.safe_dump(data))
+    (row,) = [r for r in casebook.listing(root) if r["id"] == "g1"]
+    assert (row["instrument"], row["sample"]) == ("Arctis", "RPE")
 
 
 def test_each_task_gets_its_own_editor(root):
@@ -99,7 +110,7 @@ def test_each_task_gets_its_own_editor(root):
     assert grid["foreshortening"] == 1.0
     stop = casebook.editor(casebook.find(root, "p1"))
     assert stop["kind"] == "stop" and stop["stop_after"] == ["P01"]
-    assert stop["buffer_passes"] == 1
+    assert "buffer_passes" not in stop
     assert [p["images"] for p in stop["passes"]][1] == {"fib": "experiment/P02-fib.tif"}
     target = casebook.editor(casebook.find(root, "s1"))
     assert target["kind"] == "target" and "mask" not in target
@@ -135,6 +146,23 @@ def test_saving_a_draft_key_left_to_do_keys_the_case(root):
         casebook.set_status(case, "ready")
     after = casebook.save_key(case, {**case.key, "stop_after": "P02"})
     assert after.status == "keyed" and "status" not in after.key
+
+
+def test_marking_ready_confirms_a_prefilled_key_left_to_do(root):
+    """Mark ready keys a to-do key that already holds an answer, and Undo
+    puts the to-do key back with the status."""
+    case = casebook.find(root, "p1")
+    todo = {"status": "todo: the agent stopped after P02", "stop_after": "P02"}
+    review._write_key(case, todo)
+    case = load_case(case.path)
+    assert case.status == "unkeyed"
+    ready = casebook.set_status(case, "ready")
+    assert ready.data["status"] == "ready" and ready.status == "keyed"
+    assert ready.key == {"stop_after": "P02"}
+    back = review.undo(ready)
+    assert (
+        back.data.get("status", "") == case.data.get("status", "") and back.key == todo
+    )
 
 
 def _placement(root):
@@ -282,3 +310,51 @@ def test_serve_without_a_cases_folder_says_so(tmp_path):
     client = TestClient(build_app(None, None))
     assert client.get("/evals/cases").json() == {"root": "", "roots": [], "cases": []}
     assert client.get("/evals/cases/x").status_code == 404
+
+
+def test_an_images_pixel_size_comes_from_its_metadata(tmp_path):
+    """A beam image and a fluorescence stack, read as fibsem saves them."""
+    from fibsem import utils
+    from fibsem.fm.structures import (
+        FluorescenceChannelMetadata,
+        FluorescenceImage,
+        FluorescenceImageMetadata,
+    )
+    from fibsem.structures.settings import BeamType, ImageSettings
+
+    microscope, _ = utils.setup_session()
+    beam = tmp_path / "beam.tif"
+    settings = ImageSettings(
+        resolution=[30, 20], hfw=60e-9, beam_type=BeamType.ION, save=False
+    )
+    microscope.imaging.acquire(BeamType.ION, settings).save(str(beam))
+    scale = casebook._image_scale(beam)
+    assert scale["size"] == [30, 20]
+    assert scale["pixel_m"] == pytest.approx([2e-9, 2e-9])
+    channel = FluorescenceChannelMetadata(
+        name="GFP",
+        excitation_wavelength=488.0,
+        power=0.5,
+        exposure_time=0.1,
+        gain=1.0,
+        offset=0.0,
+        color="gray",
+    )
+    metadata = FluorescenceImageMetadata(
+        acquisition_datetime="2026-01-01T00:00:00",
+        pixel_size_x=4e-9,
+        pixel_size_y=4e-9,
+        resolution=(30, 20),
+        channels=[channel],
+        z_positions=[0.0, 3e-7],
+    )
+    stack = tmp_path / "stack.ome.tiff"
+    FluorescenceImage(data=np.zeros((1, 2, 20, 30), np.uint16), metadata=metadata).save(
+        str(stack)
+    )
+    scale = casebook._image_scale(stack)
+    assert scale["size"] == [30, 20]
+    assert scale["pixel_m"] == pytest.approx([4e-9, 4e-9])
+    bare = tmp_path / "bare.tif"
+    tifffile.imwrite(bare, np.zeros((20, 30), np.uint8))
+    assert casebook._image_scale(bare) is None

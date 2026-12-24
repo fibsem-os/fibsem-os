@@ -16,7 +16,7 @@ from fibsem.ai.evals.core.visual import (
     _input,
     _legend,
     _mark_points,
-    _read_image,
+    _read_shown,
     _show,
     log,
 )
@@ -64,7 +64,7 @@ def draw_correlation(case: Case, runs: List[Run]):
     """The FM stack (when it can be read) beside the FIB image: the key's
     target and fiducials in green, each repeat's in its colour, fiducial
     pairs numbered alike on both sides."""
-    fib = _read_image(_input(case, "fib_image"))
+    fib = _read_shown(_input(case, "fib_image"))
     key = case.key
     fm = None
     if case.data.get("inputs", {}).get("fm_stack"):
@@ -157,10 +157,6 @@ def key_point(key: Dict[str, Any]) -> Optional[Tuple[float, float]]:
         return None
 
 
-def set_point(key: Dict[str, Any], x: float, y: float) -> None:
-    key.setdefault("target_fib_px", {}).update(x=x, y=y)
-
-
 TASK = EvalTask(
     name="site-correlation-static",
     review_item="site-correlation",
@@ -180,7 +176,6 @@ TASK = EvalTask(
     disagreements=point_items,
     pixel_size_um=pixel_size_um,
     key_point=key_point,
-    set_point=set_point,
     sims=(
         Sim("site-correlation-static", "fibsem.ai.evals.tasks.site_correlation.make"),
     ),

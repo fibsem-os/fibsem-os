@@ -118,6 +118,8 @@ def _write_run(root: Path, microscope, *, actor="agent:worker", review=None) -> 
     data = {
         "_id": "exp-1",
         "name": run.name,
+        "metadata": {"sample": "RPE"},
+        "session": {"system": {"name": "Hydra"}},
         "positions": [
             _lamella("01-test", 1),
             _lamella("02-late", 2, stage=at),
@@ -214,6 +216,11 @@ def test_a_session_is_found_by_its_id_where_it_was_copied(tmp_path, microscope):
     assert run.review_for("site-placement-static", "01-test")["answer"] == {
         "choice": "Accept"
     }
+
+
+def test_the_source_names_the_instrument_and_sample(tmp_path, microscope):
+    found = _record(_write_run(tmp_path, microscope)).source()["experiment"]
+    assert (found["instrument"], found["sample"]) == ("Hydra", "RPE")
 
 
 def test_a_config_is_read_as_it_was_at_the_decision(tmp_path, microscope):
@@ -357,6 +364,25 @@ def test_a_fib_overview_gets_its_foreshortening_from_its_geometry(
     if slanted:
         assert 0 < case["foreshortening"] < 1
     assert case["key"] == {"good": []}
+
+
+def test_a_grid_case_takes_the_tiles_but_not_the_marks_drawn_on_them(
+    tmp_path, microscope
+):
+    """Marks drawn on the overview's tiles (an agent's picks) stay out of the case."""
+    run_dir = _write_run(tmp_path, microscope)
+    overview = _image(
+        microscope,
+        run_dir / "grids" / "Grid-01" / "overview-1_eb.tif",
+        BeamType.ELECTRON,
+    )
+    tiles = overview.with_suffix("")
+    for name in ("tile_0_0_eb.tif", "drawn/tile_0_0_eb-1.png", "markers/m.png"):
+        (tiles / name).parent.mkdir(parents=True, exist_ok=True)
+        (tiles / name).write_bytes(b"x")
+    made = make.make_grid(_record(run_dir), "Grid-01", tmp_path / "cases")
+    copied = made.folder / "experiment" / "overview"
+    assert sorted(p.name for p in copied.iterdir()) == ["tile_0_0_eb.tif"]
 
 
 def test_a_case_is_never_written_over(tmp_path, microscope):

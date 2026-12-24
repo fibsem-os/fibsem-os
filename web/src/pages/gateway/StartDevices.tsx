@@ -43,7 +43,10 @@ export function useStartDevices(servers: DeviceServerState[], start: (body: unkn
     : [];
   const late = run !== null && now - run.since > WAIT_S;
   const failed = run
-    ? { ...run.failed, ...Object.fromEntries((late ? waiting : []).map((k) => [k, `it didn't answer within ${WAIT_S} s`])) }
+    ? {
+        ...run.failed,
+        ...Object.fromEntries((late ? waiting : []).map((k) => [k, `it didn't answer within ${WAIT_S} s`])),
+      }
     : {};
   const stuck = run !== null && Object.keys(failed).length > 0 && (late || waiting.length === 0);
 
@@ -107,7 +110,11 @@ export function useStartDevices(servers: DeviceServerState[], start: (body: unkn
               aria-hidden
               className={cn(
                 "mt-1.5 inline-block size-2 shrink-0 rounded-full",
-                up ? "bg-[var(--fibsem-ok-color)]" : why ? "bg-destructive" : "bg-[var(--fibsem-semantic-warning-color)]",
+                up
+                  ? "bg-[var(--fibsem-ok-color)]"
+                  : why
+                    ? "bg-destructive"
+                    : "bg-[var(--fibsem-semantic-warning-color)]",
               )}
             />
             <span>

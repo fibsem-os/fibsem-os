@@ -89,6 +89,12 @@ def system_prompt(
     started on after it, so they are read every turn."""
     warn = playbook.session.deadline_warn_min if playbook is not None else None
     prompt = harness_prompt(work, code, words, warn, extras, servers, grants)
+    if playbook is not None and playbook.session.fibsem_tools == "files":
+        prompt += (
+            "\n- Of the mcp__fibsem__* tools, only "
+            + ", ".join(playbooks.FILE_TOOLS_ONLY)
+            + " are on in this session; the others are off."
+        )
     if playbook is not None and playbook.rules:
         prompt += (
             f"\n\nRules of the {playbook.name} playbook you started on, unless "
@@ -125,7 +131,10 @@ def session_names(
     every playbook built on it, so the session can move on to one of them
     (autolamella to autolamella-correlative) without a restart. Else every
     playbook's of its instrument kind, as intake may set any of them. The lab's
-    own skills and subagents always, a lab copy of a shipped one replacing it."""
+    own skills and subagents always, a lab copy of a shipped one replacing it.
+    An isolated playbook's own only (`playbooks.SessionSettings.isolated`)."""
+    if playbook is not None and playbook.session.isolated:
+        return Loaded(playbook.all_skills(), playbook.all_agents())
     named = playbook is not None and playbook.name != playbooks.DEFAULT
     kind = _kind(playbook)
     found = [playbook] if named else []
@@ -205,15 +214,39 @@ def _reload_failed(error: BaseException) -> str:
     return handoff_mod.RELOAD_FAILED.format(why=why[:200] or type(error).__name__)
 
 
+# Said at the start of a session that loads no skills, whose start still
+# names them: an eval run of the bare model.
+NO_SKILLS = (
+    "This session has no skills: where these steps or your instructions "
+    "name a skill, go on without it."
+)
+
+# A session whose fibsem tools are only the file tools
+# (`playbooks.SessionSettings.fibsem_tools`).
+FILE_TOOLS_ONLY = (
+    "This session's only fibsem tools are "
+    + ", ".join(playbooks.FILE_TOOLS_ONLY)
+    + ": skip the steps that need any other (capabilities, playbooks, the "
+    "plan, the experiment, messages to the operator) and go straight to the goal."
+)
+
+
 def kickoff(
     resumed: bool = False,
     goal: Optional[str] = None,
     words: Optional[instruments.Texts] = None,
+    skills: bool = True,
+    fibsem_tools: bool = True,
 ) -> str:
     """The first turn: the skills, the level, and where things stand, and the
-    goal the operator gave, if any."""
+    goal the operator gave, if any. *skills* False: the session has none;
+    *fibsem_tools* False: only the file tools."""
     words = words or texts()
     prompt = words.resumed if resumed else words.start
+    if not skills:
+        prompt += "\n\n" + NO_SKILLS
+    if not fibsem_tools:
+        prompt += "\n\n" + FILE_TOOLS_ONLY
     if goal:
         prompt += "\n\n" + words.goal.format(goal=goal)
     return prompt

@@ -94,9 +94,7 @@ export function PositionsPage() {
           <Card className="flex min-w-0 flex-col gap-3">
             <div className="flex flex-wrap items-center gap-3">
               <span className="min-w-0 truncate text-[15px] font-semibold">{name}</span>
-              {historyServed && (
-                <Tabs label="Position" items={TABS} value={shown} onChange={setTab} />
-              )}
+              {historyServed && <Tabs label="Position" items={TABS} value={shown} onChange={setTab} />}
             </div>
             {shown === "slices" ? (
               <Scrubber key={name} name={name} planned={item?.iterations} running={!!runningOn(name)} />

@@ -24,6 +24,9 @@ _SKILL = re.compile(r"^Read the (\S+) skill$")
 _READ = re.compile(r"^Read (\S+)$")
 _CALL = re.compile(r"^Called (\S+)(?: (.*))?$")
 _RAN = re.compile(r"^Ran (.*)$", re.S)
+# Claude Code's answer to a call it refuses (a deny rule, or one that would
+# need asking while nobody can be asked).
+_REFUSED = re.compile(r"has been denied")
 _PATH = re.compile(r'"(?:path|name|image)": "([^"]+)"')
 # A long answer or message is cut to this many characters.
 CUT = 600
@@ -38,6 +41,13 @@ class Trace:
     failed: List[str] = field(default_factory=list)
     # The commands it ran: code it wrote and ran, or a shell command.
     ran: List[str] = field(default_factory=list)
+    # The calls Claude Code refused, of those that failed.
+    refused: List[str] = field(default_factory=list)
+
+    def fail(self, text: str) -> None:
+        self.failed.append(text)
+        if _REFUSED.search(text):
+            self.refused.append(text)
 
 
 def log_lines(text: str) -> List[str]:
@@ -84,7 +94,7 @@ def read_log(text: str) -> Trace:
         if entry.startswith("agent: "):
             trace.said.append(entry[len("agent: ") :])
         elif entry.startswith("failed: "):
-            trace.failed.append(entry[len("failed: ") :])
+            trace.fail(entry[len("failed: ") :])
         else:
             _take(trace, entry)
     return trace
@@ -118,6 +128,8 @@ def used_text(trace: Trace) -> str:
     else:
         parts.append("tools: none")
     parts.append(f"code: {len(trace.ran)} command{'s' * (len(trace.ran) != 1)}")
+    if trace.refused:
+        parts.append(f"refused: {len(trace.refused)}")
     return "; ".join(parts)
 
 
@@ -139,7 +151,7 @@ def read_transcript(path: Path, cwd: Optional[Path] = None) -> Trace:
                 _take(trace, f"{verb} {text}")
             elif kind == "user" and block.get("type") == "tool_result":
                 if block.get("is_error"):
-                    trace.failed.append(_clip(_result_text(block.get("content"))))
+                    trace.fail(_clip(_result_text(block.get("content"))))
     return trace
 
 

@@ -342,8 +342,8 @@ def pattern_outline(pattern) -> List[List[Tuple[float, float]]]:
         ]
     if isinstance(pattern, FibsemCircleSettings):
         rings = [pattern.radius]
-        if pattern.thickness and pattern.thickness < pattern.radius:
-            rings.append(pattern.radius - pattern.thickness)
+        if pattern.inner_radius > 0:
+            rings.append(pattern.inner_radius)
         angles = np.linspace(0, 2 * np.pi, 48, endpoint=False)
         return [
             [

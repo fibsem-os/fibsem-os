@@ -1,5 +1,6 @@
+import type { Scale } from "./Ruler";
 import { enc } from "../ui";
-import { ERROR_TEXT_COLOR, OK_COLOR, ORANGE_COLOR } from "@/lib/tokens";
+import { ERROR_TEXT_COLOR, OK_COLOR, ORANGE_COLOR, SEMANTIC_WARNING_COLOR } from "@/lib/tokens";
 
 export type Key = Record<string, unknown>;
 
@@ -10,6 +11,8 @@ export interface CaseRow {
   ref: string;
   /** The cases folder it is in. */
   root: string;
+  /** Its own folder, from the cases folder. */
+  folder: string;
   task: string;
   status: string;
   /** keyed, unkeyed (no key yet, or one left to do) or parked. */
@@ -17,6 +20,8 @@ export interface CaseRow {
   problems: number;
   experiment: string;
   item: string;
+  instrument: string;
+  sample: string;
 }
 
 export interface Picture {
@@ -33,6 +38,8 @@ export interface Point {
 export interface Pass {
   name: string;
   images: { sem?: string; fib?: string };
+  /** Each image's own px size and one px in metres, from its metadata. */
+  scale: { sem?: Scale; fib?: Scale };
   measured_nm?: number | null;
   true_nm?: number | null;
   damage?: string | null;
@@ -43,6 +50,8 @@ export type Editor =
       kind: "points";
       picture: Picture | null;
       good: Point[];
+      /** Cells worth milling if there were time: collected, not scored. */
+      second_tier: Point[];
       tolerance_um: number;
       pixel_size_um: number | null;
       foreshortening: number;
@@ -68,7 +77,6 @@ export type Editor =
       stop_after: string[];
       /** The key says the stop lies past the saved passes. */
       no_stop: boolean;
-      buffer_passes: number;
       target_nm: number | null;
     }
   | {
@@ -77,6 +85,7 @@ export type Editor =
       picture: Picture | null;
       target_px: { x: number; y: number } | null;
       tolerance_um: number;
+      axis?: "x" | "y" | null;
       pixel_size_um: number | null;
     }
   | { kind: "view"; picture: Picture | null };
@@ -138,7 +147,11 @@ export const BAD = ERROR_TEXT_COLOR;
 
 export const NEW = ORANGE_COLOR;
 
+/** A second-tier grid cell: one to mill if there were time. */
+export const SECOND = SEMANTIC_WARNING_COLOR;
+
 export const casePath = (id: string) => `/evals/cases/${enc(id)}`;
 
-export const imageUrl = (id: string, path: string) =>
-  `${casePath(id)}/image.png?path=${enc(path)}`;
+// width: the most px across the page needs (a thumbnail), else the server's largest.
+export const imageUrl = (id: string, path: string, width?: number) =>
+  `${casePath(id)}/image.png?path=${enc(path)}${width ? `&width=${width}` : ""}`;

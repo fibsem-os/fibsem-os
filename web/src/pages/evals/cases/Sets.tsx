@@ -10,13 +10,13 @@ import { SELECT, call } from "../ui";
 import { CaseRow, taskName } from "./types";
 import { StatusIcon } from "./CaseList";
 
-// Pinned case sets: a named list of ready cases, each with its key as it was
-// when it joined, so `evals run --set NAME` runs exactly those cases and
-// keys. A set is a NAME.set.yaml file in a listed folder (the one named
-// `sets`, unless another is chosen). A case is put in a set from the case
-// (the Sets button); the Sets tab lists every set and its cases. A case whose
-// key changed since it joined is marked, and pinning it again takes today's
-// key.
+// Pinned case sets: a named list of cases, each with its key as it was when it
+// was pinned, so `evals run --set NAME` runs exactly those cases and keys. A
+// set is a NAME.set.yaml file in a listed folder (the one named `sets`, unless
+// another is chosen). A case is put in a set from the case (the Sets button);
+// the Sets tab lists every set and its cases. A draft joins unpinned and is
+// pinned when it is marked ready. A case whose key changed since it was pinned
+// is marked, and pinning it again takes today's key.
 
 export interface SetCase {
   id: string;
@@ -47,23 +47,18 @@ export function useSets() {
 function useSetChange() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ path, body }: { path: string; body: object }) =>
-      call<SetListing>(path, body),
+    mutationFn: ({ path, body }: { path: string; body: object }) => call<SetListing>(path, body),
     onSuccess: (next) => client.setQueryData(SETS_KEY, next),
   });
 }
 
-const setPath = (name: string, to: "add" | "remove") =>
-  `/evals/sets/${encodeURIComponent(name)}/${to}`;
+const setPath = (name: string, to: "add" | "remove") => `/evals/sets/${encodeURIComponent(name)}/${to}`;
 
 /** A small amber dot and why a set's case can't run as pinned. */
 function Problem({ text }: { text: string }) {
   return (
     <span className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
-      <span
-        className="size-1.5 shrink-0 rounded-full"
-        style={{ background: WARN_COLOR }}
-      />
+      <span className="size-1.5 shrink-0 rounded-full" style={{ background: WARN_COLOR }} />
       {text}
     </span>
   );
@@ -74,9 +69,7 @@ function Problem({ text }: { text: string }) {
 /** The Sets button on a case: which sets hold it, put it in or take it out. */
 export function SetsButton({ id, ready }: { id: string; ready: boolean }) {
   const sets = useSets();
-  const holding = (sets.data?.sets ?? []).filter((s) =>
-    s.cases.some((c) => c.id === id),
-  ).length;
+  const holding = (sets.data?.sets ?? []).filter((s) => s.cases.some((c) => c.id === id)).length;
   return (
     <Popup
       label="Sets"
@@ -113,7 +106,7 @@ function SetsPanel({ id, ready }: { id: string; ready: boolean }) {
     <div className="flex flex-col text-[13px]">
       {!ready && (
         <p className="m-0 px-3 pt-3 text-[12px] text-muted-foreground">
-          Mark the case ready to put it in a set.
+          A draft joins without its key; marking it ready pins it.
         </p>
       )}
       {sets.data.sets.length > 0 && (
@@ -123,23 +116,20 @@ function SetsPanel({ id, ready }: { id: string; ready: boolean }) {
             return (
               <li key={s.path}>
                 <button
-                  disabled={change.isPending || (!entry && !ready)}
+                  disabled={change.isPending}
                   onClick={() =>
                     change.mutate({
                       path: setPath(s.name, entry ? "remove" : "add"),
                       body: { case: id },
                     })
                   }
-                  title={
-                    entry ? "Take it out of this set" : "Put it in this set"
-                  }
+                  title={entry ? "Take it out of this set" : "Put it in this set"}
                   className="flex w-full cursor-pointer items-center gap-2 rounded border-0 bg-transparent px-2 py-1.5 text-left text-foreground hover:bg-accent disabled:cursor-default disabled:opacity-50"
                 >
                   <span
                     className={cn(
                       "flex size-4 shrink-0 items-center justify-center rounded border border-input",
-                      entry &&
-                        "border-primary bg-primary text-primary-foreground",
+                      entry && "border-primary bg-primary text-primary-foreground",
                     )}
                   >
                     {entry && <Check size={12} />}
@@ -159,13 +149,7 @@ function SetsPanel({ id, ready }: { id: string; ready: boolean }) {
   );
 }
 
-function NewSet({
-  folders,
-  change,
-}: {
-  folders: string[];
-  change: ReturnType<typeof useSetChange>;
-}) {
+function NewSet({ folders, change }: { folders: string[]; change: ReturnType<typeof useSetChange> }) {
   const [name, setName] = useState("");
   // sets go in the listed folder named "sets"; asked only when there is none
   const home = folders.find((f) => f.split("/").pop() === "sets");
@@ -213,11 +197,7 @@ function NewSet({
           </select>
         </label>
       )}
-      {change.error && (
-        <p className="m-0 text-[12px] text-destructive">
-          {change.error.message}
-        </p>
-      )}
+      {change.error && <p className="m-0 text-[12px] text-destructive">{change.error.message}</p>}
     </>
   );
 }
@@ -246,8 +226,8 @@ export function SetsView({ open }: { open: (id: string) => void }) {
       <Side className="flex flex-col gap-3 text-[13px]">
         {all.length === 0 && (
           <p className="m-0 px-2 text-[12px] text-muted-foreground">
-            No sets yet. A set pins ready cases and their keys, so a run takes
-            exactly those: <code>evals run CASES --set NAME</code>.
+            No sets yet. A set pins cases and their keys, so a run takes exactly those:{" "}
+            <code>evals run CASES --set NAME</code>.
           </p>
         )}
         <nav className="flex flex-col gap-0.5">
@@ -258,9 +238,7 @@ export function SetsView({ open }: { open: (id: string) => void }) {
               title={s.path}
               className={cn(
                 "flex cursor-pointer items-center gap-2 rounded border-0 px-2 py-1.5 text-left text-foreground",
-                s.name === picked
-                  ? "bg-accent"
-                  : "bg-transparent hover:bg-accent",
+                s.name === picked ? "bg-accent" : "bg-transparent hover:bg-accent",
               )}
             >
               <span className="min-w-0 flex-1 truncate">{s.name}</span>
@@ -271,9 +249,7 @@ export function SetsView({ open }: { open: (id: string) => void }) {
                   title={`${s.problems} can't run as pinned`}
                 />
               )}
-              <span className="text-[11px] text-muted-foreground">
-                {s.cases.length}
-              </span>
+              <span className="text-[11px] text-muted-foreground">{s.cases.length}</span>
             </button>
           ))}
         </nav>
@@ -288,26 +264,21 @@ export function SetsView({ open }: { open: (id: string) => void }) {
               <h2 className="m-0 text-[15px] font-semibold">{shown.name}</h2>
               <span className="text-[12px] text-muted-foreground">
                 {shown.cases.length} cases
-                {shown.problems > 0 &&
-                  ` · ${shown.problems} can't run until pinned again`}
+                {shown.problems > 0 && ` · ${shown.problems} can't run until pinned again`}
                 {" · "}
                 <code>--set {shown.name}</code>
               </span>
             </header>
             {shown.cases.length === 0 && (
               <p className="m-0 text-[13px] text-muted-foreground">
-                Empty. Open a ready case and put it in this set with its Sets
-                button.
+                Empty. Open a case and put it in this set with its Sets button.
               </p>
             )}
             <ul className="m-0 flex list-none flex-col p-0 text-[13px]">
               {shown.cases.map((c) => {
                 const row = byId.get(c.id);
                 return (
-                  <li
-                    key={c.id}
-                    className="group flex items-center gap-3 rounded px-2 py-1.5 hover:bg-accent"
-                  >
+                  <li key={c.id} className="group flex items-center gap-3 rounded px-2 py-1.5 hover:bg-accent">
                     <StatusIcon status={row?.status ?? ""} />
                     <button
                       onClick={() => open(row?.ref ?? c.id)}
@@ -316,9 +287,7 @@ export function SetsView({ open }: { open: (id: string) => void }) {
                     >
                       {c.id}
                     </button>
-                    <span className="shrink-0 text-[12px] text-muted-foreground">
-                      {row ? taskName(row.task) : ""}
-                    </span>
+                    <span className="shrink-0 text-[12px] text-muted-foreground">{row ? taskName(row.task) : ""}</span>
                     <span className="ml-auto flex shrink-0 items-center gap-2">
                       {c.problem && <Problem text={c.problem} />}
                       {c.problem && row?.status === "ready" && (

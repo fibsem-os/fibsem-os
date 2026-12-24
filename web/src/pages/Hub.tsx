@@ -17,15 +17,7 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { api, ApiError, ownApi, ReachedProvider, useApi } from "@/lib/api";
 import * as fmt from "@/lib/format";
 import { cn } from "@/lib/utils";
-import {
-  AgentCard,
-  Field,
-  FIELD,
-  notReady,
-  StartForm,
-  type AgentState,
-  title,
-} from "@/pages/gateway/AgentCard";
+import { AgentCard, Field, FIELD, notReady, StartForm, type AgentState, title } from "@/pages/gateway/AgentCard";
 import { History } from "@/pages/gateway/History";
 import { SetupAt } from "@/pages/agent/Connectors";
 import { AppCard, type DeviceServerState, type GatewayState } from "@/pages/Gateway";
@@ -97,13 +89,7 @@ function MicroscopeLine({ instrument }: { instrument: Instrument }) {
         <span className="flex min-w-0 items-center gap-2">
           <Dot
             colour={
-              !microscope
-                ? "off"
-                : microscope.status in UNWELL
-                  ? "bad"
-                  : microscope.status === "ok"
-                    ? "ok"
-                    : "off"
+              !microscope ? "off" : microscope.status in UNWELL ? "bad" : microscope.status === "ok" ? "ok" : "off"
             }
           />
           <span>
@@ -135,8 +121,7 @@ function InstrumentApp({ instrument }: { instrument: Instrument }) {
       <Reading />
     );
   const running = state.mode === "running";
-  const starting =
-    running && (state.switch === "starting" || state.health?.app.status === "starting");
+  const starting = running && (state.switch === "starting" || state.health?.app.status === "starting");
   return (
     <AppCard
       key={state.mode}
@@ -184,15 +169,10 @@ function TestSteps({ result }: { result: TestResult }) {
             )}
           </span>
           <span className="flex min-w-0 flex-col">
-            <span className={step.ok === null ? "text-muted-foreground" : undefined}>
-              {step.name}
-            </span>
+            <span className={step.ok === null ? "text-muted-foreground" : undefined}>{step.name}</span>
             {step.detail && (
               <span
-                className={cn(
-                  "break-words text-xs",
-                  step.ok === false ? "text-destructive" : "text-muted-foreground",
-                )}
+                className={cn("break-words text-xs", step.ok === false ? "text-destructive" : "text-muted-foreground")}
               >
                 {step.detail}
               </span>
@@ -230,8 +210,7 @@ function PairCard({ instrument, simulated }: { instrument: Instrument; simulated
       {simulated && (
         <p className="m-0 text-[13px]">
           In a terminal on this computer, run{" "}
-          <span className="font-mono text-xs">fibsem-gateway pair --hub --may-switch</span> and
-          type the code it shows.
+          <span className="font-mono text-xs">fibsem-gateway pair --hub --may-switch</span> and type the code it shows.
         </p>
       )}
       <form
@@ -253,9 +232,7 @@ function PairCard({ instrument, simulated }: { instrument: Instrument; simulated
           {pair.isPending ? "Pairing…" : "Pair"}
         </Button>
       </form>
-      {pair.error && (
-        <p className="m-0 text-[13px] text-destructive">{(pair.error as Error).message}</p>
-      )}
+      {pair.error && <p className="m-0 text-[13px] text-destructive">{(pair.error as Error).message}</p>}
     </Card>
   );
 }
@@ -286,18 +263,12 @@ function Remove({ instrument, onDone }: { instrument: Instrument; onDone: () => 
         <Trash2 size={14} />
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent
-          title={`Remove ${instrument.name}?`}
-          className="w-[min(460px,calc(100vw-32px))]"
-        >
+        <DialogContent title={`Remove ${instrument.name}?`} className="w-[min(460px,calc(100vw-32px))]">
           <div className="flex flex-col gap-2 px-4 py-3.5 text-[13px]">
             <p className="m-0">
-              The Hub forgets it and its pairing. Nothing changes on the instrument: its app and
-              agent keep running.
+              The Hub forgets it and its pairing. Nothing changes on the instrument: its app and agent keep running.
             </p>
-            {remove.error && (
-              <p className="m-0 text-destructive">{(remove.error as Error).message}</p>
-            )}
+            {remove.error && <p className="m-0 text-destructive">{(remove.error as Error).message}</p>}
             <div className="flex justify-end gap-2.5 pt-2">
               <Button onClick={() => setOpen(false)}>Cancel</Button>
               <Button variant="danger" disabled={remove.isPending} onClick={() => remove.mutate()}>
@@ -333,8 +304,7 @@ function InstrumentScope({
       new QueryClient({
         defaultOptions: {
           queries: {
-            retry: (failures, error) =>
-              failures < 1 && !(error instanceof ApiError && error.status >= 400),
+            retry: (failures, error) => failures < 1 && !(error instanceof ApiError && error.status >= 400),
             refetchOnWindowFocus: false,
             staleTime: 2000,
           },
@@ -423,13 +393,7 @@ function InstrumentParts({ instrument }: { instrument: Instrument }) {
 
 /** What the instrument's gateway says of itself, read only: it is set at
  * the microscope computer. */
-function InstrumentAbout({
-  instrument,
-  state,
-}: {
-  instrument: Instrument;
-  state: GatewayState | undefined;
-}) {
+function InstrumentAbout({ instrument, state }: { instrument: Instrument; state: GatewayState | undefined }) {
   const rows: [string, ReactNode][] = [];
   const mono = (text: string) => <span className="font-mono text-xs">{text}</span>;
   if (instrument.ssh ?? instrument.url) rows.push(["Reached at", mono((instrument.ssh ?? instrument.url)!)]);
@@ -450,10 +414,7 @@ function InstrumentAbout({
   }
   if (instrument.api_version) rows.push(["API version", instrument.api_version]);
   if (state) {
-    rows.push([
-      "Microscope",
-      state.connection.length ? mono(state.connection.join(" ")) : "Chosen as the app starts",
-    ]);
+    rows.push(["Microscope", state.connection.length ? mono(state.connection.join(" ")) : "Chosen as the app starts"]);
     if (state.configurations.length)
       rows.push([
         "Configurations",
@@ -484,11 +445,7 @@ function InstrumentAbout({
         About
         <Hint>As this instrument's gateway says. It is set at the microscope computer, not here.</Hint>
       </CardTitle>
-      {state ? (
-        <Facts className="[&_dd]:text-left" rows={rows} />
-      ) : (
-        <Reading />
-      )}
+      {state ? <Facts className="[&_dd]:text-left" rows={rows} /> : <Reading />}
     </Card>
   );
 }
@@ -562,8 +519,7 @@ function Tunnel({ tunnel }: { tunnel: Instrument["tunnel"] }) {
 function useSimulator(onDone?: (state: HubState) => void) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (act: "start" | "stop") =>
-      api<HubState>(`/hub/simulator/${act}`, { method: "POST", body: "{}" }),
+    mutationFn: (act: "start" | "stop") => api<HubState>(`/hub/simulator/${act}`, { method: "POST", body: "{}" }),
     onSuccess: (answer) => {
       client.setQueryData(["hub"], answer);
       onDone?.(answer);
@@ -609,9 +565,7 @@ function NotReachable({ instrument, simulated }: { instrument: Instrument; simul
       )}
       {test.data && <TestSteps result={test.data} />}
       {(test.error ?? simulator.error) && (
-        <p className="m-0 text-[13px] text-destructive">
-          {((test.error ?? simulator.error) as Error).message}
-        </p>
+        <p className="m-0 text-[13px] text-destructive">{((test.error ?? simulator.error) as Error).message}</p>
       )}
     </Card>
   );
@@ -648,17 +602,11 @@ function InstrumentView({
         )}
         <Remove instrument={instrument} onDone={onRemoved} />
       </div>
-      {stop.error && (
-        <p className="m-0 text-[13px] text-destructive">{(stop.error as Error).message}</p>
-      )}
+      {stop.error && <p className="m-0 text-[13px] text-destructive">{(stop.error as Error).message}</p>}
       {instrument.reachable === false ? (
         // A simulator the Hub runs but that doesn't answer is stuck, not
         // stopped: it is tested like any other, never started a second time.
-        <NotReachable
-          key={instrument.name}
-          instrument={instrument}
-          simulated={simulated && !simulator?.running}
-        />
+        <NotReachable key={instrument.name} instrument={instrument} simulated={simulated && !simulator?.running} />
       ) : !instrument.paired ? (
         <PairCard key={instrument.name} instrument={instrument} simulated={simulated} />
       ) : instrument.reachable === null ? (
@@ -668,8 +616,7 @@ function InstrumentView({
           {instrument.why && <p className={cn("m-0 text-[13px]", WARN)}>{instrument.why}</p>}
           {instrument.same_version === false && (
             <p className={cn("m-0 text-[13px]", WARN)}>
-              Its gateway is a different version from this Hub ({instrument.api_version}): update
-              the older one.
+              Its gateway is a different version from this Hub ({instrument.api_version}): update the older one.
             </p>
           )}
           <InstrumentCards key={instrument.name} instrument={instrument} simulated={simulated} />
@@ -747,7 +694,8 @@ function NewInstrument({
               <span className="inline-flex items-center gap-1.5">
                 SSH address
                 <Hint>
-                  Where ssh connects to the instrument's computer, such as user@host. The Hub opens the connection itself, with the SSH key this account already has.
+                  Where ssh connects to the instrument's computer, such as user@host. The Hub opens the connection
+                  itself, with the SSH key this account already has.
                 </Hint>
               </span>
             }
@@ -767,9 +715,7 @@ function NewInstrument({
           </Field>
           {test.data && <TestSteps result={test.data} />}
           {(test.error ?? add.error) && (
-            <p className="m-0 text-[13px] text-destructive">
-              {((test.error ?? add.error) as Error).message}
-            </p>
+            <p className="m-0 text-[13px] text-destructive">{((test.error ?? add.error) as Error).message}</p>
           )}
           <div className="flex justify-end gap-2.5 pt-1">
             <Button
@@ -820,9 +766,7 @@ function HubKeys() {
         Keys
         <AdminOnly />
       </CardTitle>
-      {secrets.error && (
-        <p className="m-0 text-[13px] text-destructive">{(secrets.error as Error).message}</p>
-      )}
+      {secrets.error && <p className="m-0 text-[13px] text-destructive">{(secrets.error as Error).message}</p>}
       {secrets.data?.map((s) => (
         <KeyRow key={s.name} s={s} path="/hub/secrets" page="the Hub's own page" />
       ))}
@@ -854,8 +798,8 @@ function HubSettings({ version, onQuit }: { version?: string; onQuit: () => void
         <DialogContent title="Stop the Hub?" className="w-[min(460px,calc(100vw-32px))]">
           <div className="flex flex-col gap-2 px-4 py-3.5 text-[13px]">
             <p className="m-0">
-              Its connections close, and any agent running on this hub computer is ended. Apps and agents
-              on the microscope computers keep running. You need to start it again at the hub computer.
+              Its connections close, and any agent running on this hub computer is ended. Apps and agents on the
+              microscope computers keep running. You need to start it again at the hub computer.
             </p>
             {quit.error && <p className="m-0 text-destructive">{(quit.error as Error).message}</p>}
             <div className="flex justify-end gap-2.5 pt-2">
@@ -952,31 +896,24 @@ function HubChanges() {
           )}
         </Popup>
       </div>
-        {history.error && (
-          <p className="m-0 text-[13px] text-destructive">{(history.error as Error).message}</p>
-        )}
-        {history.data && events.length === 0 && (
-          <p className="m-0 text-[13px] text-muted-foreground">Nothing yet.</p>
-        )}
-        {events.map((e, i) => (
-          <div
-            key={`${e.at}-${i}`}
-            className="flex flex-col gap-0.5 border-t border-border py-2 text-[13px]"
-          >
-            <span className={cn("min-w-0 break-words", !e.ok && WARN)}>
-              {e.instrument && <span className="font-semibold">{e.instrument}: </span>}
-              {e.what}
-            </span>
-            <span className="text-xs text-muted-foreground">
-              <span className="tabular-nums">{fmt.when(e.at)}</span> · {EVENT_KINDS[e.kind] ?? e.kind} · {e.who}
-            </span>
-          </div>
-        ))}
-        {history.data?.more && (
-          <Button variant="ghost" className="self-start" onClick={() => setPages((n) => n + 1)}>
-            Show older
-          </Button>
-        )}
+      {history.error && <p className="m-0 text-[13px] text-destructive">{(history.error as Error).message}</p>}
+      {history.data && events.length === 0 && <p className="m-0 text-[13px] text-muted-foreground">Nothing yet.</p>}
+      {events.map((e, i) => (
+        <div key={`${e.at}-${i}`} className="flex flex-col gap-0.5 border-t border-border py-2 text-[13px]">
+          <span className={cn("min-w-0 break-words", !e.ok && WARN)}>
+            {e.instrument && <span className="font-semibold">{e.instrument}: </span>}
+            {e.what}
+          </span>
+          <span className="text-xs text-muted-foreground">
+            <span className="tabular-nums">{fmt.when(e.at)}</span> · {EVENT_KINDS[e.kind] ?? e.kind} · {e.who}
+          </span>
+        </div>
+      ))}
+      {history.data?.more && (
+        <Button variant="ghost" className="self-start" onClick={() => setPages((n) => n + 1)}>
+          Show older
+        </Button>
+      )}
     </Card>
   );
 }
@@ -1041,7 +978,11 @@ function NewAgent({
                 </span>
               }
             >
-              <select value={instrument?.name ?? ""} onChange={(event) => setName(event.target.value)} className={FIELD}>
+              <select
+                value={instrument?.name ?? ""}
+                onChange={(event) => setName(event.target.value)}
+                className={FIELD}
+              >
                 <option value="">{NO_INSTRUMENT}</option>
                 {usable.map((i) => (
                   <option key={i.name} value={i.name}>
@@ -1129,7 +1070,8 @@ function AgentsLimit() {
         <span className="flex items-center gap-1.5">
           Agents with no instrument at once
           <Hint>
-            How many agents with no instrument this hub computer runs at the same time. An instrument's agent is not counted.
+            How many agents with no instrument this hub computer runs at the same time. An instrument's agent is not
+            counted.
           </Hint>
         </span>
         <span className="flex-1" />
@@ -1264,9 +1206,7 @@ export function HubPage() {
           )}
         >
           {(hub.error ?? simulator.error) && (
-            <p className="m-0 text-[13px] text-destructive">
-              {((hub.error ?? simulator.error) as Error).message}
-            </p>
+            <p className="m-0 text-[13px] text-destructive">{((hub.error ?? simulator.error) as Error).message}</p>
           )}
           {tab === "instruments" &&
             (instrument ? (
@@ -1309,9 +1249,8 @@ export function HubPage() {
               <h1 className="m-0 text-[17px] font-semibold">Browsers</h1>
               <p className="m-0 text-[13px] text-muted-foreground">
                 The browsers that may use this Hub. The browser on this computer is signed in by{" "}
-                <span className="font-mono text-xs">agent-hub open</span>. To let another one in,
-                make a code here and type it in that browser. This is separate from pairing an
-                instrument.
+                <span className="font-mono text-xs">agent-hub open</span>. To let another one in, make a code here and
+                type it in that browser. This is separate from pairing an instrument.
               </p>
               <Card>
                 <Connections roles={["operator"]} />
@@ -1322,8 +1261,8 @@ export function HubPage() {
             <>
               <h1 className="m-0 text-[17px] font-semibold">Customise</h1>
               <p className="m-0 text-[13px] text-muted-foreground">
-                What an agent started on this hub computer runs with. An agent started on a microscope
-                computer uses that computer's own, set on its gateway page. Changes are made at this computer only.
+                What an agent started on this hub computer runs with. An agent started on a microscope computer uses
+                that computer's own, set on its gateway page. Changes are made at this computer only.
               </p>
               <SetupAt.Provider value={{ at: "/hub", page: "the Hub's own page" }}>
                 <Customise only={["playbooks", "skills", "agents", "connectors"]} />

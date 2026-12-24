@@ -109,7 +109,7 @@ def polish_case(tmp_path):
             "id": "polish",
             "task": "milling-polishing-static",
             "passes": passes,
-            "key": {"stop_after": "p2", "buffer_passes": 0},
+            "key": {"stop_after": "p2"},
         },
         files=[p["fib"] for p in passes],
     )
@@ -149,17 +149,6 @@ def test_a_case_whose_task_is_gone_scores_invalid(polish_case):
     score = result(polish_case, walk("p2"))
     assert score.result == "invalid"
     assert "no eval task named 'polishing'" in score.details["error"]
-
-
-def test_a_stop_counts_within_its_buffer_of_passes(polish_case):
-    # a person's key is one stop with a pass either side by default
-    del polish_case.data["key"]["buffer_passes"]
-    assert result(polish_case, walk("p1")).result == "hit"
-    assert result(polish_case, walk("p3")).result == "hit"
-    late = result(polish_case, walk("p4"))
-    assert late.result == "late" and late.details["passes_late"] == 1
-    polish_case.data["key"]["buffer_passes"] = -1
-    assert any("buffer_passes" in p for p in check_case(polish_case).problems)
 
 
 def test_a_key_can_say_no_pass_is_the_stop(polish_case):
@@ -275,6 +264,22 @@ def test_site_selection(site_case):
     assert (
         result(site_case, {"picks": many}).result == "miss"
     )  # only the first 10 count
+
+
+def test_a_pick_on_a_second_tier_cell_is_neither_right_nor_wrong(site_case):
+    site_case.data["key"]["second_tier"] = [{"x_px": 3000, "y_px": 1000}]
+    picks = [
+        {"x_px": 1000, "y_px": 1000},  # good
+        {"x_px": 3010, "y_px": 1000},  # second-tier: left out
+        {"x_px": 5000, "y_px": 5000},  # wrong
+    ]
+    s = result(site_case, {"picks": picks})
+    assert s.result == "hit" and s.details["good_fraction"] == 0.5
+    assert s.details["wrong_picks"] == 1 and s.details["second_tier_picks"] == 1
+    assert s.details["per_pick"][1] == {"pick": 1, "second_tier": 0}
+    # second-tier picks alone pass nothing
+    alone = result(site_case, {"picks": [{"x_px": 3000, "y_px": 1000}]})
+    assert alone.result == "miss" and alone.details["wrong_picks"] == 0
 
 
 def test_a_fib_overview_counts_up_the_image_on_the_film(site_case):
@@ -557,7 +562,7 @@ def test_polishing_stop_with_a_span_of_right_passes(tmp_path):
             "id": "span",
             "task": "milling-polishing-static",
             "passes": passes,
-            "key": {"stop_after": ["p2", "p3"], "buffer_passes": 0},
+            "key": {"stop_after": ["p2", "p3"]},
         },
     )
     assert check_case(case).ok
@@ -756,3 +761,14 @@ def test_site_coincidence_scores_the_fib_point_within_a_tolerance(tmp_path):
     assert result(case, {"fib_x_px": 100}).result == "invalid"
     case.data["key"]["tolerance_um"] = 6.0
     assert result(case, {"fib_x_px": 111, "fib_y_px": 60}).result == "hit"
+    # a key with an axis scores only that one
+    case.data["key"].update(axis="y", tolerance_um=3.0)
+    assert check_case(case).ok
+    far_in_x = result(case, {"fib_x_px": 160, "fib_y_px": 64})
+    assert far_in_x.result == "hit" and far_in_x.details["to_target_um"] == 2.0
+    assert far_in_x.details["axis"] == "y"
+    assert result(case, {"fib_x_px": 100, "fib_y_px": 67}).result == "miss"
+    case.data["key"]["axis"] = "x"
+    assert result(case, {"fib_x_px": 160, "fib_y_px": 64}).result == "miss"
+    case.data["key"]["axis"] = "z"
+    assert any("axis" in p for p in check_case(case).problems)

@@ -680,7 +680,7 @@
     "call",
     "connection.patterning.create_circle",
     [],
-    "{'center_x': 1e-06, 'center_y': 1e-06, 'outer_diameter': 0, 'inner_diameter': -4e-07, 'depth': 0}"
+    "{'center_x': 1e-06, 'center_y': 1e-06, 'outer_diameter': 0, 'inner_diameter': 0.0, 'depth': 0}"
    ],
    [
     "set",
@@ -968,7 +968,7 @@
     "call",
     "connection.patterning.create_circle",
     [],
-    "{'center_x': 1e-06, 'center_y': 1e-06, 'outer_diameter': 0, 'inner_diameter': -4e-07, 'depth': 0}"
+    "{'center_x': 1e-06, 'center_y': 1e-06, 'outer_diameter': 0, 'inner_diameter': 0.0, 'depth': 0}"
    ],
    [
     "set",

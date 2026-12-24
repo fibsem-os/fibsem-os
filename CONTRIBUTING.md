@@ -156,6 +156,7 @@ and 3.9, and a fix for those is cut from `release/v0.5.x`.
 | --- | --- |
 | Lint, Qt from `qtpy`, no 3.11+ standard library names, web requests with a timeout | `ruff check .` |
 | Format-on-touch: a file is formatted once anything in it is edited | `ruff format <changed files>` |
+| Web code formatted (Prettier, 120 columns) | `bun run check` in `web/`; `bun run format` fixes it |
 | Comments: no issue tags, names with dates, or session labels | `python .github/scripts/check_comments.py` |
 | New library code: times with a zone, no `now()` class default, no hex colours in UI code | `python .github/scripts/check_new_code.py` |
 | A file at most 2,000 lines (a test 3,000), a function at most 100 | `python .github/scripts/check_sizes.py` |

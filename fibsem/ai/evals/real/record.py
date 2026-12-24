@@ -189,6 +189,13 @@ class RunRecord:
                 return base / rel
         return self.path / item / rel
 
+    @property
+    def instrument(self) -> Optional[str]:
+        """The instrument the experiment ran on, as its session recorded it."""
+        system = (self.data.get("session") or {}).get("system") or {}
+        name = system.get("name") if isinstance(system, dict) else None
+        return name if name and name != "Unknown" else None
+
     def source(self, item=None, review=None, decision=None) -> Dict[str, Any]:
         """A case's ``source``: the experiment, its sessions, the item, the
         review answer and the decision it was made from."""
@@ -197,6 +204,10 @@ class RunRecord:
                 "path": str(self.path),
                 "id": self.data.get("_id"),
                 "name": self.data.get("name"),
+                # what a search on the Cases page finds it by, never shown
+                # to the agent
+                "instrument": self.instrument,
+                "sample": (self.data.get("metadata") or {}).get("sample"),
             },
             "agent_sessions": self.sessions,
         }

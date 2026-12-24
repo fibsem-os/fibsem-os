@@ -10,7 +10,6 @@ import base64
 import contextvars
 import html
 import io
-import json
 import logging
 from collections import defaultdict
 from pathlib import Path
@@ -19,7 +18,7 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 import numpy as np
 
 from fibsem.ai.evals import tasks
-from fibsem.ai.evals.core import report, trace
+from fibsem.ai.evals.core import report, scan, trace
 from fibsem.ai.evals.core.cases import (
     Case,
     case_brief,
@@ -28,6 +27,7 @@ from fibsem.ai.evals.core.cases import (
 )
 from fibsem.ai.evals.core.runner import (
     ANSWER,
+    API_ERROR,
     OUT_OF_BUDGET,
     RESULT,
     run_answer,
@@ -101,12 +101,25 @@ def _stretch(image: np.ndarray) -> np.ndarray:
 
 
 def _read_image(path: Path) -> np.ndarray:
+    """The first plane of the TIFF at *path*: of a stack, only that plane is
+    read."""
     import tifffile
 
-    image = tifffile.imread(path)
+    image = tifffile.imread(path, key=0)
     while image.ndim > 2:
         image = image[0]
     return image
+
+
+def image_size(path: Path) -> List[int]:
+    """``[width, height]`` of `_read_image`'s plane, from the file's header."""
+    import tifffile
+
+    with tifffile.TiffFile(path) as tif:
+        shape = [int(n) for n in tif.pages[0].shape]
+    # the last two, as `_read_image` takes the first of every axis before them
+    height, width = shape[-2:]
+    return [width, height]
 
 
 def displayed(image: np.ndarray) -> np.ndarray:
@@ -118,10 +131,29 @@ def displayed(image: np.ndarray) -> np.ndarray:
     return display_filter(np.ascontiguousarray(image))
 
 
+def _read_shown(path: Path) -> np.ndarray:
+    """The grey image at *path* as the app's image views show it."""
+    return displayed(_read_image(path))
+
+
 def _shrink(image: np.ndarray, most: int = 2000) -> Tuple[np.ndarray, int]:
-    """The image cut down to at most *most* px wide, and the step taken."""
-    step = max(1, int(np.ceil(max(image.shape) / most)))
-    return image[::step, ::step], step
+    """The image cut down to at most *most* px wide, and the step taken: each
+    px the mean of the step x step block it stands for (the shape of
+    ``image[::step, ::step]``), so noise averages out instead of staying."""
+    step = max(1, int(np.ceil(max(image.shape[:2]) / most)))
+    if step == 1:
+        return image, step
+    import cv2
+
+    h, w = image.shape[:2]
+    out_h, out_w = -(-h // step), -(-w // step)
+    pad = [(0, out_h * step - h), (0, out_w * step - w)] + [(0, 0)] * (image.ndim - 2)
+    if image.dtype == bool or image.dtype.kind not in "uif":
+        return image[::step, ::step], step
+    work = image if image.dtype in (np.uint8, np.uint16) else image.astype(np.float32)
+    work = np.pad(work, pad, mode="edge")
+    shrunk = cv2.resize(work, (out_w, out_h), interpolation=cv2.INTER_AREA)
+    return shrunk.reshape((out_h, out_w) + image.shape[2:]).astype(work.dtype), step
 
 
 def _stack_crop(case: Case, x: float, y: float, half: int) -> Tuple[np.ndarray, Tuple]:
@@ -256,7 +288,7 @@ def _pass_strip(case: Case, axes) -> None:
         ax.axis("off")
         path = entry.get("fib")
         if path and (case.path / path).is_file():
-            image, _ = _shrink(_read_image(case.path / path), 300)
+            image, _ = _shrink(_read_shown(case.path / path), 300)
             _show(ax, image)
         ax.set_title(entry["name"], fontsize=9)
 
@@ -315,8 +347,8 @@ def _case_figures(case: Case, runs: List[Run]) -> List[Tuple[str, str]]:
 def load_runs(out: Path) -> Dict[str, List[Tuple[Path, Run]]]:
     """Each case's runs, as (run folder, (result, answer)), repeat order."""
     runs: Dict[str, List[Tuple[Path, Run]]] = defaultdict(list)
-    for path in sorted(Path(out).rglob(RESULT)):
-        result = json.loads(path.read_text())
+    for path in scan.found(Path(out)).results:
+        result = scan.read_json(path)
         folder = path.parent
         answer = run_answer(folder)
         runs[result["case"]].append((folder, (result, answer)))
@@ -497,7 +529,10 @@ def compare_table(
                     hits[score.part].append(score.result == "hit")
             cost = sum(float(r.get("spent_usd") or 0) for r, _ in pairs) / len(pairs)
             over = sum(r.get("status") == OUT_OF_BUDGET for r, _ in pairs)
-            spent = f", {over} out of budget" if over else ""
+            failed = sum(r.get("status") == API_ERROR for r, _ in pairs)
+            spent = (f", {over} out of budget" if over else "") + (
+                f", {failed} API error" if failed else ""
+            )
             for part, got in hits.items():
                 name = f"{case_kind(case)}: {case_id}" + (f" ({part})" if part else "")
                 cells[name][n] = f"{sum(got)}/{len(got)} (${cost:.2f}{spent})"

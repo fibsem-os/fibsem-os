@@ -11,7 +11,7 @@ import logging
 from pathlib import Path
 from typing import Dict, List, Optional
 
-from fibsem.util import timestamps
+from fibsem.util import jsonl, timestamps
 
 log = logging.getLogger(__name__)
 
@@ -187,8 +187,7 @@ class Calls:
             **{key: value for key, value in call.items() if value is not None},
         }
         try:
-            with open(self.path, "a", encoding="utf-8") as file:
-                file.write(json.dumps(line) + "\n")
+            jsonl.append(self.path, [line])
         except OSError as error:
             if not self._warned:
                 log.warning("Couldn't write %s: %s", self.path, error)

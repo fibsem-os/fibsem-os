@@ -1,42 +1,31 @@
 """Read an experiment's recorded actions back as a timeline, for replay.
 
 An experiment recorded with the event stream has an ``events.jsonl`` beside its
-log, and that is read when it is there: every event already says which
-lamella or grid and task it belongs to, and names the file an image was saved
-to. Experiments recorded before it are read from the log, as follows.
+log, and that is what is read: every event already says which lamella or grid
+and task it belongs to, and names the file an image was saved to. The log adds
+only its warnings and errors. An FM file the stream did not record is placed
+from the ``.ome.tiff`` file's own metadata. This module turns all of it into
+an ordered list of :class:`ReplayEvent` and answers "what did the instrument
+look like at event *i*" (:meth:`ExperimentReplay.scene`).
 
-Everything an experiment did is already in its ``logfile.log``: every image
-acquisition (with its full metadata and where it was saved), every stage move
-and stage read-back, every milling stage (its patterns and how long it ran),
-beam shifts, answers to the workflow's prompts, and the task step each of them
-happened in. Fluorescence acquisitions are the exception -- the log has no
-record of them -- so they are placed from the ``.ome.tiff`` files' own
-metadata instead. This module turns all of it into an ordered list of
-:class:`ReplayEvent` and answers "what did the instrument look like at event
-*i*" (:meth:`ExperimentReplay.scene`).
+An experiment with no ``events.jsonl`` (one recorded before the event stream)
+has nothing to replay.
 
 It reads; it never writes. It does not call ``Experiment.load()``, which has
 side effects on the directory it opens, and it touches no Qt.
-
-The records are the ``logging.debug({...})`` dicts the microscope and task
-code emit, so they are Python reprs rather than JSON: ``np.float64(2e-09)``,
-``FibsemStagePosition(x=...)``, ``array([...])``. They are read with a small
-AST walk that accepts literals and those call shapes and nothing else -- no
-``eval`` -- so a record that is not data is skipped, never executed. The
-stream exists only at DEBUG level.
 """
 
 from __future__ import annotations
 
-import ast
 import bisect
+import json
 import logging
 import math
 import re
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path, PurePosixPath, PureWindowsPath
-from typing import Any, Dict, Iterator, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from fibsem.util.timestamps import wall_time_of
 from fibsem.workflows.events import kinds as event_kinds
@@ -49,38 +38,15 @@ from fibsem.workflows.proposals import kind_label
 
 logger = logging.getLogger(__name__)
 
-LOGFILE_NAME = "logfile.log"
-
-# `2026-09-13 20:02:40,521 — root — DEBUG — get:748 — {...}`
-_HEADER = re.compile(
-    r"^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2},\d{3}) — (.*?) — ([A-Z]+) — (.*?):(\d+) — (.*)$"
-)
-_MSG_KEY = re.compile(r"^\{'msg': '([^']+)'")
-# `burning spot 3: Point(x=0.08, y=0.56, name=None), exposure time: 10.0, milling current: 1e-10`
-# -- free text, not a record; x and y are fractions of the beam's scan field.
-_SPOT = re.compile(
-    r"burning spot (\d+): Point\(x=([-+\d.e]+), y=([-+\d.e]+).*?"
-    r"exposure time: ([-+\d.e]+), milling current: ([-+\d.e]+)"
-)
-# The functions that log that line: the spot burn service's point-by-point burn
-# (`SpotBurn._burn`), and the microscope's own spot burn in logs from before it.
-_SPOT_LOGGERS = ("run_spot_burn", "_burn")
-# `prompt answered: PickPOI response=True by=operator adjusted=False`
-_PROMPT = re.compile(
-    r"^prompt answered: (\w+) response=(\w+) by=(\w+)(?: adjusted=(\w+))?"
-)
-
-# How long after a move the stage read-back that reports where it ended up
-# may arrive and still count as that move's result.
-_MOVE_SETTLE = timedelta(seconds=10)
-
-# The file names acquisitions save under, as `acquire.take_reference_images`
-# suffixes them. The recorded `filename` is the stem before this suffix.
-_BEAM_SUFFIX = {"ELECTRON": "_eb", "ION": "_ib"}
+# The experiment's JSON log, as `fibsem.server.log_tail` names it (the domain
+# may not import the server).
+JSON_LOG_FILENAME = "logfile.jsonl"
 _BEAM_LABEL = {"ELECTRON": "SEM", "ION": "FIB"}
 
-# The steps that end a task's context. The log records only FINISHED; the event
-# stream also says when a task failed, was cancelled or was skipped.
+# The log lines a replay shows.
+_MESSAGE_LEVELS = ("WARNING", "ERROR", "CRITICAL")
+
+# The steps that end a task's context.
 _TASK_ENDS = {"FINISHED", "FAILED", "CANCELLED", "SKIPPED"}
 
 
@@ -112,90 +78,6 @@ class EventKind:
         EDIT,
         MESSAGE,
     )
-
-
-# ── reading the log ──────────────────────────────────────────────────────────
-
-
-@dataclass
-class LogRecord:
-    """One line of the log that has the standard header."""
-
-    time: datetime
-    level: str
-    function: str
-    message: str
-
-
-def _decode(raw: bytes) -> str:
-    # The field separator is an em dash, so the encoding decides whether a line
-    # parses at all: older Windows installs wrote cp1252.
-    try:
-        return raw.decode("utf-8")
-    except UnicodeDecodeError:
-        return raw.decode("cp1252", errors="replace")
-
-
-def read_log_records(path: Path) -> Iterator[LogRecord]:
-    """Every line of *path* with the standard header, in file order.
-
-    Lines without a header (the rest of a traceback, a multi-line message) are
-    skipped: nothing replayed is carried on them.
-    """
-    text = _decode(Path(path).read_bytes())
-    for line in text.splitlines():
-        m = _HEADER.match(line)
-        if m is None:
-            continue
-        try:
-            time = datetime.strptime(m.group(1), "%Y-%m-%d %H:%M:%S,%f")
-        except ValueError:
-            continue
-        yield LogRecord(time, m.group(3), m.group(4), m.group(6))
-
-
-class _NotData(ValueError):
-    pass
-
-
-def _is_dotted_name(node: ast.AST) -> bool:
-    """`name` or `a.b.name` -- what a repr of a value calls, and nothing else."""
-    while isinstance(node, ast.Attribute):
-        node = node.value
-    return isinstance(node, ast.Name)
-
-
-def _literal(node: ast.AST) -> Any:
-    if isinstance(node, ast.Constant):
-        return node.value
-    if isinstance(node, ast.Dict):
-        return {_literal(k): _literal(v) for k, v in zip(node.keys, node.values)}
-    if isinstance(node, (ast.List, ast.Tuple, ast.Set)):
-        return [_literal(e) for e in node.elts]
-    if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.USub, ast.UAdd)):
-        value = _literal(node.operand)
-        return -value if isinstance(node.op, ast.USub) else value
-    if isinstance(node, ast.Call) and _is_dotted_name(node.func):
-        # `np.float64(2e-09)`, `array([1, 2])`: the value is the argument.
-        if len(node.args) == 1 and not node.keywords:
-            return _literal(node.args[0])
-        # `FibsemStagePosition(x=..., y=...)`: the value is its fields.
-        if not node.args and node.keywords and all(k.arg for k in node.keywords):
-            return {k.arg: _literal(k.value) for k in node.keywords}
-    if isinstance(node, ast.Attribute) and node.attr in ("True_", "False_"):
-        return node.attr == "True_"  # np.True_
-    if isinstance(node, ast.Name) and node.id in ("nan", "inf"):
-        return float(node.id)
-    raise _NotData(type(node).__name__)
-
-
-def parse_record(message: str) -> Optional[Dict[str, Any]]:
-    """The dict a ``logging.debug({...})`` call wrote, or None if it is not one."""
-    try:
-        value = _literal(ast.parse(message, mode="eval").body)
-    except (SyntaxError, _NotData, TypeError, ValueError, RecursionError):
-        return None
-    return value if isinstance(value, dict) else None
 
 
 # ── resolving where an image went ────────────────────────────────────────────
@@ -239,21 +121,6 @@ class _ImageResolver:
         self._dirs[recorded_dir] = found
         return found
 
-    def resolve(
-        self, recorded_dir: Optional[str], filename: Optional[str], beam: Optional[str]
-    ) -> Optional[Path]:
-        if not recorded_dir or not filename:
-            return None
-        directory = self._directory(recorded_dir)
-        if directory is None:
-            return None
-        names = [f"{filename}{_BEAM_SUFFIX.get(beam or '', '')}.tif", f"{filename}.tif"]
-        for name in names:
-            candidate = directory / name
-            if candidate.is_file():
-                return candidate
-        return None
-
     def resolve_path(self, recorded: Optional[str]) -> Optional[Path]:
         """A recorded file path -- the file actually written -- as it is now."""
         if not recorded:
@@ -296,8 +163,7 @@ class ReplayEvent:
     # A question or a decision: the acquisition of the image its values sit on
     shown_on: Optional["ReplayEvent"] = None
     # Who acted: "task", "agent" or "operator", as the event stream records
-    # every action; None when it did not know, and for the log, which records
-    # only who answered a prompt.
+    # every action; None when it did not know.
     actor: Optional[str] = None
 
     @property
@@ -306,16 +172,10 @@ class ReplayEvent:
         return self.image_path is not None
 
     @property
-    def _image_settings(self) -> Dict[str, Any]:
-        # The log nests an acquisition's settings in its metadata; the event
-        # stream records them flat.
-        return (self.data.get("metadata") or {}).get("image") or self.data
-
-    @property
     def resolution(self) -> Optional[Tuple[float, float]]:
         """The (width, height) in pixels of an image, if recorded."""
         try:
-            w, h = (float(v) for v in self._image_settings["resolution"])
+            w, h = (float(v) for v in self.data["resolution"])
         except (KeyError, TypeError, ValueError):
             return None
         return (w, h) if w and h else None
@@ -324,7 +184,7 @@ class ReplayEvent:
     def field_size(self) -> Optional[Tuple[float, float]]:
         """The (width, height) in metres an image covers, if recorded."""
         try:
-            hfw = float(self._image_settings["hfw"])
+            hfw = float(self.data["hfw"])
         except (KeyError, TypeError, ValueError):
             return None
         if self.resolution is None:
@@ -335,7 +195,7 @@ class ReplayEvent:
     @property
     def is_full_frame(self) -> bool:
         """An image of the beam's whole field, not a reduced-area crop."""
-        return not self._image_settings.get("reduced_area")
+        return not self.data.get("reduced_area")
 
 
 @dataclass
@@ -380,8 +240,8 @@ class ExperimentReplay:
     stage_track: List[Tuple[datetime, Dict[str, Any]]]
     records_read: int = 0
     records_unreadable: int = 0
-    # The file the timeline was read from: events.jsonl, or the log.
-    source: str = LOGFILE_NAME
+    # The file the timeline was read from.
+    source: str = EVENTS_FILENAME
     # The scene lookups, per item they are scoped to (None: the whole run).
     _indexes: Dict[Optional[str], Dict[str, List[int]]] = field(
         default_factory=dict, repr=False
@@ -463,7 +323,7 @@ class ExperimentReplay:
         return cols
 
     def stage_position_at(self, time: datetime) -> Optional[Dict[str, Any]]:
-        """The last stage position the log reported at or before *time*."""
+        """The last stage position recorded at or before *time*."""
         i = bisect.bisect_right(self._track_times, time) - 1
         return self.stage_track[i][1] if i >= 0 else None
 
@@ -507,8 +367,8 @@ class ExperimentReplay:
                 if item is not None and self.events[j].item != item:
                     continue
                 if self.events[j].kind == EventKind.MILLING and spot is not None:
-                    # The event stream records the field the burn scanned; the
-                    # log leaves it to be taken from the last full frame.
+                    # The field the burn scanned, when its record has it; else
+                    # the last full frame's.
                     fov = self.events[j].data.get("field_of_view")
                     w, h = (fov, fov * height / width) if fov else (width, height)
                     spots.append(((spot[0] - 0.5) * w, (spot[1] - 0.5) * h))
@@ -627,30 +487,6 @@ def _coincidence_summary(d: Dict[str, Any]) -> str:
     )
 
 
-def _image_event(record: LogRecord, d: Dict[str, Any]) -> Optional[ReplayEvent]:
-    metadata = d.get("metadata")
-    if not isinstance(metadata, dict):
-        return None
-    settings = metadata.get("image") or {}
-    state = metadata.get("microscope_state") or {}
-    beam = settings.get("beam_type")
-    label = _BEAM_LABEL.get(beam, str(beam))
-    resolution = settings.get("resolution") or []
-    size = "×".join(str(v) for v in resolution) if resolution else "?"
-    summary = f"{label} image {size}, HFW {_um(settings.get('hfw'))} µm"
-    if settings.get("save") and settings.get("filename"):
-        summary += f" — {settings.get('filename')}"
-    return ReplayEvent(
-        time=record.time,
-        kind=EventKind.IMAGE,
-        summary=summary,
-        data=d,
-        beam=beam,
-        saved=bool(settings.get("save")),
-        position=state.get("stage_position"),
-    )
-
-
 def _milling_summary(
     task_name: Any, stage: Dict[str, Any], duration: Optional[float]
 ) -> str:
@@ -667,51 +503,6 @@ def _milling_summary(
     )
 
 
-def _milling_event(
-    record: LogRecord, d: Dict[str, Any], not_before: Optional[datetime] = None
-) -> ReplayEvent:
-    """``not_before``: when the task's previous stage finished, by the log's clock."""
-    stage = d.get("stage") if isinstance(d.get("stage"), dict) else {}
-    duration = None
-    try:
-        duration = float(d["end_time"]) - float(d["start_time"])
-    except (KeyError, TypeError, ValueError):
-        pass
-    # Logged when the stage *finishes*. Placed at its start by the log's own
-    # clock -- not by `start_time`, an epoch that would be read in this
-    # machine's time zone rather than the instrument's.
-    time = record.time - timedelta(seconds=duration) if duration else record.time
-    # The duration is measured by a clock that can be coarser than the log's
-    # (about 16 ms on Windows before Python 3.13): a stage milled inside one
-    # tick measures 0 s, the next a whole tick. Worked back from its end, that
-    # next stage would start before the one before it finished, which it
-    # cannot have.
-    if not_before is not None and time < not_before:
-        time = not_before
-    summary = _milling_summary(d.get("milling_task_name"), stage, duration)
-    return ReplayEvent(
-        time=time, kind=EventKind.MILLING, summary=summary, data=d, duration=duration
-    )
-
-
-def _spot_event(record: LogRecord) -> Optional[ReplayEvent]:
-    m = _SPOT.search(record.message)
-    if m is None:
-        return None
-    try:
-        n = int(m.group(1))
-        x, y, exposure, current = (float(m.group(i)) for i in range(2, 6))
-    except ValueError:
-        return None
-    return ReplayEvent(
-        time=record.time,
-        kind=EventKind.MILLING,
-        summary=f"Burn spot {n} ({exposure:g} s, {current * 1e9:.2f} nA)",
-        data={"spot": (x, y), "exposure_time": exposure, "milling_current": current},
-        duration=exposure,
-    )
-
-
 def _answer_summary(kind: Any, response: Any, adjusted: bool) -> str:
     """A prompt's answer. Who answered is the event's actor, not the text."""
     answer = {True: "Yes", False: "No"}.get(response, response)
@@ -723,25 +514,6 @@ def _answer_summary(kind: Any, response: Any, adjusted: bool) -> str:
 
 def _task_summary(task: Any, step: Any) -> str:
     return f"{task or 'Task'} — {str(step).replace('_', ' ').title()}"
-
-
-def _prompt_event(record: LogRecord, m: "re.Match", item, task, step) -> ReplayEvent:
-    kind, response, by, adjusted = m.groups()
-    summary = _answer_summary(kind, response == "True", adjusted == "True")
-    return ReplayEvent(
-        record.time,
-        EventKind.PROMPT,
-        summary,
-        item,
-        task,
-        step,
-        data={
-            "prompt": kind,
-            "response": response == "True",
-            "adjusted": adjusted == "True",
-        },
-        actor=by,  # the one thing the log says about who acted
-    )
 
 
 def find_fluorescence_images(root: Path) -> List[Path]:
@@ -759,8 +531,8 @@ def _fluorescence_event(path: Path) -> Optional[ReplayEvent]:
     """An FM acquisition, placed by the time its own metadata records.
 
     Reads the OME header only, not the pixels. ``acquisition_datetime`` is when
-    the acquisition started, on the instrument's clock -- the same clock as
-    the log -- so it is read as naive local time, like the log's timestamps.
+    the acquisition started, on the instrument's clock, so it is read as naive
+    local time, like the event times.
     """
     import json
 
@@ -816,10 +588,8 @@ def _fluorescence_what(channels: List[str], planes: int, overview: bool = False)
 def _stamp_from_task_steps(
     events: List[ReplayEvent], kinds: Tuple[str, ...] = (EventKind.FLUORESCENCE,)
 ) -> None:
-    """Give events placed from outside the log the task step they fell in.
-
-    The same rule the log parse applies: a step's context holds from its
-    status record until the task finishes.
+    """Give events placed from outside the stream the task step they fell in:
+    a step's context holds from its status record until the task finishes.
     """
     context: Tuple[Any, Any, Any] = (None, None, None)
     for e in events:
@@ -830,175 +600,17 @@ def _stamp_from_task_steps(
             e.item, e.task, e.step = context
 
 
-def _stamp_item_types(events: List[ReplayEvent]) -> None:
-    """Say whether each event's item is a lamella or a grid.
-
-    Only a task's status record knows: it names the item under the key of
-    its kind (``lamella`` or ``grid``). Every event on the same item shares it.
-    """
-    types: Dict[str, str] = {}
-    for e in events:
-        if e.kind == EventKind.TASK and e.item:
-            for kind in ("lamella", "grid"):
-                if e.data.get(kind) == e.item:
-                    types.setdefault(e.item, kind)
-    for e in events:
-        if e.item:
-            e.item_type = types.get(e.item)
-
-
 def load_replay(root: Path) -> ExperimentReplay:
     """Read the experiment at *root* into a replay timeline.
 
-    From its ``events.jsonl`` when it has one, otherwise from its log. Raises
-    FileNotFoundError when *root* has neither; anything inside them that cannot
-    be read is skipped and counted, never raised.
+    From its ``events.jsonl``. Raises FileNotFoundError when *root* has none;
+    anything inside it that cannot be read is skipped and counted, never
+    raised.
     """
     root = Path(root)
-    if (root / EVENTS_FILENAME).is_file():
-        return _load_from_events(root)
-    return _load_from_log(root)
-
-
-def _load_from_log(root: Path) -> ExperimentReplay:
-    logfile = root / LOGFILE_NAME
-    if not logfile.is_file():
-        raise FileNotFoundError(f"No {EVENTS_FILENAME} or {LOGFILE_NAME} in {root}")
-
-    resolver = _ImageResolver(root)
-    events: List[ReplayEvent] = []
-    track: List[Tuple[datetime, Dict[str, Any]]] = []
-    item = task = step = None
-    read = unreadable = 0
-    # Milling task id -> when its latest stage finished, by the log's clock.
-    stage_finished: Dict[Any, datetime] = {}
-
-    for record in read_log_records(logfile):
-        if record.level in ("WARNING", "ERROR", "CRITICAL"):
-            events.append(
-                ReplayEvent(
-                    record.time,
-                    EventKind.MESSAGE,
-                    f"{record.level.title()}: {record.message}",
-                    item,
-                    task,
-                    step,
-                    data={"level": record.level},
-                )
-            )
-            continue
-        if record.function == "_workflow_finished":
-            item = task = step = None
-            continue
-        m = _PROMPT.match(record.message)
-        if m is not None:
-            events.append(_prompt_event(record, m, item, task, step))
-            continue
-        if record.function in _SPOT_LOGGERS:
-            event = _spot_event(record)
-            if event is not None:
-                event.item, event.task, event.step = item, task, step
-                events.append(event)
-            continue
-
-        m = _MSG_KEY.match(record.message)
-        if m is None:
-            continue
-        msg = m.group(1)
-        if msg not in _WANTED:
-            continue
-        d = parse_record(record.message)
-        if d is None:
-            unreadable += 1
-            continue
-        read += 1
-
-        event: Optional[ReplayEvent] = None
-        if msg == "status":
-            item = d.get("lamella") or d.get("grid")
-            task, step = d.get("task_name"), d.get("task_step")
-            event = ReplayEvent(
-                record.time, EventKind.TASK, _task_summary(task, step), data=d
-            )
-        elif msg == "get_stage_position":
-            if isinstance(d.get("pos"), dict):
-                track.append((record.time, d["pos"]))
-        elif msg == "acquire_image":
-            event = _image_event(record, d)
-            if event is not None and isinstance(event.position, dict):
-                track.append((record.time, event.position))
-        elif msg == "move_stage_absolute":
-            pos = d.get("position") or {}
-            event = ReplayEvent(
-                record.time,
-                EventKind.STAGE,
-                f"Move stage to {_describe_position(pos)}",
-                data=d,
-            )
-        elif msg == "move_stage_relative":
-            pos = d.get("position") or {}
-            event = ReplayEvent(
-                record.time,
-                EventKind.STAGE,
-                f"Move stage by {_describe_position(pos)}",
-                data=d,
-            )
-        elif msg in ("stable_move", "vertical_move"):
-            summary = _beam_move_summary(msg, d)
-            event = ReplayEvent(record.time, EventKind.STAGE, summary, data=d)
-        elif msg == "milling_task":
-            task_id = d.get("milling_task_id")
-            event = _milling_event(record, d, stage_finished.get(task_id))
-            stage_finished[task_id] = record.time
-        elif msg == "beam_shift":
-            summary = _beam_shift_summary(d)
-            event = ReplayEvent(record.time, EventKind.ALIGNMENT, summary, data=d)
-        elif msg == "measure_coincidence":
-            summary = _coincidence_summary(d)
-            event = ReplayEvent(record.time, EventKind.ALIGNMENT, summary, data=d)
-
-        if event is not None:
-            event.item, event.task, event.step = item, task, step
-            events.append(event)
-        if msg == "status" and step == "FINISHED":
-            item = task = step = None
-
-    for path in find_fluorescence_images(root):
-        event = _fluorescence_event(path)
-        if event is not None:
-            events.append(event)
-
-    # Milling and fluorescence events are placed at their start, so the order
-    # is by time. Stable: records logged in the same millisecond keep their
-    # file order.
-    events.sort(key=lambda e: e.time)
-    _stamp_from_task_steps(events)
-    _stamp_item_types(events)
-    track.sort(key=lambda p: p[0])
-    _attach_images(events, resolver)
-    _attach_stage_results(events, track)
-    return ExperimentReplay(
-        root,
-        events,
-        track,
-        records_read=read,
-        records_unreadable=unreadable,
-        source=LOGFILE_NAME,
-    )
-
-
-_WANTED = {
-    "status",
-    "get_stage_position",
-    "acquire_image",
-    "move_stage_absolute",
-    "move_stage_relative",
-    "stable_move",
-    "vertical_move",
-    "milling_task",
-    "beam_shift",
-    "measure_coincidence",
-}
+    if not (root / EVENTS_FILENAME).is_file():
+        raise FileNotFoundError(f"No {EVENTS_FILENAME} in {root}")
+    return _load_from_events(root)
 
 
 def _attach_images(events: List[ReplayEvent], resolver: _ImageResolver) -> None:
@@ -1012,37 +624,11 @@ def _attach_images(events: List[ReplayEvent], resolver: _ImageResolver) -> None:
     for e in events:
         if e.kind != EventKind.IMAGE or not e.saved:
             continue
-        if e.data.get("path"):  # the event stream: the file actually written
-            path = resolver.resolve_path(e.data["path"])
-        else:  # the log: a directory and a stem, the suffix guessed
-            settings = e._image_settings
-            path = resolver.resolve(
-                settings.get("path"), settings.get("filename"), e.beam
-            )
+        path = resolver.resolve_path(e.data["path"])
         if path is not None:
             last_writer[path] = e
     for path, e in last_writer.items():
         e.image_path = path
-
-
-def _attach_stage_results(
-    events: List[ReplayEvent], track: List[Tuple[datetime, Dict[str, Any]]]
-) -> None:
-    """Give each move the position the stage reported after it.
-
-    A relative or beam-frame move records only the step, so where the stage
-    went comes from the next read-back. An absolute move with no read-back in
-    time keeps its target.
-    """
-    times = [t for t, _ in track]
-    for e in events:
-        if e.kind != EventKind.STAGE:
-            continue
-        i = bisect.bisect_left(times, e.time)
-        if i < len(track) and track[i][0] - e.time <= _MOVE_SETTLE:
-            e.position = track[i][1]
-        elif e.data.get("msg") == "move_stage_absolute":
-            e.position = e.data.get("position")
 
 
 # ── reading events.jsonl ─────────────────────────────────────────────────────
@@ -1062,7 +648,7 @@ def _recorded_image(time: datetime, payload: Dict[str, Any]) -> ReplayEvent:
     shape = payload.get("shape") or []
     data = dict(payload)
     if len(shape) >= 2:
-        data["resolution"] = [shape[1], shape[0]]  # (width, height), as the log has it
+        data["resolution"] = [shape[1], shape[0]]  # (width, height)
     size = f"{shape[1]}×{shape[0]}" if len(shape) >= 2 else "?"
     summary = f"{_BEAM_LABEL.get(beam, str(beam))} image {size}, HFW {_um(payload.get('hfw'))} µm"
     path = payload.get("path")
@@ -1084,7 +670,7 @@ def _failed(payload: Dict[str, Any]) -> str:
 
 
 def _move_summary(payload: Dict[str, Any]) -> str:
-    """A stage move, in the words the log's reader uses where it has them."""
+    """A stage move, in words."""
     move = payload.get("move")
     request = payload.get("request") or {}
     # The stage device's names, and the microscope wrappers' that recorded before
@@ -1484,13 +1070,43 @@ def _spot_events(burn: Dict[str, Any], burned: int) -> List[ReplayEvent]:
     return events
 
 
+def _log_messages(path: Path, start: datetime) -> List[ReplayEvent]:
+    """The warnings and errors in the JSON log at *path* from *start* on; none
+    when the experiment has no JSON log."""
+    messages: List[ReplayEvent] = []
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            for raw in f:
+                try:
+                    line = json.loads(raw)
+                except ValueError:
+                    continue  # a line cut short
+                level = line.get("level") if isinstance(line, dict) else None
+                if level not in _MESSAGE_LEVELS:
+                    continue
+                time = wall_time_of(line.get("ts"))
+                if time is None or time < start:
+                    continue
+                messages.append(
+                    ReplayEvent(
+                        time,
+                        EventKind.MESSAGE,
+                        f"{level.title()}: {line.get('msg', '')}",
+                        data={"level": level},
+                    )
+                )
+    except OSError:
+        pass
+    return messages
+
+
 def _load_from_events(root: Path) -> ExperimentReplay:
     """The timeline from ``events.jsonl``.
 
     Each event names its lamella or grid and task, so nothing is inferred from
     order; an image names the file it was saved to. Warnings and errors are
-    human messages and stay in the log, so they are read from there, for the
-    span the events cover.
+    human messages and stay in the log, so they are read from its JSON twin,
+    for the span the events cover.
 
     A stage move is one row however many moves it was made of, and shows where
     it ended; a position read is only the stage track. An edit to a lamella's
@@ -1498,7 +1114,7 @@ def _load_from_events(root: Path) -> ExperimentReplay:
     lamella and task they were about; a confirmation filled in afterwards is
     its decision's row. Live view is not recorded. An
     FM file the stream did not record is found on disk and placed by its own
-    metadata, as the log's reader places every FM image.
+    metadata.
     """
     path = root / EVENTS_FILENAME
     records = list(read_events(path))
@@ -1553,7 +1169,7 @@ def _load_from_events(root: Path) -> ExperimentReplay:
                 track.append((time, event.position))
         elif kind == event_kinds.STAGE_POSITION_CHANGED:
             # A read, not a move: the track the scene's stage position comes
-            # from, as the log's reader treats its read-backs.
+            # from.
             position = payload.get("position")
             if isinstance(position, dict):
                 track.append((time, position))
@@ -1728,22 +1344,12 @@ def _load_from_events(root: Path) -> ExperimentReplay:
         events.extend(_spot_events(burn, burned))
 
     start = min((e.time for e in events), default=None)
-    logfile = root / LOGFILE_NAME
-    if start is not None and logfile.is_file():
-        for line in read_log_records(logfile):
-            if line.level in ("WARNING", "ERROR", "CRITICAL") and line.time >= start:
-                events.append(
-                    ReplayEvent(
-                        line.time,
-                        EventKind.MESSAGE,
-                        f"{line.level.title()}: {line.message}",
-                        data={"level": line.level},
-                    )
-                )
+    if start is not None:
+        events.extend(_log_messages(root / JSON_LOG_FILENAME, start))
 
     # The files the stream did not record -- an FM image saved outside the
-    # acquisition functions -- are still found, and placed as the log's
-    # reader places them. A file recorded twice shows only for its last write.
+    # acquisition functions -- are still found, and placed by their own
+    # metadata. A file recorded twice shows only for its last write.
     written: Dict[Path, ReplayEvent] = {}
     for fm in recorded_fm:
         if fm.image_path is not None:

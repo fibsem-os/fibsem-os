@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ListFilter, Plus, X } from "lucide-react";
+import { ListFilter, Plus, Trash2, X } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
@@ -58,8 +58,13 @@ interface Options {
   about: Record<string, string>;
   // each session setting as the playbook loads it; absent is the default
   now: Record<string, unknown>;
-  session: { mode: string[]; knowledge: string[]; numbers: string[] };
+  session: { mode: string[]; knowledge: string[]; fibsem_tools: string[]; numbers: string[] };
 }
+
+// the session settings picked from a list
+const CHOICES = ["mode", "knowledge", "fibsem_tools"] as const;
+type Choice = (typeof CHOICES)[number];
+const isChoice = (name: string): name is Choice => (CHOICES as readonly string[]).includes(name);
 
 // a whole part left out, one entry of a part, or a session setting
 type Change =
@@ -99,24 +104,21 @@ function draftOf(data: FileData): Draft {
   const remove = data.remove ?? [];
   const removed: Change[] = Array.isArray(remove)
     ? remove.map((name): Change => ({ kind: "field", name: String(name) }))
-    : Object.entries(remove as Record<string, unknown>).flatMap(
-        ([field, names]): Change[] =>
-          names === "all"
-            ? [{ kind: "field", name: field }]
-            : ((names as string[]) ?? []).map((name) => ({
-                kind: "entry",
-                field,
-                name,
-              })),
+    : Object.entries(remove as Record<string, unknown>).flatMap(([field, names]): Change[] =>
+        names === "all"
+          ? [{ kind: "field", name: field }]
+          : ((names as string[]) ?? []).map((name) => ({
+              kind: "entry",
+              field,
+              name,
+            })),
       );
   return {
     description: String(data.description ?? ""),
     playbook: String(data.playbook ?? "autolamella"),
     changes: [
       ...removed,
-      ...Object.entries(set.session ?? {}).map(
-        ([name, v]): Change => ({ kind: "set", name, value: String(v) }),
-      ),
+      ...Object.entries(set.session ?? {}).map(([name, v]): Change => ({ kind: "set", name, value: String(v) })),
     ],
   };
 }
@@ -139,9 +141,7 @@ function dataOf(d: Draft, numbers: string[]): FileData {
     : whole;
   const session = Object.fromEntries(
     d.changes.flatMap((c) =>
-      c.kind === "set" && c.value !== ""
-        ? [[c.name, numbers.includes(c.name) ? Number(c.value) : c.value]]
-        : [],
+      c.kind === "set" && c.value !== "" ? [[c.name, numbers.includes(c.name) ? Number(c.value) : c.value]] : [],
     ),
   );
   return {
@@ -163,16 +163,13 @@ const named = (v: unknown): string => {
 };
 
 const Heading = ({ children }: { children: ReactNode }) => (
-  <h3 className="m-0 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
-    {children}
-  </h3>
+  <h3 className="m-0 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{children}</h3>
 );
 
 export function AblationsView() {
   const list = useQuery({
     queryKey: KEY,
-    queryFn: () =>
-      call<{ ablations: Ablation[]; folders: string[] }>("/evals/ablations"),
+    queryFn: () => call<{ ablations: Ablation[]; folders: string[] }>("/evals/ablations"),
   });
   const [picked, setPicked] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -188,9 +185,7 @@ export function AblationsView() {
     (a) =>
       (only.playbook === null || a.playbook === only.playbook) &&
       (only.runs === null || (only.runs === "run") === a.runs.length > 0) &&
-      words.every((w) =>
-        [a.name, a.description].join(" ").toLowerCase().includes(w),
-      ),
+      words.every((w) => [a.name, a.description].join(" ").toLowerCase().includes(w)),
   );
   const filtered = only.playbook !== null || only.runs !== null;
   const group = (
@@ -200,9 +195,7 @@ export function AblationsView() {
     label: (v: string) => string,
   ) => (
     <>
-      <div className="px-2 pt-1 pb-0.5 text-[11px] text-muted-foreground">
-        {title}
-      </div>
+      <div className="px-2 pt-1 pb-0.5 text-[11px] text-muted-foreground">{title}</div>
       {values.map((v) => (
         <button
           key={v ?? "all"}
@@ -229,12 +222,7 @@ export function AblationsView() {
     <div className="flex min-h-0 flex-1 overflow-hidden">
       <Side className="flex flex-col gap-1 text-[13px]">
         <div className="flex items-center gap-1 pb-2">
-          <SearchBox
-            value={query}
-            set={setQuery}
-            label="Search ablations"
-            className="flex-1"
-          />
+          <SearchBox value={query} set={setQuery} label="Search ablations" className="flex-1" />
           <Popup
             label="Filter"
             align="right"
@@ -242,10 +230,7 @@ export function AblationsView() {
             className="top-[calc(100%+4px)] bottom-auto w-48"
             trigger={(isOpen, toggle) => (
               <button
-                className={cn(
-                  ICON,
-                  filtered ? "text-link" : "text-muted-foreground",
-                )}
+                className={cn(ICON, filtered ? "text-link" : "text-muted-foreground")}
                 title="Filter"
                 aria-label="Filter"
                 aria-haspopup="menu"
@@ -258,16 +243,9 @@ export function AblationsView() {
           >
             {() => (
               <div role="menu" className="flex flex-col p-1">
-                {group(
-                  "Starts from",
-                  [null, ...playbooks],
-                  "playbook",
-                  (v) => v,
-                )}
+                {group("Starts from", [null, ...playbooks], "playbook", (v) => v)}
                 <div className="my-1 border-t border-border" />
-                {group("Runs", [null, "run", "not run"], "runs", (v) =>
-                  v === "run" ? "Has runs" : "Not run yet",
-                )}
+                {group("Runs", [null, "run", "not run"], "runs", (v) => (v === "run" ? "Has runs" : "Not run yet"))}
               </div>
             )}
           </Popup>
@@ -296,49 +274,32 @@ export function AblationsView() {
               title={a.path}
               className={cn(
                 "flex cursor-pointer items-center gap-2 rounded border-0 px-2 py-1.5 text-left text-foreground",
-                a.name === picked
-                  ? "bg-accent"
-                  : "bg-transparent hover:bg-accent",
+                a.name === picked ? "bg-accent" : "bg-transparent hover:bg-accent",
               )}
             >
               <span className="min-w-0 flex-1 truncate">{a.name}</span>
               {a.problem && <Dot colour={WARN_COLOR} title={a.problem} />}
-              <span className="text-[11px] text-muted-foreground">
-                {a.runs.length || ""}
-              </span>
+              <span className="text-[11px] text-muted-foreground">{a.runs.length || ""}</span>
             </button>
           ))}
-          {!shownList.length && (
-            <p className="m-0 px-2 text-[12px] text-muted-foreground">
-              No ablations match.
-            </p>
-          )}
+          {!shownList.length && <p className="m-0 px-2 text-[12px] text-muted-foreground">No ablations match.</p>}
         </nav>
       </Side>
-      {shown && <Page key={`${shown.path}-${shown.hash}`} ablation={shown} />}
+      {shown && <Page key={shown.path} ablation={shown} moved={setPicked} />}
     </div>
   );
 }
 
 /** The small "New ablation" window: its name and the playbook it starts
  * from; the changes are added on its page. */
-function NewAblation({
-  open,
-  made,
-  cancel,
-}: {
-  open: boolean;
-  made: (name: string) => void;
-  cancel: () => void;
-}) {
+function NewAblation({ open, made, cancel }: { open: boolean; made: (name: string) => void; cancel: () => void }) {
   const client = useQueryClient();
   const [name, setName] = useState("");
   const [playbook, setPlaybook] = useState("autolamella");
   const playbooks = useQuery({
     queryKey: ["evals-ablation-options", "autolamella"],
     enabled: open,
-    queryFn: () =>
-      call<Options>("/evals/ablations/options?playbook=autolamella"),
+    queryFn: () => call<Options>("/evals/ablations/options?playbook=autolamella"),
   });
   const make = useMutation({
     mutationFn: () =>
@@ -357,10 +318,7 @@ function NewAblation({
   return (
     <Dialog open={open} onOpenChange={(o) => !o && cancel()}>
       {open && (
-        <DialogContent
-          title="New ablation"
-          className="w-[min(420px,calc(100vw-32px))]"
-        >
+        <DialogContent title="New ablation" className="w-[min(420px,calc(100vw-32px))]">
           <div className="flex flex-col gap-3 p-4 text-[13px]">
             <label className="flex flex-col gap-1">
               <span className="text-[12px] text-muted-foreground">Name</span>
@@ -374,33 +332,19 @@ function NewAblation({
               />
             </label>
             <label className="flex flex-col gap-1">
-              <span className="text-[12px] text-muted-foreground">
-                Starts from
-              </span>
-              <select
-                value={playbook}
-                onChange={(e) => setPlaybook(e.target.value)}
-                className={SELECT}
-              >
+              <span className="text-[12px] text-muted-foreground">Starts from</span>
+              <select value={playbook} onChange={(e) => setPlaybook(e.target.value)} className={SELECT}>
                 {(playbooks.data?.playbooks ?? [playbook]).map((p) => (
                   <option key={p}>{p}</option>
                 ))}
               </select>
             </label>
-            {make.error && (
-              <p className="m-0 text-[12px] text-destructive">
-                {make.error.message}
-              </p>
-            )}
+            {make.error && <p className="m-0 text-[12px] text-destructive">{make.error.message}</p>}
             <div className="flex justify-end gap-1.5 pt-1">
               <Button variant="ghost" onClick={cancel}>
                 Cancel
               </Button>
-              <Button
-                variant="primary"
-                onClick={submit}
-                disabled={make.isPending || !name.trim()}
-              >
+              <Button variant="primary" onClick={submit} disabled={make.isPending || !name.trim()}>
                 Make
               </Button>
             </div>
@@ -413,20 +357,17 @@ function NewAblation({
 
 /** One ablation: its changes edited in place, what the agent gets, the file,
  * and the runs that used it on the right. */
-function Page({ ablation: a }: { ablation: Ablation }) {
+function Page({ ablation: a, moved }: { ablation: Ablation; moved: (name: string | null) => void }) {
   const file = useQuery({
     queryKey: ["evals-ablation-file", a.path, a.hash],
-    queryFn: () =>
-      call<{ text: string; data: FileData }>(
-        `/evals/ablations/${encodeURIComponent(a.name)}/file`,
-      ),
+    queryFn: () => call<{ text: string; data: FileData }>(`/evals/ablations/${encodeURIComponent(a.name)}/file`),
   });
   return (
     <div className="flex min-w-0 flex-1 flex-col overflow-y-auto p-4">
       <Split
         main={
           file.data ? (
-            <Editor ablation={a} text={file.data.text} data={file.data.data} />
+            <Editor ablation={a} text={file.data.text} data={file.data.data} moved={moved} />
           ) : file.isError ? (
             <ErrorLine error={file.error} />
           ) : (
@@ -444,100 +385,138 @@ function Editor({
   ablation: a,
   text,
   data,
+  moved,
 }: {
   ablation: Ablation;
   text: string;
   data: FileData;
+  // the ablation now has this name, or none once deleted
+  moved: (name: string | null) => void;
 }) {
   const client = useQueryClient();
   const saved = draftOf(data);
   const [draft, setDraft] = useState(saved);
+  const [name, setName] = useState(a.name);
+  const [deleting, setDeleting] = useState(false);
   const [flat, setFlat] = useState(false);
   const options = useQuery({
     queryKey: ["evals-ablation-options", draft.playbook],
-    queryFn: () =>
-      call<Options>(
-        `/evals/ablations/options?playbook=${encodeURIComponent(draft.playbook)}`,
-      ),
+    queryFn: () => call<Options>(`/evals/ablations/options?playbook=${encodeURIComponent(draft.playbook)}`),
   });
   const numbers = options.data?.session.numbers ?? [];
-  const dirty =
-    JSON.stringify(dataOf(draft, numbers)) !==
-    JSON.stringify(dataOf(saved, numbers));
+  const dirty = JSON.stringify(dataOf(draft, numbers)) !== JSON.stringify(dataOf(saved, numbers));
+  // Every edit is saved as it is made: there is no Save to forget.
   const save = useMutation({
-    mutationFn: () =>
+    mutationFn: (to: { draft: Draft; name: string }) =>
       call<{ name: string }>("/evals/ablations/save", {
-        name: a.name,
+        name: to.name,
         was: a.name,
-        data: dataOf(draft, numbers),
+        data: dataOf(to.draft, numbers),
       }),
-    onSuccess: () => client.invalidateQueries({ queryKey: KEY }),
+    onSuccess: async (r) => {
+      await client.invalidateQueries({ queryKey: KEY });
+      if (r.name !== a.name) moved(r.name);
+    },
+  });
+  useEffect(() => {
+    if (!dirty || !options.data) return;
+    const wait = setTimeout(() => save.mutate({ draft, name: a.name }), 600);
+    return () => clearTimeout(wait);
+  }, [draft]);
+  const rename = () => {
+    const to = name.trim();
+    if (to && to !== a.name) save.mutate({ draft, name: to });
+  };
+  const remove = useMutation({
+    mutationFn: () => call<{ name: string }>(`/evals/ablations/${encodeURIComponent(a.name)}`, undefined, "DELETE"),
+    onSuccess: async () => {
+      setDeleting(false);
+      moved(null);
+      await client.invalidateQueries({ queryKey: KEY });
+    },
   });
   const change = (i: number, next: Change | null) =>
     setDraft({
       ...draft,
-      changes: next
-        ? draft.changes.map((c, j) => (j === i ? next : c))
-        : draft.changes.filter((_, j) => j !== i),
+      changes: next ? draft.changes.map((c, j) => (j === i ? next : c)) : draft.changes.filter((_, j) => j !== i),
     });
   return (
     <div className="flex max-w-3xl flex-col gap-6 text-[13px]">
       <header className="flex items-start gap-3">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <h2 className="m-0 text-[15px] font-semibold">{a.name}</h2>
+          <input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            onBlur={rename}
+            onKeyDown={(e) => e.key === "Enter" && rename()}
+            aria-label="Name"
+            title={a.runs.length ? "Renaming: its runs keep the old name" : "Click to rename"}
+            className="-mx-1 rounded border border-transparent bg-transparent px-1 py-0.5 text-[15px] font-semibold text-foreground hover:border-input focus:border-input focus:outline-none"
+          />
           <input
             value={draft.description}
-            onChange={(e) =>
-              setDraft({ ...draft, description: e.target.value })
-            }
+            onChange={(e) => setDraft({ ...draft, description: e.target.value })}
             placeholder="What it leaves out, in a line"
             aria-label="Description"
             className="-mx-1 rounded border border-transparent bg-transparent px-1 py-0.5 text-[13px] text-foreground placeholder:text-muted-foreground hover:border-input focus:border-input focus:outline-none"
           />
           <span className="text-[12px] text-muted-foreground">
-            <code>--ablations {a.name}</code> · file{" "}
-            <span className="font-mono">{a.hash}</span>
+            <code>--ablations {a.name}</code> · file <span className="font-mono">{a.hash}</span>
           </span>
         </div>
-        {dirty && (
-          <div className="flex shrink-0 items-center gap-1.5">
-            <Button
-              variant="ghost"
-              onClick={() => setDraft(saved)}
-              disabled={save.isPending}
-            >
-              Discard
-            </Button>
-            <Button
-              variant="primary"
-              onClick={() => save.mutate()}
-              disabled={save.isPending}
-              title="Saving changes the file's hash: later runs are a new setup"
-            >
-              {save.isPending ? "Saving…" : "Save"}
-            </Button>
-          </div>
+        {save.isPending && <span className="shrink-0 pt-1.5 text-[12px] text-muted-foreground">Saving…</span>}
+        {save.isError && (
+          <Button
+            variant="ghost"
+            onClick={() => {
+              save.reset();
+              setDraft(saved);
+              setName(a.name);
+            }}
+          >
+            Undo
+          </Button>
         )}
+        <button
+          onClick={() => setDeleting(true)}
+          title="Delete"
+          aria-label="Delete"
+          className={cn(ICON, "text-muted-foreground")}
+        >
+          <Trash2 size={16} />
+        </button>
       </header>
-      {save.error && (
-        <p className="m-0 -mt-4 text-[12px] text-destructive">
-          {save.error.message}
-        </p>
-      )}
+      {save.error && <p className="m-0 -mt-4 text-[12px] text-destructive">{save.error.message}</p>}
+      <Dialog open={deleting} onOpenChange={setDeleting}>
+        {deleting && (
+          <DialogContent title={`Delete ${a.name}?`} className="w-[min(420px,calc(100vw-32px))]">
+            <div className="flex flex-col gap-3 p-4 text-[13px]">
+              <p className="m-0">
+                Its file is deleted.
+                {a.runs.length > 0 && " The runs that used it keep their own copy."}
+              </p>
+              {remove.error && <p className="m-0 text-[12px] text-destructive">{remove.error.message}</p>}
+              <div className="flex justify-end gap-1.5">
+                <Button variant="ghost" onClick={() => setDeleting(false)}>
+                  Cancel
+                </Button>
+                <Button variant="danger" onClick={() => remove.mutate()} disabled={remove.isPending}>
+                  Delete
+                </Button>
+              </div>
+            </div>
+          </DialogContent>
+        )}
+      </Dialog>
 
       <section className="flex flex-col gap-2">
         <Heading>
           Changes to{" "}
           <select
             value={draft.playbook}
-            onChange={(e) =>
-              setDraft({ ...draft, playbook: e.target.value })
-            }
+            onChange={(e) => setDraft({ ...draft, playbook: e.target.value })}
             aria-label="The playbook it starts from"
-            className={cn(
-              SELECT,
-              "ml-1 text-[12px] normal-case tracking-normal",
-            )}
+            className={cn(SELECT, "ml-1 text-[12px] normal-case tracking-normal")}
           >
             {(options.data?.playbooks ?? [draft.playbook]).map((p) => (
               <option key={p}>{p}</option>
@@ -546,34 +525,21 @@ function Editor({
         </Heading>
         <ul className="m-0 flex list-none flex-col p-0">
           {draft.changes.length === 0 && (
-            <li className="px-2 py-1.5 text-muted-foreground">
-              None: {draft.playbook} as it is, the baseline.
-            </li>
+            <li className="px-2 py-1.5 text-muted-foreground">None: {draft.playbook} as it is, the baseline.</li>
           )}
           {draft.changes.map((c, i) => (
-            <ChangeRow
-              key={i}
-              change={c}
-              options={options.data}
-              set={(next) => change(i, next)}
-            />
+            <ChangeRow key={i} change={c} options={options.data} set={(next) => change(i, next)} />
           ))}
         </ul>
         {options.data && (
-          <AddChange
-            options={options.data}
-            have={draft.changes}
-            apply={(changes) => setDraft({ ...draft, changes })}
-          />
+          <AddChange options={options.data} have={draft.changes} apply={(changes) => setDraft({ ...draft, changes })} />
         )}
       </section>
 
       <section className="flex flex-col gap-2">
         <Heading>What the agent loads, against plain {a.playbook}</Heading>
         {dirty ? (
-          <p className="m-0 text-muted-foreground">
-            Save to see the playbook it builds.
-          </p>
+          <p className="m-0 text-muted-foreground">{save.isError ? "Not saved: see above." : "Saving…"}</p>
         ) : a.problem ? (
           <p className="m-0 text-destructive">{a.problem}</p>
         ) : a.differences.length === 0 ? (
@@ -590,11 +556,7 @@ function Editor({
       <section className="flex flex-col gap-2">
         <div className="flex items-center">
           <Heading>The file</Heading>
-          <Button
-            variant="ghost"
-            className="ml-auto px-2 py-0.5 text-[12px]"
-            onClick={() => setFlat(true)}
-          >
+          <Button variant="ghost" className="ml-auto px-2 py-0.5 text-[12px]" onClick={() => setFlat(true)}>
             Full playbook
           </Button>
         </div>
@@ -633,10 +595,7 @@ function ChangeRow({
   options?: Options;
   set: (next: Change | null) => void;
 }) {
-  const choices =
-    c.kind === "set" && (c.name === "mode" || c.name === "knowledge")
-      ? options?.session[c.name]
-      : null;
+  const choices = c.kind === "set" && isChoice(c.name) ? options?.session[c.name] : null;
   return (
     <li className={ROW}>
       <span className="w-36 shrink-0 whitespace-nowrap text-muted-foreground">
@@ -645,10 +604,7 @@ function ChangeRow({
       {c.kind === "entry" ? (
         <span className="min-w-0 truncate" title={c.name}>
           {c.name}
-          <span className="text-muted-foreground">
-            {" "}
-            from {(PART_NAMES[c.field] ?? c.field).toLowerCase()}
-          </span>
+          <span className="text-muted-foreground"> from {(PART_NAMES[c.field] ?? c.field).toLowerCase()}</span>
         </span>
       ) : (
         <span>
@@ -700,24 +656,13 @@ function ChangeRow({
  * subagents one of them); the part picked, its entries, each left out (or
  * kept again) with a click, or all of it at once; the session settings, each
  * set by its control. Done puts the result on the page, unsaved. */
-function AddChange({
-  options,
-  have,
-  apply,
-}: {
-  options: Options;
-  have: Change[];
-  apply: (changes: Change[]) => void;
-}) {
+function AddChange({ options, have, apply }: { options: Options; have: Change[]; apply: (changes: Change[]) => void }) {
   const [open, setOpen] = useState(false);
   const [next, setNext] = useState<Change[]>(have);
   const [picked, setPicked] = useState(options.fields[0] ?? "");
-  const wholeOut = (field: string) =>
-    next.some((c) => c.kind === "field" && c.name === field);
+  const wholeOut = (field: string) => next.some((c) => c.kind === "field" && c.name === field);
   const entryOut = (field: string, name: string) =>
-    next.some(
-      (c) => c.kind === "entry" && c.field === field && c.name === name,
-    );
+    next.some((c) => c.kind === "entry" && c.field === field && c.name === name);
   const toggleWhole = (field: string) =>
     setNext(
       wholeOut(field)
@@ -731,10 +676,7 @@ function AddChange({
   const toggleEntry = (field: string, name: string) =>
     setNext(
       entryOut(field, name)
-        ? next.filter(
-            (c) =>
-              !(c.kind === "entry" && c.field === field && c.name === name),
-          )
+        ? next.filter((c) => !(c.kind === "entry" && c.field === field && c.name === name))
         : [...next, { kind: "entry", field, name }],
     );
   const value = (name: string) => {
@@ -746,7 +688,7 @@ function AddChange({
       ...next.filter((c) => !(c.kind === "set" && c.name === name)),
       ...(v === "" ? [] : [{ kind: "set" as const, name, value: v }]),
     ]);
-  const settings = ["mode", "knowledge", ...options.session.numbers];
+  const settings = [...CHOICES, ...options.session.numbers];
   return (
     <>
       <Button
@@ -761,10 +703,7 @@ function AddChange({
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         {open && (
-          <DialogContent
-            title="Changes to the playbook"
-            className="w-[min(1100px,calc(100vw-32px))]"
-          >
+          <DialogContent title="Changes to the playbook" className="w-[min(1100px,calc(100vw-32px))]">
             <div className="grid min-h-0 flex-1 grid-cols-3 divide-x divide-border overflow-hidden text-[13px]">
               <Column title="Parts" hint="Pick a part to see what it holds">
                 {options.fields.map((f) => {
@@ -776,29 +715,21 @@ function AddChange({
                       onClick={() => setPicked(f)}
                       className={cn(
                         "flex cursor-pointer items-center gap-2 rounded border-0 px-2 py-1.5 text-left text-foreground",
-                        f === picked
-                          ? "bg-accent"
-                          : "bg-transparent hover:bg-accent",
+                        f === picked ? "bg-accent" : "bg-transparent hover:bg-accent",
                       )}
                     >
-                      <span className="min-w-0 flex-1 truncate">
-                        {PART_NAMES[f] ?? f}
-                      </span>
+                      <span className="min-w-0 flex-1 truncate">{PART_NAMES[f] ?? f}</span>
                       <span
                         className="shrink-0 text-[11px] tabular-nums text-muted-foreground"
                         title="kept of all it holds"
                       >
-                        {wholeOut(f) ? 0 : entries.length - some}/
-                        {entries.length}
+                        {wholeOut(f) ? 0 : entries.length - some}/{entries.length}
                       </span>
                     </button>
                   );
                 })}
               </Column>
-              <Column
-                title={PART_NAMES[picked] ?? picked}
-                hint="Click an entry to leave it out; again to keep it"
-              >
+              <Column title={PART_NAMES[picked] ?? picked} hint="Click an entry to leave it out; again to keep it">
                 {picked && (
                   <Entries
                     entries={options.holds[picked] ?? []}
@@ -810,22 +741,13 @@ function AddChange({
                   />
                 )}
               </Column>
-              <Column
-                title="Session settings"
-                hint="Empty keeps the playbook's own"
-              >
+              <Column title="Session settings" hint="Empty keeps the playbook's own">
                 {settings.map((name) => {
-                  const choices =
-                    name === "mode" || name === "knowledge"
-                      ? options.session[name]
-                      : null;
+                  const choices = isChoice(name) ? options.session[name] : null;
                   return (
                     <label
                       key={name}
-                      className={cn(
-                        "flex items-center gap-2 rounded px-2 py-1",
-                        value(name) && "bg-accent",
-                      )}
+                      className={cn("flex items-center gap-2 rounded px-2 py-1", value(name) && "bg-accent")}
                     >
                       <span className="min-w-0 flex-1 truncate">{name}</span>
                       {choices ? (
@@ -834,9 +756,7 @@ function AddChange({
                           onChange={(e) => setValue(name, e.target.value)}
                           className={cn(SELECT, "w-32 text-[12px]")}
                         >
-                          <option value="">
-                            {String(options.now[name] ?? "default")}
-                          </option>
+                          <option value="">{String(options.now[name] ?? "default")}</option>
                           {choices.map((v) => (
                             <option key={v}>{v}</option>
                           ))}
@@ -860,11 +780,7 @@ function AddChange({
               <span className="text-[12px] text-muted-foreground">
                 {next.length} {next.length === 1 ? "change" : "changes"}
               </span>
-              <Button
-                variant="ghost"
-                className="ml-auto"
-                onClick={() => setOpen(false)}
-              >
+              <Button variant="ghost" className="ml-auto" onClick={() => setOpen(false)}>
                 Cancel
               </Button>
               <Button
@@ -884,15 +800,7 @@ function AddChange({
   );
 }
 
-function Column({
-  title,
-  hint,
-  children,
-}: {
-  title: string;
-  hint: string;
-  children: ReactNode;
-}) {
+function Column({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
   return (
     <section className="flex min-h-0 flex-col gap-1 overflow-y-auto p-3">
       <Heading>{title}</Heading>
@@ -921,11 +829,7 @@ function Entries({
 }) {
   return (
     <>
-      <Button
-        variant={whole ? "default" : "ghost"}
-        className="mb-1 self-start"
-        onClick={toggleWhole}
-      >
+      <Button variant={whole ? "default" : "ghost"} className="mb-1 self-start" onClick={toggleWhole}>
         {whole ? "Keep all of it" : "Leave all of it out"}
       </Button>
       {entries.map((name) => {
@@ -936,34 +840,17 @@ function Entries({
             disabled={whole}
             onClick={() => toggle(name)}
             aria-pressed={isOut}
-            title={
-              isOut ? "Left out: click to keep it" : "Click to leave it out"
-            }
+            title={isOut ? "Left out: click to keep it" : "Click to leave it out"}
             className={cn(
               "flex cursor-pointer flex-col gap-0.5 rounded border-0 px-2 py-1.5 text-left disabled:cursor-default",
               isOut ? "bg-accent" : "bg-transparent hover:bg-accent",
             )}
           >
             <span className="flex items-center gap-2">
-              <span
-                className={cn(
-                  "min-w-0 flex-1",
-                  isOut ? "text-muted-foreground" : "text-foreground",
-                )}
-              >
-                {name}
-              </span>
-              {isOut && (
-                <span className="shrink-0 text-[11px] text-muted-foreground">
-                  left out
-                </span>
-              )}
+              <span className={cn("min-w-0 flex-1", isOut ? "text-muted-foreground" : "text-foreground")}>{name}</span>
+              {isOut && <span className="shrink-0 text-[11px] text-muted-foreground">left out</span>}
             </span>
-            {about?.[name] && (
-              <span className="line-clamp-2 text-[12px] text-muted-foreground">
-                {about[name]}
-              </span>
-            )}
+            {about?.[name] && <span className="line-clamp-2 text-[12px] text-muted-foreground">{about[name]}</span>}
           </button>
         );
       })}
@@ -984,11 +871,7 @@ function DifferenceRow({ d }: { d: Difference }) {
     body = (
       <span className="flex flex-wrap gap-1">
         {gone.map((n) => (
-          <span
-            key={`-${n}`}
-            className="rounded bg-accent px-1.5 text-[12px]"
-            title="Left out"
-          >
+          <span key={`-${n}`} className="rounded bg-accent px-1.5 text-[12px]" title="Left out">
             − {n}
           </span>
         ))}
@@ -997,17 +880,13 @@ function DifferenceRow({ d }: { d: Difference }) {
             + {n}
           </span>
         ))}
-        {!gone.length && !came.length && (
-          <span className="text-muted-foreground">entries changed</span>
-        )}
+        {!gone.length && !came.length && <span className="text-muted-foreground">entries changed</span>}
       </span>
     );
   } else {
     body = (
       <span>
-        <span className="text-muted-foreground">
-          {String(d.before ?? "unset")}
-        </span>
+        <span className="text-muted-foreground">{String(d.before ?? "unset")}</span>
         {" → "}
         {String(d.after ?? "unset")}
       </span>
@@ -1015,9 +894,7 @@ function DifferenceRow({ d }: { d: Difference }) {
   }
   return (
     <li className="flex items-baseline gap-3 px-2">
-      <span className="w-40 shrink-0 text-muted-foreground">
-        {PART_NAMES[d.field] ?? d.field}
-      </span>
+      <span className="w-40 shrink-0 text-muted-foreground">{PART_NAMES[d.field] ?? d.field}</span>
       {body}
     </li>
   );
@@ -1038,20 +915,14 @@ function Runs({ ablation: a }: { ablation: Ablation }) {
             <span className="min-w-0 flex-1 truncate" title={r.label}>
               {r.label}
             </span>
-            <span className="tabular-nums">
-              {percent(r.runs ? r.hits / r.runs : null)}
-            </span>
+            <span className="tabular-nums">{percent(r.runs ? r.hits / r.runs : null)}</span>
           </span>
           <span className="text-[11px] text-muted-foreground">
-            {day(r.started)} · {r.model} · {r.hits}/{r.runs} · $
-            {r.spent_usd.toFixed(2)}
+            {day(r.started)} · {r.model} · {r.hits}/{r.runs} · ${r.spent_usd.toFixed(2)}
           </span>
           {r.file_changed && (
             <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-              <Dot
-                colour={WARN_COLOR}
-                title="ran on an older version of the file"
-              />
+              <Dot colour={WARN_COLOR} title="ran on an older version of the file" />
               older version of the file
             </span>
           )}

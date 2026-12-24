@@ -90,6 +90,9 @@ class RunConfig:
     ablation: Optional[ablations.Ablation] = None
     # The knowledge each run starts from; the lab's own when None.
     knowledge: Optional[Path] = None
+    # The checkout as the batch launched (`code_version`): every run of one
+    # batch records its commit; None reads the checkout at each run.
+    version: Optional[Dict[str, Any]] = None
     agent_command: List[str] = field(default_factory=lambda: agent_command())
     server_command: List[str] = field(default_factory=lambda: server_command())
 
@@ -341,9 +344,26 @@ def agent_run(
     return command
 
 
+def refuse_tools_off(case: Case, config: RunConfig) -> None:
+    """Refuse an interactive case on an ablation that takes the fibsem tools
+    away (``fibsem_tools: files``): it works the microscope through them."""
+    if config.ablation is None or not case.data.get("sim_run"):
+        return
+    try:
+        tools = ablations.check(config.ablation, checkout())["fibsem_tools"]
+    except ablations.AblationError as error:
+        raise RunnerError(str(error)) from None
+    if tools != "all":
+        raise RunnerError(
+            f"{case.id} is an interactive case: this ablation has fibsem_tools "
+            f"{tools}, for static cases only."
+        )
+
+
 def run_case(case: Case, repeat: int, config: RunConfig) -> Dict[str, Any]:
     """One run of the agent on *case*; its result, also saved in the run's
     folder."""
+    refuse_tools_off(case, config)
     folder = run_dir(config, case, repeat)
     if folder.exists():
         raise RunnerError(f"{folder} exists: give another --out, or remove it.")
@@ -418,7 +438,14 @@ def run_case(case: Case, repeat: int, config: RunConfig) -> Dict[str, Any]:
 
         session_id = str(uuid.uuid4())
         command = agent_run(case, config, session_id, home, folder, result)
-        result["version"] = code_version(home / "knowledge")
+        result["version"] = stamped(config.version, code_version(home / "knowledge"))
+        if "moved" in result["version"]:
+            log.warning(
+                "%s r%d: the checkout changed since the batch launched: %s",
+                case.id,
+                repeat,
+                result["version"]["moved"],
+            )
         with open(folder / "agent.log", "w") as agent_log:
             # The agent finds its own run's server, not this PC's.
             agent_env = {
@@ -457,15 +484,7 @@ def run_case(case: Case, repeat: int, config: RunConfig) -> Dict[str, Any]:
                     end(agent, 10)
         result["agent_exit"] = agent.returncode
         result.update(_collect_session(session, folder / "session"))
-        result["status"] = (
-            OUT_OF_BUDGET
-            if over_budget(result)
-            else "answered"
-            if answered
-            else "timeout"
-            if timed_out
-            else "no_answer"
-        )
+        result.update(_status(result, folder, answered, timed_out))
         if sim_run:
             record = live.record(
                 found_at, home, experiment, folder / live.SIM_RECORD, prepared
@@ -486,6 +505,54 @@ def run_case(case: Case, repeat: int, config: RunConfig) -> Dict[str, Any]:
 
 
 OUT_OF_BUDGET = "out_of_budget"
+# A run with no answer whose model calls failed for good (a rate limit or an
+# overload the CLI's own retries didn't outlast): not the agent's miss.
+API_ERROR = "api_error"
+TRANSCRIPT = "session/transcript.jsonl"
+# Tries more for such a run, each after a wait, before its result is kept.
+API_RETRIES = 2
+API_WAIT_S = 60.0
+
+
+def _status(
+    result: Dict[str, Any], folder: Path, answered: bool, timed_out: bool
+) -> Dict[str, Any]:
+    """How the run ended, and the model's error when it couldn't answer."""
+    if over_budget(result):
+        return {"status": OUT_OF_BUDGET}
+    if answered:
+        return {"status": "answered"}
+    error = last_api_error(folder / TRANSCRIPT)
+    if error:
+        return {"status": API_ERROR, "api_error": error}
+    return {"status": "timeout" if timed_out else "no_answer"}
+
+
+def last_api_error(transcript: Path) -> Optional[str]:
+    """The last model call of the main session that failed for good, as the
+    CLI wrote it in place of the model's answer; None when there was none."""
+    try:
+        lines = transcript.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return None
+    found = None
+    for line in lines:
+        try:
+            entry = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(entry, dict) or entry.get("isSidechain"):
+            continue
+        if entry.get("isApiErrorMessage"):
+            content = (entry.get("message") or {}).get("content")
+            texts = [
+                b.get("text", "")
+                for b in content or []
+                if isinstance(b, dict) and b.get("type") == "text"
+            ]
+            found = " ".join(t for t in texts if t) or str(entry.get("error") or "")
+            found = found or "API error"
+    return found
 
 
 def over_budget(result: Dict[str, Any]) -> bool:
@@ -509,6 +576,12 @@ def run_scores(case: Case, answer: Optional[Dict[str, Any]], result: Dict[str, A
             score.details["scored_as"] = score.result
             score.result = "miss"
             score.details["out_of_budget"] = True
+    elif result.get("status") == API_ERROR:
+        # Neither a hit nor the agent's miss: the model couldn't be reached.
+        for score in scores:
+            score.details["scored_as"] = score.result
+            score.result = "invalid"
+            score.details["api_error"] = True
     return scores
 
 
@@ -539,12 +612,13 @@ def run_cases(
     on_result: Optional[Callable[[Dict[str, Any]], None]] = None,
     on_start: Optional[Callable[[Case, int], None]] = None,
 ) -> List[Dict[str, Any]]:
-    """Every keyed case, *config.repeats* times each, *config.jobs* at a
-    time; the results in the order they finish. *on_start* hears of each
+    """Every case but a parked one, *config.repeats* times each, *config.jobs*
+    at a time; the results in the order they finish. A case with no key yet
+    (a draft) is scored invalid until it has one. *on_start* hears of each
     run as it starts: its case and repeat."""
     runs = []
     for case in cases:
-        if case.status != "keyed":
+        if case.status == "parked":
             log.info("Skipping %s: %s", case.id, case.status)
             continue
         for repeat in range(1, config.repeats + 1):
@@ -557,7 +631,21 @@ def run_cases(
     def one(case, repeat):
         if on_start is not None:
             on_start(case, repeat)
-        return run_case(case, repeat, config)
+        result = run_case(case, repeat, config)
+        for _ in range(API_RETRIES):
+            if result.get("status") != API_ERROR:
+                break
+            log.warning(
+                "%s r%d: the model couldn't be reached (%s); it runs again in %.0f s",
+                case.id,
+                repeat,
+                result.get("api_error"),
+                API_WAIT_S,
+            )
+            time.sleep(API_WAIT_S)
+            _aside(run_dir(config, case, repeat), ".api-error")
+            result = run_case(case, repeat, config)
+        return result
 
     def done(result):
         results.append(result)
@@ -585,12 +673,18 @@ def _kept(folder: Path) -> bool:
     if (folder / RESULT).is_file():
         return True
     if folder.exists():
-        aside, n = folder.with_name(folder.name + ".stopped"), 1
-        while aside.exists():
-            n += 1
-            aside = folder.with_name(f"{folder.name}.stopped-{n}")
-        folder.rename(aside)
+        _aside(folder, ".stopped")
     return False
+
+
+def _aside(folder: Path, suffix: str) -> None:
+    """*folder* renamed with *suffix* (then -2, -3, ...), out of a new run's
+    way."""
+    aside, n = folder.with_name(folder.name + suffix), 1
+    while aside.exists():
+        n += 1
+        aside = folder.with_name(f"{folder.name}{suffix}-{n}")
+    folder.rename(aside)
 
 
 def _digest(root: Path, only: Sequence[str] = ()) -> Optional[str]:
@@ -605,6 +699,24 @@ def _digest(root: Path, only: Sequence[str] = ()) -> Optional[str]:
         sha.update(path.relative_to(root).as_posix().encode())
         sha.update(path.read_bytes())
     return sha.hexdigest()[:12]
+
+
+def stamped(launch: Optional[Dict[str, Any]], now: Dict[str, Any]) -> Dict[str, Any]:
+    """A run's version: the commit and changed files of the checkout as its
+    batch launched (*launch*), so a branch checked out part way through doesn't
+    split one batch's runs by commit. A run still builds its playbook and loads
+    fibsem from the checkout as it starts (*now*), so when that has moved since,
+    ``moved`` says to what."""
+    if not launch:
+        return now
+    found = {**now, **{k: launch.get(k) for k in GIT_KEYS}}
+    if any(now.get(k) != launch.get(k) for k in GIT_KEYS):
+        found["moved"] = {k: now.get(k) for k in GIT_KEYS}
+    return found
+
+
+# What `code_version` reads from git, as against the hashes of files it reads.
+GIT_KEYS = ("commit", "changed")
 
 
 def code_version(knowledge: Path) -> Dict[str, Any]:

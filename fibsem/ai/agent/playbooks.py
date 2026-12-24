@@ -15,6 +15,8 @@
       max_turns: 40
       mode: files                    # none, files or code
       knowledge: on                  # off: no knowledge_* tools, for an eval ablation
+      fibsem_tools: all              # files: only the experiment file tools, for an eval ablation
+      isolated: false                # true: load only this chain's skills, for an eval run
       wake_max_min: 240              # the longest wake-up the agent can set
       deadline_warn_min: 30          # a deadline wakes it this long before
       quiet_min: 20                  # a quiet running workflow wakes it after
@@ -130,6 +132,8 @@ SESSION = (
     "max_turns",
     "mode",
     "knowledge",
+    "fibsem_tools",
+    "isolated",
     "folder",
     "wake_max_min",
     "deadline_warn_min",
@@ -167,6 +171,16 @@ MODES = ("none", "files", "code")
 # Whether the agent reads and writes the lab's knowledge (the knowledge_* tools).
 KNOWLEDGE = ("on", "off")
 KNOWLEDGE_TOOLS = ("knowledge_list", "knowledge_get", "knowledge_write")
+# Which fibsem tools the agent has: all, or only those reading the open
+# experiment's files (an eval ablation's: the model with its own code).
+FIBSEM_TOOLS = ("all", "files")
+# The session settings read as text naming one of a few values.
+SWITCHES = ("knowledge", "fibsem_tools")
+FILE_TOOLS_ONLY = (
+    "experiment_list_files",
+    "experiment_read_file",
+    "experiment_fetch_file",
+)
 LEVELS = ("watch", "assist", "drive")
 
 
@@ -188,6 +202,16 @@ class SessionSettings:
     knowledge: Optional[str] = None
     """``off`` takes the knowledge_* tools away: an eval ablation's, to measure
     what the lab's knowledge is worth. None is on."""
+    fibsem_tools: Optional[str] = None
+    """``files`` leaves only the fibsem tools that read the experiment's files
+    (`FILE_TOOLS_ONLY`): an eval ablation's, to measure what the tools are
+    worth against the model with its own code. For static eval cases; None is
+    all."""
+    isolated: Optional[bool] = None
+    """True: the session loads only the skills and subagents this playbook's
+    own chain names, not the shipped base's beneath a lab copy of it, the
+    playbooks built on it or the lab's own: an eval run's, so an ablation
+    measures only what it left out."""
     folder: Optional[str] = None
     wake_max_min: Optional[float] = None
     """The longest wake-up the agent can set, in minutes."""
@@ -457,12 +481,15 @@ def load(
         # The base's skills and servers are for its instrument kind: a
         # playbook for another kind names its own.
         if playbook.instrument == base.instrument:
-            playbook.skills = _merge(base.skills, playbook.skills)
+            if not playbook.session.isolated:
+                playbook.skills = _merge(base.skills, playbook.skills)
             playbook.mcp = _merge(base.mcp, playbook.mcp)
             playbook.tools = _merge(base.tools, playbook.tools)
         playbook.session = base.session.merged(playbook.session)
     if playbook.session.knowledge == "off":
         playbook.tools = [t for t in playbook.tools if t not in KNOWLEDGE_TOOLS]
+    if playbook.session.fibsem_tools == "files":
+        playbook.tools = [t for t in playbook.tools if t in FILE_TOOLS_ONLY]
     if checkout is not None:
         kinds = instruments.kinds(checkout)
         if (playbook.instrument or instruments.DEFAULT) not in kinds:
@@ -669,7 +696,7 @@ def _session(value: Any, path: Path, efforts=()) -> SessionSettings:
     if unknown:
         raise PlaybookError(f"{path}: unknown session setting(s) {', '.join(unknown)}")
     found = {}
-    for key in ("level", "model", "effort", "mode", "knowledge", "folder", *WAKE_ON):
+    for key in ("level", "model", "effort", "mode", *SWITCHES, "folder", *WAKE_ON):
         given = value.get(key)
         if given is None:
             continue
@@ -686,6 +713,11 @@ def _session(value: Any, path: Path, efforts=()) -> SessionSettings:
         if isinstance(given, bool) or not isinstance(given, (int, float)) or given <= 0:
             raise PlaybookError(f"{path}: session {key} must be a number above 0")
         found[key] = kind(given)
+    isolated = value.get("isolated")
+    if isolated is not None:
+        if not isinstance(isolated, bool):
+            raise PlaybookError(f"{path}: session isolated is true or false")
+        found["isolated"] = isolated
     marks = value.get("context_marks")
     if marks is not None:
         if not isinstance(marks, list) or not all(
@@ -701,6 +733,8 @@ def _session(value: Any, path: Path, efforts=()) -> SessionSettings:
         raise PlaybookError(f"{path}: session mode is one of {', '.join(MODES)}")
     if found.get("knowledge", "on") not in KNOWLEDGE:
         raise PlaybookError(f"{path}: session knowledge is on or off")
+    if found.get("fibsem_tools", "all") not in FIBSEM_TOOLS:
+        raise PlaybookError(f"{path}: session fibsem_tools is all or files")
     for key in WAKE_ON:
         if found.get(key, "all") not in wake_lines.WAKE_MODES:
             raise PlaybookError(

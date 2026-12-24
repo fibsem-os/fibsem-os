@@ -124,7 +124,7 @@ CASES = {
         {
             "task": "milling-polishing-static",
             "passes": PASSES,
-            "key": {"stop_after": "p2", "buffer_passes": 0},
+            "key": {"stop_after": "p2"},
             "live": {
                 "source": "the real run",
                 "answer": {"passes": [{"name": "p3", "decision": "stop"}]},
@@ -141,7 +141,7 @@ CASES = {
         {
             "task": "milling-polishing-static",
             "passes": PASSES,
-            "key": {"stop_after": "p2", "buffer_passes": 0},
+            "key": {"stop_after": "p2"},
             "parts": {
                 "a": {
                     "task": "milling-fm-check-static",
@@ -267,3 +267,13 @@ def test_run_folders_side_by_side(run, capsys):
     # Hits of the two repeats, with today's key, and the mean cost.
     assert "| Real static: site | 2/2 ($0.50) | 2/2 ($0.50) |" in rows
     assert "| Real static: parts (a) | 0/2 ($0.50) |" in table
+
+
+def test_a_shrunk_image_averages_its_blocks_instead_of_skipping_px():
+    image = np.zeros((5, 9), dtype=np.uint16)
+    image[:, 1::2] = 400  # stripes a px-skipping cut would drop
+    shrunk, step = visual._shrink(image, 4)
+    assert step == 3
+    assert shrunk.shape == image[::3, ::3].shape
+    assert shrunk.dtype == np.uint16
+    assert 100 < shrunk[0, 0] < 200  # 3 of the block's 9 px are 400

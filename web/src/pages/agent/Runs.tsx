@@ -126,8 +126,7 @@ export function RunsLine({
   const waited = own.find((c) => !c.background);
   const background = own.filter((c) => c.background).length;
   if (!waited && !background) return null;
-  const link =
-    "cursor-pointer border-0 bg-transparent p-0 text-[13px] text-link underline-offset-2 hover:underline";
+  const link = "cursor-pointer border-0 bg-transparent p-0 text-[13px] text-link underline-offset-2 hover:underline";
   return (
     <div className="flex min-h-5 items-center gap-1.5 text-[13px] text-muted-foreground">
       <Loader size={12} className="shrink-0 animate-spin" aria-hidden />

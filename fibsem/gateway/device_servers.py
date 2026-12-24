@@ -17,6 +17,7 @@ only watches, in the background, and the answer is in ``GET /gateway``.
 
 from __future__ import annotations
 
+import locale
 import logging
 import re
 import socket
@@ -431,7 +432,7 @@ def _write(path: Path, text: str) -> None:
     backup = path.with_name(path.name + ".bak")
     if not backup.exists():
         backup.write_bytes(path.read_bytes())
-    write_atomic(path, text)
+    write_atomic(path, text, encoding=locale.getpreferredencoding(False))
 
 
 def _read(path: Path) -> str:

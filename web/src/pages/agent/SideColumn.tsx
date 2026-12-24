@@ -234,10 +234,7 @@ export function SideColumn({
       <div className="flex items-end gap-1 border-b border-border px-4 pt-2.5">
         <div role="tablist" className="flex min-w-0 flex-1 gap-4 overflow-x-auto">
           {tabs.map((t) => (
-            <div
-              key={t.id}
-              className={tabClass(t.id === active)}
-            >
+            <div key={t.id} className={tabClass(t.id === active)}>
               <button
                 role="tab"
                 aria-selected={t.id === active}
@@ -317,9 +314,7 @@ export function useSafetyActions(enabled: boolean): SafetyAction[] {
       }
     }
   });
-  return [...found.values()].map((a) =>
-    a.calls.length > 1 ? { ...a, label: a.label.replace(/(\w+)$/, "$1s") } : a,
-  );
+  return [...found.values()].map((a) => (a.calls.length > 1 ? { ...a, label: a.label.replace(/(\w+)$/, "$1s") } : a));
 }
 
 const STOP_TIP =
@@ -336,9 +331,10 @@ function useRun() {
     // Each device on its own: one that refuses doesn't keep the others from it.
     await Promise.all(
       paths.map((path) =>
-        api<unknown>(path, { method: "POST", body: JSON.stringify(path.endsWith("/stop") ? {} : { kwargs: {} }) }).catch(
-          (e: unknown) => failed.push(e instanceof Error ? e.message : String(e)),
-        ),
+        api<unknown>(path, {
+          method: "POST",
+          body: JSON.stringify(path.endsWith("/stop") ? {} : { kwargs: {} }),
+        }).catch((e: unknown) => failed.push(e instanceof Error ? e.message : String(e))),
       ),
     );
     setBusy(false);

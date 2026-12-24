@@ -10,7 +10,12 @@ import { setNoticePrefs, systemNotices, useNoticePrefs } from "@/lib/notify";
 import type { Capabilities, NotificationSettings, Pairing, PairingRole } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-const SECTIONS = { connections: "Connections", notifications: "Notifications", report: "Report an issue", about: "About" } as const;
+const SECTIONS = {
+  connections: "Connections",
+  notifications: "Notifications",
+  report: "Report an issue",
+  about: "About",
+} as const;
 type Section = keyof typeof SECTIONS;
 
 function thisComputer(): string | null {
@@ -98,7 +103,11 @@ export function Connections({ roles = ["operator", "agent", "hub"] }: { roles?: 
               <GrantToggle
                 on={data.grants.includes(SWITCH_MODES)}
                 onChange={(on) =>
-                  act.mutate({ method: "POST", path: "/pairing", body: { role: "hub", grants: on ? [SWITCH_MODES] : [] } })
+                  act.mutate({
+                    method: "POST",
+                    path: "/pairing",
+                    body: { role: "hub", grants: on ? [SWITCH_MODES] : [] },
+                  })
                 }
               />
             )}
@@ -155,9 +164,7 @@ export function Connections({ roles = ["operator", "agent", "hub"] }: { roles?: 
                 {computer.name}
                 {computer.id === me && <span className="font-normal text-muted-foreground"> · this browser</span>}
               </span>
-              <span className="text-xs text-muted-foreground">
-                Paired {fmt.when(computer.paired_at)}
-              </span>
+              <span className="text-xs text-muted-foreground">Paired {fmt.when(computer.paired_at)}</span>
               {computer.role === "hub" && (
                 <GrantToggle
                   on={computer.grants.includes(SWITCH_MODES)}
@@ -184,7 +191,9 @@ export function Connections({ roles = ["operator", "agent", "hub"] }: { roles?: 
               <span className="flex gap-1">
                 <Button
                   variant="danger"
-                  onClick={() => act.mutate({ method: "DELETE", path: `/pairing/computers/${encodeURIComponent(computer.id)}` })}
+                  onClick={() =>
+                    act.mutate({ method: "DELETE", path: `/pairing/computers/${encodeURIComponent(computer.id)}` })
+                  }
                 >
                   Unpair
                 </Button>
@@ -512,7 +521,15 @@ export function Settings({ open, onOpenChange }: { open: boolean; onOpenChange: 
             ))}
           </nav>
           <div className="min-w-0 flex-1 px-5 py-4">
-            {section === "connections" ? <Connections roles={agent ? ["operator", "agent", "hub"] : ["operator", "hub"]} /> : section === "notifications" ? <Notifications /> : section === "report" ? <Report /> : <About />}
+            {section === "connections" ? (
+              <Connections roles={agent ? ["operator", "agent", "hub"] : ["operator", "hub"]} />
+            ) : section === "notifications" ? (
+              <Notifications />
+            ) : section === "report" ? (
+              <Report />
+            ) : (
+              <About />
+            )}
           </div>
         </div>
       </DialogContent>

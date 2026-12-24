@@ -79,7 +79,6 @@ export function timeOf(e: AppEvent, today = new Date().toLocaleDateString("sv"))
   return typeof e.timestamp === "number" ? new Date(e.timestamp * 1000).toTimeString().slice(0, 8) : "";
 }
 
-
 /** The record's group; "other" when the server did not say. */
 export const groupOf = (e: AppEvent): Group => e.group ?? "other";
 
