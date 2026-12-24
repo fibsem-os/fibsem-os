@@ -107,4 +107,3 @@ def test_call_site_matches_signature(path, lineno, name, call):
             f"{path.name}:{lineno} calls {name}({', '.join(sorted(kwargs))}) "
             f"but the signature is {name}{signature} — {exc}"
         )
-
