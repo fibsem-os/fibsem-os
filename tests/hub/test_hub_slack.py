@@ -279,3 +279,12 @@ def test_the_routes_show_to_any_operator_and_change_only_at_the_hub_computer(tmp
     assert bad.status_code == 422
     # The file keeps the settings, never a token.
     assert "xoxb" not in (tmp_path / "hub.yaml").read_text()
+
+
+def test_each_event_is_heard_in_words_slack_or_not(made):
+    heard = []
+    made.slack.heard = lambda text, session_id: heard.append((text, session_id))
+    row = {**HYDRA, "session_id": "s-3", "why": "the level was changed", "asked": False}
+    made.slack.ended(row, lost_slot=True)
+    assert heard == [("The agent lost Hydra-2. the level was changed", "s-3")]
+    assert made.posts == []

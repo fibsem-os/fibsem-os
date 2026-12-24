@@ -187,6 +187,9 @@ class HubSlack:
         self._waiting: Dict[str, _Lost] = {}
         self._stop = threading.Event()
         self._thread: Optional[threading.Thread] = None
+        # Told each event in words, and the session it is about, whether or
+        # not Slack is set up (`fibsem.hub.persistent.PersistentAgents.heard`).
+        self.heard: Optional[Callable[[str, Optional[str]], None]] = None
 
     # --- settings ----------------------------------------------------------------
 
@@ -385,7 +388,16 @@ class HubSlack:
         broadcast: bool = False,
     ) -> bool:
         """Post *alert* when *event* is ticked and Slack is set up: in the
-        session's thread for a session, else in the channel. Never raises."""
+        session's thread for a session, else in the channel. `heard` is told
+        first, Slack or not. Never raises."""
+        if self.heard is not None:
+            try:
+                self.heard(
+                    " ".join([alert.headline + ".", *alert.lines[:1]]),
+                    session[0] if session else None,
+                )
+            except Exception as e:  # noqa: BLE001 - say why, never stop
+                log.warning("Hub events: couldn't pass on %r: %s", alert.headline, e)
         settings = self.settings()
         if not self._ready(settings) or event not in settings.events:
             return False
