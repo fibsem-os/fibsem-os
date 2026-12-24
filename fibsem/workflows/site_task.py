@@ -349,6 +349,14 @@ class SiteTask(BaseTask):
                 f"Autofocus skipped ({beam_type.name})",
             )
             return None
+        if not result.found:
+            self.log_status_message(
+                "AUTOFOCUS",
+                f"Autofocus found no focus ({beam_type.name}): the scores were flat; "
+                f"WD left at {result.working_distance * 1e3:.3f}mm",
+                f"Autofocus found no focus ({beam_type.name})",
+            )
+            return result
         self.log_status_message(
             "AUTOFOCUS",
             f"Autofocus (image-based): WD={result.working_distance * 1e3:.3f}mm score={result.focus_score:.2f}",
