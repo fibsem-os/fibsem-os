@@ -77,11 +77,13 @@ GROUPS = {
     # The operator's notes on an item and edits to the plan.
     "notes": frozenset({"note", "plan_edited"}),
 }
-# Wake the agent whatever its playbook says: the operator reaching it, the
-# watch's own state, and the wake-ups and deadlines the agent set itself.
+# Wake the agent whatever its playbook says: the operator reaching it, a line
+# sent to it by name, the watch's own state, and the wake-ups and deadlines
+# the agent set itself.
 ALWAYS = frozenset(
     {
         "message",
+        "sent",
         "context_reset",
         "level",
         "level_lowered",

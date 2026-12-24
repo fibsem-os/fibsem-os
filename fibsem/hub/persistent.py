@@ -31,6 +31,7 @@ from typing import Any, Callable, Dict, Optional
 from fastapi import APIRouter, Depends, HTTPException
 from starlette.requests import HTTPConnection
 
+from fibsem.acting import ActorKind
 from fibsem.ai.agent.manager import WORK, find_folder, read_json, write_json
 from fibsem.gateway.gateway import GatewayRefused
 from fibsem.gateway.server import GatewayAuth
@@ -40,8 +41,8 @@ from fibsem.hub.history import HubHistory
 from fibsem.hub.hub import TOKENS_DIR
 from fibsem.hub.server import _setup_only
 from fibsem.server.auth import _bearer_token
-from fibsem.server.pairing import AGENT, OPERATOR
-from fibsem.workflows.actions import NOTE, note_record
+from fibsem.server.pairing import AGENT
+from fibsem.workflows.actions import NOTE, SENDER, note_record
 
 __all__ = [
     "FRESH_HOURS",
@@ -64,6 +65,7 @@ FRESH_HOURS_MAX = 24.0 * 7
 GOAL_MAX = 2000
 NOTES_MAX = 20_000
 WHY_MAX = 500
+SENDER_MAX = 80
 _NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 _-]{0,39}$")
 
 
@@ -269,11 +271,16 @@ class PersistentAgents:
         hours = float(agent.get("fresh_hours") or FRESH_HOURS)
         return self._clock() - float(last.get("started_at") or 0) < hours * 3600
 
-    def wake(self, name: str, why: Optional[str], who: str) -> Dict[str, Any]:
+    def wake(
+        self, name: str, why: Optional[str], who: str, sender: Optional[str] = None
+    ) -> Dict[str, Any]:
         """Wake *name* for *why*: ``{name, session_id, how}``, *how* being
         ``told`` (a running session was told why), ``resumed`` or ``fresh``.
+        *sender* is who the agent reads the line as from, in words ("the
+        schedule Morning summary"); the Hub, for *who*, when none is named.
         Raises `GatewayRefused` as a start does (the limit, no key)."""
         why = str(why or "").strip()[:WHY_MAX] or None
+        sender = str(sender or "").strip()[:SENDER_MAX] or f"the Hub, for {who}"
         with self._lock:
             agent = self._one(name)
             last = self._last(agent)
@@ -283,21 +290,21 @@ class PersistentAgents:
                 young = self._fresh(agent, last)
                 if running and (young or session_id not in self._agents.waiting()):
                     # A session at work is never cut short to start a fresh one.
-                    return self._told(name, session_id, why, who, "told")
+                    return self._told(name, session_id, why, sender, "told")
                 if running:
                     self._agents.end(session_id, who)
                 elif young:
                     self._agents.resume(
                         session_id, "watch", who, agent.get("budget_usd")
                     )
-                    return self._told(name, session_id, why, who, "resumed")
-            return self._start(name, agent, last, why, who)
+                    return self._told(name, session_id, why, sender, "resumed")
+            return self._start(name, agent, last, why and f"{why} (from {sender})", who)
 
     def _told(
-        self, name: str, session_id: str, why: Optional[str], who: str, how: str
+        self, name: str, session_id: str, why: Optional[str], sender: str, how: str
     ) -> Dict[str, Any]:
         if why:
-            self.tell(session_id, f"Woken by the Hub ({who}): {why}")
+            self.tell(session_id, why, sender)
         return {"name": name, "session_id": session_id, "how": how}
 
     def _start(
@@ -338,18 +345,19 @@ class PersistentAgents:
             self._write(agents)
         return {"name": name, "session_id": session_id, "how": "fresh"}
 
-    def tell(self, session_id: str, text: str) -> bool:
-        """Give a running session a line from the Hub, read at its agent's
-        next turn as a message is: it never wakes the agent mid-turn. False
-        when the session has no server here."""
+    def tell(self, session_id: str, text: str, sender: str) -> bool:
+        """Give a running session a line from *sender*, read at its agent's
+        next turn: it never cuts a turn short, and the agent reads it as
+        information from *sender*, never as the operator's word. False when
+        the session has no server here."""
         servers = self._agents.servers
         server = servers.get(session_id) if servers is not None else None
         if server is None:
             return False
         server.state.host.record(
             NOTE,
-            note_record(text, to=AGENT, id=uuid.uuid4().hex[:8]),
-            actor=OPERATOR,
+            note_record(text, to=AGENT, id=uuid.uuid4().hex[:8], **{SENDER: sender}),
+            actor=ActorKind.script.value,
         )
         return True
 
@@ -412,7 +420,10 @@ def build_persistent_router(
     def wake_persistent(
         name: str, body: Optional[Dict[str, Any]] = None, who: str = Depends(operator)
     ) -> dict:
-        return act(lambda: persistent.wake(name, (body or {}).get("why"), who))
+        body = body or {}
+        return act(
+            lambda: persistent.wake(name, body.get("why"), who, body.get("sender"))
+        )
 
     @router.get("/hub/persistent/{name}/notes")
     def get_notes(name: str, who: str = Depends(operator)) -> dict:

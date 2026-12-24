@@ -36,7 +36,7 @@ from fibsem.ai.agent import aside
 from fibsem.api.catalog.describe import describe_action, describe_done
 from fibsem.api.responses import ACTION, MESSAGE, NOTE, YOU, RecentRow
 from fibsem.server.access.levels import suggests
-from fibsem.workflows.actions import is_message
+from fibsem.workflows.actions import SENDER, is_message
 from fibsem.workflows.events.kinds import LIVE_KINDS
 from fibsem.workflows.events.recording import read_events_before
 
@@ -429,6 +429,12 @@ class RecentActions:
             return self._on_agent_note(record, p, agent)
         if record.get("actor") == OPERATOR and is_message(record):
             return self._on_operator_message(record, p, agent)
+        if record.get("actor") != OPERATOR and p.get(SENDER) and p.get("to") == "agent":
+            # A line sent to the agent by a schedule, an event or the Hub.
+            key = ("sent", record.get("seq"))
+            text = f"From {p.get(SENDER)}: {p.get('text', '')}"
+            self._put(key, record, text, "", MUTED, level="", kind=NOTE)
+            return True
         if record.get("actor") == OPERATOR and p.get(aside.FOR_RECORD):
             # The operator's /note, shown as they wrote it; nothing waits on it.
             key = ("note", record.get("seq"))
