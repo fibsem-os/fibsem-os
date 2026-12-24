@@ -1,19 +1,23 @@
-"""What an agent the Hub runs may read of the other agent sessions.
+"""What an agent the Hub runs may read of the lab: the other agent sessions,
+the instruments and the Hub's history.
 
-Two reads, the same the Sessions page shows: the list of sessions on this hub
-computer and on every paired instrument, and one session with its plan. An
+Four reads, the same the Hub's pages show: the list of sessions on this hub
+computer and on every paired instrument, one session with its plan, each
+instrument as the Hub last read it, and the Hub's history. An
 agent signs in with the token the Hub already gave it (its gateway's for an
 instrument, its own Agent Server's with none): no other key is made. Only an
 agent whose playbook names ``hub`` in its ``mcp`` is let in, and only while
 it runs here; an agent a microscope computer's gateway runs has no way in.
 
-No transcripts, no files beyond a session's plan, no tokens and no settings:
-what a session was given (data folders, connectors) stays on the page. The
+No transcripts, no files beyond a session's plan, no tokens, no addresses and
+no settings: what a session was given (data folders, connectors) and how an
+instrument is reached stay on the page. The
 reads change nothing, and nothing an agent reads here is an operator's word.
 """
 
 from __future__ import annotations
 
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any, Callable, Dict, Optional, Tuple
 
@@ -22,11 +26,21 @@ from starlette.requests import HTTPConnection
 
 from fibsem.ai.agent.manager import find_folder
 from fibsem.hub import sessions as hub_sessions
+from fibsem.hub.history import HubHistory
 from fibsem.hub.hub import Hub
 from fibsem.hub.marks import Marks
 from fibsem.server.auth import _bearer_token
 
-__all__ = ["FIELDS", "PLAN_MAX", "see_routes", "session_get", "session_list"]
+__all__ = [
+    "FIELDS",
+    "INSTRUMENT_FIELDS",
+    "PLAN_MAX",
+    "history",
+    "instruments",
+    "see_routes",
+    "session_get",
+    "session_list",
+]
 
 # What a row says: enough to know who is doing what, where and how it went.
 FIELDS = (
@@ -44,6 +58,21 @@ FIELDS = (
     "who",
     "spent_usd",
 )
+# What an instrument's row says: how it is, never how it is reached.
+INSTRUMENT_FIELDS = (
+    "name",
+    "paired",
+    "reachable",
+    "since",
+    "checked",
+    "why",
+    "gateway",
+    "agent",
+    "health",
+    "same_version",
+)
+# The most lines of the Hub's history one read gives.
+HISTORY_MAX = 200
 # A plan longer than this is cut, and says so.
 PLAN_MAX = 20_000
 CUT = "\n\n[cut: the plan is longer than this]"
@@ -101,6 +130,26 @@ def session_get(
     return answer
 
 
+def instruments(hub: Hub) -> Dict[str, Any]:
+    """``{instruments}``: each instrument as the Hub last read it (whether its
+    gateway answers, its app and microscope, the agent running there), with
+    `INSTRUMENT_FIELDS` only. Never waits on an instrument."""
+    rows = [asdict(one) for one in hub.state().instruments]
+    return {
+        "instruments": [
+            {name: row.get(name) for name in INSTRUMENT_FIELDS} for row in rows
+        ]
+    }
+
+
+def history(record: Optional[HubHistory], limit: int) -> Dict[str, Any]:
+    """``{events, more}``: the Hub's newest *limit* history lines (what was
+    started, ended, paired or changed here, by whom), newest first."""
+    if record is None:
+        return {"events": [], "more": False}
+    return record.read(max(1, min(int(limit), HISTORY_MAX)))
+
+
 def _refused(status: int, error_type: str, message: str) -> HTTPException:
     return HTTPException(status, detail={"error_type": error_type, "message": message})
 
@@ -111,9 +160,11 @@ def see_routes(
     root: Path,
     marks: Optional[Marks],
     caller: Callable[[Optional[str]], Optional[Tuple[str, bool]]],
+    record: Optional[HubHistory] = None,
 ) -> None:
-    """``GET /hub/agent-sessions`` and ``GET /hub/agent-sessions/{id}``, for
-    an agent this Hub runs. *caller* answers, for a token, the session it
+    """``GET /hub/agent-sessions``, ``GET /hub/agent-sessions/{id}``,
+    ``GET /hub/agent-instruments`` and ``GET /hub/agent-history``, for an
+    agent this Hub runs. *caller* answers, for a token, the session it
     belongs to and whether that session's playbook names ``hub``; None for a
     token no running agent here holds."""
 
@@ -146,3 +197,11 @@ def see_routes(
                 404, "no_session", f"No session {session_id} on the Hub's list."
             )
         return answer
+
+    @app.get("/hub/agent-instruments")
+    def agent_instruments(who: str = Depends(agent)) -> dict:
+        return instruments(hub)
+
+    @app.get("/hub/agent-history")
+    def agent_history(limit: int = 50, who: str = Depends(agent)) -> dict:
+        return history(record, limit)

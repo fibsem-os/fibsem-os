@@ -81,6 +81,7 @@ __all__ = [
     "Launch",
     "LIMIT",
     "LIMIT_MAX",
+    "HUB_PLAYBOOK",
     "PLAYBOOK",
     "SESSIONS_DIR",
     "HubAgents",
@@ -104,6 +105,9 @@ SESSIONS_DIR = TOKENS_DIR / "sessions"
 _OLD_DIR = TOKENS_DIR / "free-sessions"
 # The playbook an agent with no instrument starts on: no servers of its own.
 PLAYBOOK = "plain"
+# The one other playbook an agent with no instrument may run: the Hub agent's,
+# which reads the Hub (`fibsem.hub.see`) and nothing more.
+HUB_PLAYBOOK = "hub-agent"
 # How many agents with no instrument run here at once: the Hub's setting by
 # this name, this many when it isn't set, and never more than `LIMIT_MAX`.
 LIMIT = "agents_with_no_instrument"
@@ -494,13 +498,16 @@ class HubAgents:
         budget_usd: Optional[float] = None,
         replace: bool = False,
         given: Optional[Given] = None,
+        seed: Optional[Dict[str, str]] = None,
     ) -> Dict[str, Any]:
         """Start an agent on this computer, for the instrument *name* or with None
         for no instrument. For an instrument its gateway is asked for the
-        agent slot first. With none, *playbook* and *level* are not used.
-        *given* is what the start gives the agent beyond its folder, checked
-        (`agent_settings.launch`). Each failure undoes what came before it.
-        Raises `GatewayRefused`."""
+        agent slot first. With none, *level* is not used and *playbook* is
+        `PLAYBOOK` unless it is `HUB_PLAYBOOK`. *given* is what the start
+        gives the agent beyond its folder, checked (`agent_settings.launch`).
+        *seed* is files, by name, put in an agent's own folder with no
+        instrument before it starts (a persistent agent's notes). Each
+        failure undoes what came before it. Raises `GatewayRefused`."""
         goal = (goal or "").strip() or None
         if goal and len(goal) > MAX_GOAL:
             raise GatewayRefused(
@@ -521,6 +528,7 @@ class HubAgents:
             budget_usd,
             replace,
             given,
+            seed,
         )
 
     def _run_session(
@@ -535,6 +543,7 @@ class HubAgents:
         budget_usd: Optional[float],
         replace: bool,
         given: Optional[Given] = None,
+        seed: Optional[Dict[str, str]] = None,
     ) -> Dict[str, Any]:
         """Start session *session_id* (new, or with its *record* an ended one
         carried on in its own folder): the one way an agent starts here."""
@@ -548,9 +557,9 @@ class HubAgents:
             if not resumed or (had is not None and (had / WORK).is_dir()):
                 more = [*more, "--files"]
         instrument = self._may_run(name) if name is not None else None
-        sees = self._url is not None and names_hub(
-            PLAYBOOK if name is None else playbook
-        )
+        if name is None:
+            playbook = playbook if playbook == HUB_PLAYBOOK else PLAYBOOK
+        sees = self._url is not None and names_hub(playbook)
         slot: Optional[Tuple[str, Any]] = None
         if name is not None:
             slot = self._take(
@@ -560,8 +569,9 @@ class HubAgents:
             # Held from the asking until the agent is kept, with no gap.
             self._starting.discard(name)
             if name is None:
-                key, playbook, lease = session_id, PLAYBOOK, 0.0
+                key, lease = session_id, 0.0
                 token = self._open_plain(session_id)
+                self._seed(session_id, seed)
                 reach = ["--host", self._address(session_id)]
             else:
                 key = name
@@ -694,6 +704,21 @@ class HubAgents:
             self._root / folder_name(session_id, time.time())
         )
         return cast(AgentServers, self.servers).open(session_id, folder)
+
+    def _seed(self, session_id: str, seed: Optional[Dict[str, str]]) -> None:
+        """Put *seed*'s files in session *session_id*'s own folder, before its
+        agent starts. A file that can't be written is left out and logged:
+        the agent starts without it, as with none."""
+        folder = find_folder(session_id, self._root)
+        if not seed or folder is None:
+            return
+        for file, text in seed.items():
+            path = folder / WORK / Path(file).name
+            try:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(text, encoding="utf-8")
+            except OSError:
+                log.exception("%s was not put in session %s's folder", file, session_id)
 
     def _free(self, name: str) -> None:
         if name in self._starting:

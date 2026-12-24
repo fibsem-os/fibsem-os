@@ -135,9 +135,9 @@ def test_the_shipped_playbooks_build_on_the_base(checkout):
     for name in playbooks.available(checkout):
         found = playbooks.load(name, checkout, harness_mod.EFFORTS)
         assert found.description, name
-        # The plain playbook alone lowers what a run may spend: nobody
-        # watches an agent with no instrument.
-        budget = 20 if name == "plain" else base.session.max_budget_usd
+        # The playbooks with no instrument alone lower what a run may spend:
+        # nobody watches an agent with no instrument.
+        budget = 20 if name in ("plain", "hub-agent") else base.session.max_budget_usd
         assert found.session == dataclasses.replace(
             base.session, max_budget_usd=budget
         ), "they keep the base's settings"
