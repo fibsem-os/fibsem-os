@@ -1,0 +1,11 @@
+# The lab's Hub agent: an agent with no instrument that oversees the lab
+# through the Hub. It reads the agent sessions, the instruments and the
+# Hub's history (the hub server, read only) and answers people. It drives no
+# instrument, approves nothing and answers no other agent for an operator.
+# The Hub starts it as a persistent agent (`fibsem.hub.persistent`): its
+# notes carry from one session to the next.
+description: The lab's Hub agent, reading the Hub to oversee the lab and answer people.
+instrument: none
+mcp: [hub]
+session:
+  max_budget_usd: 20

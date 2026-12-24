@@ -36,6 +36,7 @@ from fibsem.hub.agents import HubAgents, stored_key
 from fibsem.hub.history import HubHistory
 from fibsem.hub.hub import Hub
 from fibsem.hub.marks import Marks
+from fibsem.hub.persistent import PersistentAgents, build_persistent_router
 from fibsem.hub.server import ADMIN, build_hub_app, hub_auth
 from fibsem.hub.simulator import Simulator
 from fibsem.hub.slack import HubSlack
@@ -126,6 +127,12 @@ def _stop_on_signals(stopping: threading.Event) -> None:
             logger.debug("No handler for %s.", name, exc_info=True)
 
 
+def _with_persistent(app, persistent: PersistentAgents, auth):
+    """*app* with the persistent agents' routes (`build_persistent_router`)."""
+    app.include_router(build_persistent_router(persistent, auth))
+    return app
+
+
 def run(port: int, window: bool = True, minimised: bool = False) -> int:
     import uvicorn
 
@@ -161,15 +168,19 @@ def run(port: int, window: bool = True, minimised: bool = False) -> int:
 
     server = Server(
         uvicorn.Config(
-            build_hub_app(
-                hub,
+            _with_persistent(
+                build_hub_app(
+                    hub,
+                    auth,
+                    stopping.set,
+                    agents,
+                    simulator,
+                    history,
+                    on_show,
+                    slack=slack,
+                ),
+                PersistentAgents(agents, history),
                 auth,
-                stopping.set,
-                agents,
-                simulator,
-                history,
-                on_show,
-                slack=slack,
             ),
             host="127.0.0.1",
             port=port,

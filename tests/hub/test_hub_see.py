@@ -24,10 +24,15 @@ def test_it_asks_the_hub_with_the_agents_token():
     reader = _reader({"sessions": []}, seen=seen)
     assert reader.session_list(5) == {"sessions": []}
     assert reader.session_get("abc") == {"sessions": []}
+    reader.instruments()
+    reader.history(7)
     assert [r.url.path for r in seen] == [
         "/hub/agent-sessions",
         "/hub/agent-sessions/abc",
+        "/hub/agent-instruments",
+        "/hub/agent-history",
     ]
+    assert seen[3].url.params["limit"] == "7"
     assert seen[0].url.params["limit"] == "5"
     assert all(r.headers["Authorization"] == "Bearer tok" for r in seen)
 
@@ -47,11 +52,16 @@ def test_a_hub_that_doesnt_answer_is_said():
     assert "No Hub address" in HubReader("", "tok").session_list()["error"]
 
 
-def test_it_offers_the_two_reads_only():
+def test_it_offers_the_four_reads_only():
     pytest.importorskip("mcp")
     server = build_server(_reader({}))
     tools = asyncio.run(server.list_tools())
-    assert sorted(t.name for t in tools) == ["agent_session_get", "agent_session_list"]
+    assert sorted(t.name for t in tools) == [
+        "agent_session_get",
+        "agent_session_list",
+        "hub_history",
+        "hub_instruments",
+    ]
     assert all(t.annotations.read_only_hint for t in tools)
 
 

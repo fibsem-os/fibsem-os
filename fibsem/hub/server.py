@@ -548,7 +548,7 @@ def build_hub_app(
             newest first, with its spend (`fibsem.hub.sessions`)."""
             return hub_sessions.list_sessions(hub, agents.root, limit, marks)
 
-        see_routes(app, hub, agents.root, marks, agents.caller)
+        see_routes(app, hub, agents.root, marks, agents.caller, history)
 
         @app.get("/hub/agents/recent")
         def get_recent_agents(who: str = Depends(operator)) -> dict:

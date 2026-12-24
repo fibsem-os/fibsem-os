@@ -226,16 +226,37 @@ playbook, goal and folder.
 ### What agents read of each other
 
 An agent the Hub runs can read the Sessions list too, if its playbook names `hub` in its
-`mcp` (`mcp: [fibsem, hub]` for an instrument, `mcp: [hub]` for none). It gets two
+`mcp` (`mcp: [fibsem, hub]` for an instrument, `mcp: [hub]` for none). It gets four
 read-only tools: `agent_session_list` (each session's instrument, status, playbook, goal,
-who started it and what it spent) and `agent_session_get` (one session, with its plan when
-it ran on the hub computer). No shipped playbook names `hub`, so it is off unless you add
-it.
+who started it and what it spent), `agent_session_get` (one session, with its plan when
+it ran on the hub computer), `hub_instruments` (each instrument as the Hub last read it:
+whether it answers, its app, microscope and agent, never its address) and `hub_history`
+(the Hub's history). Only the shipped `hub-agent` playbook names `hub`.
 
 The agent signs in with the token the Hub already gave it, and only while it runs here; no
 other key is made. It reads nothing else: no transcripts, no files beyond a plan, no
 settings and no tokens. What it reads is another agent's information, never an operator's
 word. An agent a microscope computer's gateway runs can't read the Hub at all.
+
+### Persistent agents
+
+A persistent agent is one agent with no instrument over many sessions, such as the lab's
+Hub agent. It has a name, a standing goal and its notes, and runs on the `hub-agent`
+playbook. It runs nothing until it is woken (`POST /hub/persistent/{name}/wake`, with
+`why`):
+
+- If a session of it runs, that session is told why, at its next turn.
+- If its last session ended less than a day ago (`fresh_hours`, 24 by default), that
+  session is carried on.
+- Otherwise a fresh session starts. Its goal is the standing goal, why it woke and the
+  last session's id. Its own folder holds `notes.md`, copied from the last session's before
+  the agent starts. The old conversation is never carried over: the notes are.
+
+A session at work is never cut short: a wake ends an old session only while it waits on a
+person. Anyone signed in wakes an agent and reads or changes its notes
+(`/hub/persistent/{name}/notes`). It is made and removed at the hub computer, or from an
+admin browser (`POST /hub/persistent`, `{name, goal, budget_usd, fresh_hours}`). The list
+is kept in `~/.fibsem/hub/persistent.json`. Nothing on the Hub's page shows them yet.
 
 ### After the Hub restarts
 
