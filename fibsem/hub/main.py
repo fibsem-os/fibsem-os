@@ -33,6 +33,7 @@ from fibsem.api.operator_token import read_operator_token
 from fibsem.config import USER_PREFERENCES_PATH
 from fibsem.gateway.main import pythonw
 from fibsem.hub.agents import HubAgents, stored_key
+from fibsem.hub.ask import Asking, build_ask_router
 from fibsem.hub.history import HubHistory
 from fibsem.hub.hub import Hub
 from fibsem.hub.marks import Marks
@@ -127,9 +128,12 @@ def _stop_on_signals(stopping: threading.Event) -> None:
             logger.debug("No handler for %s.", name, exc_info=True)
 
 
-def _with_persistent(app, persistent: PersistentAgents, auth):
-    """*app* with the persistent agents' routes (`build_persistent_router`)."""
+def _with_persistent(app, persistent: PersistentAgents, auth, agents, history):
+    """*app* with the persistent agents' routes (`build_persistent_router`)
+    and the agents' questions to each other (`build_ask_router`)."""
     app.include_router(build_persistent_router(persistent, auth))
+    asking = Asking(agents, persistent.tell, history, persistent.name_of)
+    app.include_router(build_ask_router(asking, agents.caller))
     return app
 
 
@@ -183,6 +187,8 @@ def run(port: int, window: bool = True, minimised: bool = False) -> int:
                 ),
                 persistent,
                 auth,
+                agents,
+                history,
             ),
             host="127.0.0.1",
             port=port,
