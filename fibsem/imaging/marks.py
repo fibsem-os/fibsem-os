@@ -537,6 +537,10 @@ def without_time(path: str) -> str:
     return _DRAWN_TIME.sub("", str(path))
 
 
+# The folder beside an image that keeps the pictures drawn on it.
+DRAWN = "drawn"
+
+
 def drawn_path(beside: str, name: str) -> str:
     """Where a new picture drawn on the image *beside* is kept:
     ``drawn/<name>-<time>.png`` in its folder, a name no other picture has, so
@@ -544,7 +548,7 @@ def drawn_path(beside: str, name: str) -> str:
     import os
     from datetime import datetime
 
-    folder = os.path.join(os.path.dirname(beside), "drawn")
+    folder = os.path.join(os.path.dirname(beside), DRAWN)
     stem = f"{name}-{datetime.now().strftime('%Y%m%d-%H%M%S')}"
     path, n = os.path.join(folder, f"{stem}.png"), 2
     while os.path.exists(path) or os.path.exists(_drawn_note(path)):

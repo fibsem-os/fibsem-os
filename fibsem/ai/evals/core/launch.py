@@ -1,7 +1,7 @@
 """Starting a matrix from the eval server's page.
 
 The page's New run dialog names a pinned case set, the models, the ablations,
-the repeats and each run's spending cap; `plan` says what that would run and
+the repeats, each run's spending cap and time limit; `plan` says what that would run and
 the most it could spend, and `start` runs the same ``python -m fibsem.ai.evals
 matrix`` command a person would type, as a process of its own, so it carries
 on if the server stops. The run goes in a new folder in the listed folder
@@ -17,6 +17,7 @@ import re
 import signal
 import subprocess
 import sys
+import time
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
@@ -24,10 +25,12 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from fibsem import paths as fibsem_paths
+from fibsem.ai.agent.harness.settings import EFFORTS
 from fibsem.ai.evals.core import ablations, casesets
 from fibsem.ai.evals.core.cases import find_cases
 from fibsem.ai.evals.core.folders import Roots, paths
-from fibsem.ai.evals.core.runner import RESULT, code_version
+from fibsem.ai.evals.core.matrix import MATRIX
+from fibsem.ai.evals.core.runner import API_ERROR, RESULT, RunConfig, code_version
 from fibsem.util import process, timestamps
 
 LAUNCH = "launch.json"
@@ -64,13 +67,15 @@ def runs_home(roots: Roots) -> Path:
     raise LaunchError("add a folder named runs to the list: new runs go there")
 
 
-def _cases_root(roots: Roots, case_set: casesets.CaseSet) -> tuple:
-    """The listed folder holding every case of *case_set*, and those cases."""
+def _cases_root(roots: Roots, case_set: casesets.CaseSet, drafts: bool) -> tuple:
+    """The listed folder holding every case of *case_set*, the cases that
+    run, and the drafts left out."""
     wanted = set(case_set.ids)
     for root in paths(roots):
         cases = [c for c in find_cases(root) if c.id in wanted]
         if {c.id for c in cases} >= wanted:
-            return root, casesets.choose(case_set, cases)
+            left = [] if drafts else casesets.drafts_in(case_set, cases)
+            return root, casesets.choose(case_set, cases, drafts), left
     raise LaunchError(f"no listed folder holds every case of the set {case_set.name}")
 
 
@@ -89,13 +94,25 @@ def plan(roots: Roots, ask: Dict[str, Any]) -> Dict[str, Any]:
     repeats = int(ask.get("repeats") or 3)
     budget = float(ask.get("budget_usd") or 3.0)
     jobs = int(ask.get("jobs") or 1)
+    # 0 or none: the matrix's own default (its --timeout-min)
+    timeout_min = float(ask.get("timeout_min") or 0)
+    effort = str(ask.get("effort") or "")
+    drafts = bool(ask.get("drafts"))
+    if effort and effort not in EFFORTS:
+        raise LaunchError(f"effort is one of {', '.join(EFFORTS)}")
     if repeats < 1 or budget <= 0:
         raise LaunchError("repeats and the cap must be above nothing")
     if not 1 <= jobs <= MOST_JOBS:
         raise LaunchError(f"runs at once go from 1 to {MOST_JOBS}")
+    if timeout_min < 0:
+        raise LaunchError("the time limit must be above nothing")
     try:
         case_set = casesets.find(roots, str(ask.get("set") or ""))
-        root, cases = _cases_root(roots, case_set)
+        root, cases, left_out = _cases_root(roots, case_set, drafts)
+        if not cases:
+            raise LaunchError(
+                f"the set {case_set.name} has no ready cases: include drafts"
+            )
         chosen = [ablations.find(roots, n) for n in ask.get("ablations") or []]
     except (casesets.SetError, ablations.AblationError) as e:
         raise LaunchError(str(e)) from e
@@ -125,6 +142,12 @@ def plan(roots: Roots, ask: Dict[str, Any]) -> Dict[str, Any]:
     ]
     if jobs > 1:
         command += ["--jobs", str(jobs)]
+    if effort:
+        command += ["--effort", effort]
+    if timeout_min:
+        command += ["--timeout-min", f"{timeout_min:g}"]
+    if drafts:
+        command += ["--drafts"]
     if chosen:
         command += ["--ablations", ",".join(a.name for a in chosen)]
     if label:
@@ -133,6 +156,7 @@ def plan(roots: Roots, ask: Dict[str, Any]) -> Dict[str, Any]:
     return {
         "set": case_set.name,
         "cases": len(cases),
+        "left_out": len(left_out),
         "cells": len(models) * columns,
         "runs": len(cases) * len(models) * columns * repeats,
         "most_usd": round(each * len(models) * columns * repeats, 2),
@@ -174,6 +198,7 @@ def start(roots: Roots, ask: Dict[str, Any]) -> Dict[str, Any]:
         "started": timestamps.now_iso(),
         "runs": planned["runs"],
         "most_usd": planned["most_usd"],
+        "jobs": int(ask.get("jobs") or 1),
         "command": planned["command"],
     }
     (out / LAUNCH).write_text(json.dumps(record, indent=2), encoding="utf-8")
@@ -195,10 +220,97 @@ def _runs(record: Dict[str, Any]) -> bool:
     return process.same_process(pid, record.get("started_at"))
 
 
+# A run's folder in a matrix: <setup>/<case>/r<repeat>; one set aside to run
+# again is r1.stopped or r1.api-error, and isn't counted.
+_REPEAT = re.compile(r"r(\d+)")
+
+
+def _repeats(out: Path) -> List[Path]:
+    return [p for p in out.glob("*/*/r*") if p.is_dir() and _REPEAT.fullmatch(p.name)]
+
+
+def _result(folder: Path) -> Optional[Dict[str, Any]]:
+    try:
+        return json.loads((folder / RESULT).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def _since(folder: Path) -> float:
+    """When the run in *folder* started: the folder's birth where the system
+    keeps it, else the oldest of the files it starts with."""
+    stat = folder.stat()
+    born = getattr(stat, "st_birthtime", None)
+    if born:
+        return float(born)
+    times = [stat.st_mtime]
+    for name in ("home", "work", "server.log"):
+        try:
+            times.append((folder / name).stat().st_mtime)
+        except OSError:
+            pass
+    return min(times)
+
+
+def _columns(out: Path) -> Dict[str, str]:
+    """Each setup folder's ablation (or playbook), from the matrix record's
+    ``setups`` (its ``cells`` lists only their names)."""
+    try:
+        setups = json.loads((out / MATRIX).read_text(encoding="utf-8"))["setups"]
+        return {name: str(c.get("column") or name) for name, c in setups.items()}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return {}
+
+
+def _progress(out: Path, record: Dict[str, Any], running: bool) -> Dict[str, Any]:
+    """What the runs have spent, their API errors, the time left at the pace
+    so far, and the runs going now with how long each has run."""
+    results, going = [], []
+    for folder in _repeats(out):
+        result = _result(folder)
+        if result is not None:
+            results.append(result)
+        elif running:
+            going.append(folder)
+    jobs = int(record.get("jobs") or _jobs(record.get("command") or []) or 1)
+    seconds = [float(r["seconds"]) for r in results if r.get("seconds")]
+    left = max(int(record.get("runs") or 0) - len(results), 0)
+    eta = (
+        round(sum(seconds) / len(seconds) * left / jobs)
+        if running and seconds and left
+        else None
+    )
+    columns, now = _columns(out), time.time()
+    going.sort(key=_since)
+    return {
+        "finished": len(results),
+        "spent_usd": round(sum(float(r.get("spent_usd") or 0) for r in results), 2),
+        "api_errors": sum(1 for r in results if r.get("status") == API_ERROR),
+        "left_s": eta,
+        "now": [
+            {
+                "case": f.parent.name,
+                "column": columns.get(f.parent.parent.name, f.parent.parent.name),
+                "repeat": int(f.name[1:]),
+                "for_s": round(now - _since(f)),
+            }
+            for f in going[-jobs:]
+        ],
+    }
+
+
+def _jobs(command: List[str]) -> Optional[int]:
+    if "--jobs" in command:
+        try:
+            return int(command[command.index("--jobs") + 1])
+        except (IndexError, ValueError):
+            return None
+    return None
+
+
 def state(out: Path) -> Optional[Dict[str, Any]]:
-    """A run started from the page: running, done or ended early, how many
-    runs have their result, and the log's last line; None for a run started
-    elsewhere."""
+    """A run started from the page: running, done or ended early, how far it
+    has got, and the log's last line; None for a run started elsewhere."""
     try:
         record = json.loads((out / LAUNCH).read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -209,11 +321,11 @@ def state(out: Path) -> Optional[Dict[str, Any]]:
         "out": str(out),
         "name": out.name,
         "state": "running" if running else "done" if done else "ended",
-        "finished": sum(1 for _ in out.rglob(RESULT)),
         "runs": record.get("runs"),
         "most_usd": record.get("most_usd"),
         "started": record.get("started"),
         "said": _last_line(out / LOG),
+        **_progress(out, record, running),
     }
 
 
@@ -259,6 +371,9 @@ class Ask(BaseModel):
     repeats: int = 3
     budget_usd: float = 3.0
     jobs: int = 1
+    timeout_min: float = 0.0  # 0: the matrix's default time limit
+    effort: str = ""  # empty: the model's own default
+    drafts: bool = False  # run cases not yet ready, scored once keyed
     label: str = ""
 
 
@@ -275,7 +390,13 @@ def router(roots: Callable[[], Roots]) -> APIRouter:
 
     @api.get("")
     def listing():
-        return {"running": running(roots()), "models": list(MODELS)}
+        return {
+            "running": running(roots()),
+            "models": list(MODELS),
+            "efforts": list(EFFORTS),
+            # the time limit a run gets when the dialog leaves it empty
+            "timeout_min": RunConfig.timeout_s / 60,
+        }
 
     @api.post("/plan")
     def planned(ask: Ask):

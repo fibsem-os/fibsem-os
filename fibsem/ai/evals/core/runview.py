@@ -9,6 +9,7 @@ the keys as they are now (``runlog.now``).
 """
 
 import base64
+import functools
 import io
 import json
 import time
@@ -19,9 +20,10 @@ from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import Response
 
 from fibsem.ai.evals import tasks
-from fibsem.ai.evals.core import folders, review, runlog, trace, visual
-from fibsem.ai.evals.core.cases import Case, case_brief
-from fibsem.ai.evals.core.runner import RESULT
+from fibsem.ai.evals.core import folders, review, runlog, scan, trace, visual
+from fibsem.ai.evals.core.cases import Case, case_brief, input_paths
+from fibsem.ai.evals.core.runner import ANSWER, RESULT
+from fibsem.ai.evals.sim import live_runs as live
 from fibsem.ai.evals.tasks.milling_polishing.task import stop_board
 from fibsem.util import timestamps
 
@@ -71,6 +73,14 @@ class Runs:
 
     def folders(self) -> List[Path]:
         return runlog.run_folders_in(self._roots())
+
+    def save_rescored(self, run: str) -> Dict[str, Any]:
+        """Write the run's scores on today's keys into its results."""
+        changed = runlog.rescore(
+            self.folder(run), folders.paths(self._case_roots()), write=True
+        )
+        self._read = (0.0, [], None)
+        return {"saved": len(changed)}
 
     def folder(self, run: str) -> Path:
         """The run named *run*: its id, or its folder's name."""
@@ -131,6 +141,7 @@ class Runs:
         record = runlog.summarise(folder, self.cases)
         return {
             "id": record["id"],
+            "folder": folder.name,
             "label": record["label"],
             "started": record["started"],
             "setups": [n for n, _ in setups],
@@ -212,6 +223,23 @@ class Runs:
         (its row on the case page) in its setup's colour."""
         case, found = self.repeats(runs, case_id)
         titles = self.titles(runs)
+        name = (
+            "figures",
+            tuple(runs),
+            case_id,
+            only,
+            tuple(titles.items()),
+            _drawn_from(case, [item[0] for _, _, item in found]),
+        )
+        figures = scan.picture(
+            name, lambda: self._figures(case, found, runs, titles, only)
+        )
+        if n >= len(figures) or not figures[n]:
+            raise HTTPException(status_code=404, detail="no figure")
+        return figures[n]
+
+    def _figures(self, case, found, runs, titles, only) -> List[bytes]:
+        """Every figure of the case, as PNGs (empty for one not drawn)."""
         labels = [_label(r, s, runs, titles) for r, s, _ in found]
         order = list(dict.fromkeys(labels))
         groups = [order.index(label) for label in labels]
@@ -230,9 +258,7 @@ class Runs:
             names=names,
             strip=_board(case, []) is None,
         )
-        if n >= len(figures) or not figures[n][1]:
-            raise HTTPException(status_code=404, detail="no figure")
-        return base64.b64decode(figures[n][1])
+        return [base64.b64decode(png) if png else b"" for _, png in figures]
 
     def pass_image(self, run: str, case_id: str, n: int, beam: str, most: int) -> bytes:
         """Pass *n*'s *beam* image of the case, at most *most* px wide."""
@@ -243,15 +269,10 @@ class Runs:
         path = (case.path / str(passes[n].get(beam) or "")).resolve()
         if case.path.resolve() not in path.parents or not path.is_file():
             raise HTTPException(status_code=404, detail="no such pass image")
-        from PIL import Image
-
-        image, _ = visual._shrink(
-            visual.displayed(visual._read_image(path)), max(64, min(most, 2000))
+        most = max(64, min(most, 2000))
+        return scan.picture(
+            ("pass", scan.stamp(path), most), lambda: _pass_png(path, most)
         )
-        pixels = (visual._stretch(image) * 255).astype("uint8")
-        buffer = io.BytesIO()
-        Image.fromarray(pixels).save(buffer, format="PNG")
-        return buffer.getvalue()
 
     def repeat_folder(self, run: str, path: str) -> Path:
         base = self.folder(run)
@@ -278,9 +299,10 @@ class Runs:
     def log(self, run: str, path: str) -> Dict[str, Any]:
         folder = self.repeat_folder(run, path)
         result = json.loads((folder / RESULT).read_text())
-        entries = list(full_log(folder / trace.TRANSCRIPT))
-        for entry in entries:
-            entry.pop("_images", None)
+        entries = [
+            {k: v for k, v in entry.items() if k != "_images"}
+            for entry in _log_of(scan.stamp(folder / trace.TRANSCRIPT))
+        ]
         return {
             "repeat": result.get("repeat"),
             "status": result.get("status"),
@@ -294,12 +316,40 @@ class Runs:
 
     def log_image(self, run: str, path: str, n: int) -> Response:
         folder = self.repeat_folder(run, path)
-        entries = list(full_log(folder / trace.TRANSCRIPT))
+        entries = _log_of(scan.stamp(folder / trace.TRANSCRIPT))
         images = [image for entry in entries for image in entry.get("_images", [])]
         if n >= len(images):
             raise HTTPException(status_code=404, detail="no image")
         media, data = images[n]
         return Response(base64.b64decode(data), media_type=media)
+
+
+@functools.lru_cache(maxsize=8)
+def _log_of(stamp: Tuple[str, int, int]) -> List[Dict[str, Any]]:
+    """`full_log` of the transcript *stamp* names, read once while it is
+    unchanged: the log and each of its images are asked for one by one.
+    Shared between callers: never change it in place."""
+    return list(full_log(Path(stamp[0])))
+
+
+def _pass_png(path: Path, most: int) -> bytes:
+    from PIL import Image
+
+    image, _ = visual._shrink(visual._read_shown(path), most)
+    pixels = (visual._stretch(image) * 255).astype("uint8")
+    buffer = io.BytesIO()
+    Image.fromarray(pixels).save(buffer, format="PNG", compress_level=1)
+    return buffer.getvalue()
+
+
+def _drawn_from(case: Case, repeats: List[Path]) -> Tuple:
+    """What a case's figure is drawn from, each file with when it changed:
+    the case and its inputs, and each repeat's result, answer and record."""
+    files = [case.path / "case.yaml"]
+    files += [case.path / rel for rel in input_paths(case)]
+    for folder in repeats:
+        files += [folder / RESULT, folder / "work" / ANSWER, folder / live.RECORD]
+    return tuple(scan.stamp(f) for f in files)
 
 
 def _board(case: Case, answers: List[Optional[Dict[str, Any]]]) -> Optional[Dict]:
@@ -440,6 +490,10 @@ def runs_router(runs: Runs) -> APIRouter:
     @router.get("/{run}")
     def run(run: str):
         return runs.run(run)
+
+    @router.post("/{run}/rescore")
+    def save_rescored(run: str):
+        return runs.save_rescored(run)
 
     @router.get("/{run}/cases/{case_id}")
     def case(run: str, case_id: str, also: Optional[str] = Query(None)):

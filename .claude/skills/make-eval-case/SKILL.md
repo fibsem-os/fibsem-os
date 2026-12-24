@@ -27,7 +27,8 @@ task before starting.
   (Accept, or Reject with a mark) and the lamella's `site-outcome`, from which
   you draft the key. It is optional. Without it, or when the decision has no
   answer yet, write the key as `{status: "todo: <what to mark>"}`: the person
-  marks it on the Cases page, and saving it there keys the case.
+  marks it on the Cases page, and saving it there (or Mark ready, which takes a
+  prefilled answer as it stands) keys the case.
 
 ### Older runs
 

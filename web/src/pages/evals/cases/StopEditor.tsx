@@ -177,7 +177,7 @@ export function StopEditor({
                 >
                   {p.images.fib && (
                     <img
-                      src={imageUrl(d.id, p.images.fib)}
+                      src={imageUrl(d.id, p.images.fib, 200)}
                       alt=""
                       className="w-full rounded bg-black"
                       draggable={false}

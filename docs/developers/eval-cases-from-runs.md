@@ -77,17 +77,22 @@ of practice cases from older runs) rather than by moving folders.
    Each save is logged and Undo steps back through them. A key the case
    refuses (e.g. a fiducial breaking a rule) is not saved: the editor says
    why and offers Discard.
-7. **Mark ready.** A case stays a draft until then, and a case without a key
-   or with a problem can't be marked ready. Runs leave draft cases out
-   unless given `--drafts`, so results come only from checked cases.
+7. **Mark ready** (or R). A case stays a draft until then, and a case without
+   a key or with a problem can't be marked ready. A key prefilled from the run
+   and left to do is confirmed by Mark ready as it stands, so a right prefill
+   needs no edit. Runs leave draft cases out unless given `--drafts`, so
+   results come only from checked cases.
 8. **Pin them in a set** for results you will compare or publish: on the
    case, Sets (N) > New set (e.g. `paper-v1`) and tick it, or
    `python -m fibsem.ai.evals sets new paper-v1` and
    `sets add paper-v1 <case id>...`. New sets go in the listed folder named
    `sets` (or `--in <folder>`). A set keeps each case's key as it was when
-   it joined; a case whose key changes later is marked "key changed", and
-   the set won't run until it is pinned again (Pin today's key, on the Sets
-   tab) or taken out. The Sets tab lists every set and its cases.
+   it was pinned: a ready case is pinned when it joins, and a draft joins
+   unpinned and is pinned when it is marked ready, so a set can be made
+   before its cases are keyed. A case whose key changes later is marked "key
+   changed", and the set won't run until every case is ready and pinned
+   (Pin today's key, on the Sets tab) or taken out. The Sets tab lists every
+   set and its cases.
 9. **Run them** (see Eval), a set with `--set paper-v1`, and review the
    results under Runs, with the runs folder added under Folders too.
 
@@ -159,8 +164,9 @@ Ask a coding agent for the case, naming the decision: "a site-placement case
 from Lamella-03 of this experiment". It reads the experiment folder (and the
 session folder, when there is one) and writes a case with `status: draft`.
 With no answer to key it from, the key is left to do (`key: {status: "todo:
-..."}`) and the person marks it on the Cases page; saving it there keys the
-case, and a case without a key can't be marked ready.
+..."}`) and the person marks it on the Cases page; saving it there, or
+marking the case ready with the prefilled answer as it stands, keys the case.
+A case without a key can't be marked ready.
 
 `python -m fibsem.ai.evals from-run` does this for the four tasks below,
 by the rules in this section (`fibsem/ai/evals/real/`):
@@ -188,7 +194,7 @@ hand.
 | grid-selection-static | the grid overview the agent picked sites on, its full-size tiles in `experiment/overview/` when it was tiled, its `pixel_size_um`, and on a FIB overview `foreshortening` (how much shorter the film looks up the image than across) | a person marks every good cell, and only good cells: a pick within `tolerance_um` (30 µm by default, on the film) of one is right, a pick on a second-tier cell (alt-click on the Cases page: worth milling if there were time) is left out of the count, any other pick is wrong; it passes with at least one right pick and no more wrong than right |
 | site-placement-static | the FIB image Setup decided on: the `image` of the last `proposal_decided` event for that lamella's Setup with a `decided.poi` (kind `point_of_interest`, or `site_placement` in newer runs), else its last `ref_<task>_*_ib.tif` before milling (the POI is then not projected onto it: the key is marked by hand); a task config saved as `experiment/task-config.yaml` (inputs `task_config`) holding the protocol's Rough Milling and Mill Fiducial with the lamella's pattern sizes as they were at the decision (its edits replayed) and the protocol's pattern points, never the lamella's final config, whose points give the placement away; the other lamellae whose milling reaches the image as `inputs.neighbours_px` (`site_placement.make.neighbours_on_image`), leaving out any made after the decision | the site-placement answer: Accept keeps the agent's centre (`target_px`), Reject's mark gives where it should go; a Reject meaning the site shouldn't be milled, or the agent's own reject accepted, keys `reject: true` (no `target_px`), which only a reject answer passes, and an agent that rejects a site the key places on misses; the agent's lamella passes within `tolerance_um` (2 µm by default), its fiducial by rules (inside the image, clear of its own and its neighbours' milling) |
 | milling-polishing-static | each pass's SEM and FIB images, in order | the milling-polishing answer and the `site-outcome`: the pass it should have stopped after; a stop on that pass is right, before it fails as early, after it as late; a run that stopped too soon keys `no_stop: true` (no pass here is right) |
-| site-coincidence-static | an SEM and FIB image pair taken from one stage position, before coincidence was corrected (e.g. Setup's first `ref_*_eb.tif` / `ref_*_ib.tif`), with both pixel sizes and the milling angle; a pair from another tilt (a site check before Setup) takes a case `brief:` that gives its tilt | a person marks, on the FIB image, the feature at the SEM image's centre (`target_px`); the answer hits within `tolerance_um` (5 µm by default) |
+| site-coincidence-static | an SEM and FIB image pair taken from one stage position, before coincidence was corrected (e.g. Setup's first `ref_*_eb.tif` / `ref_*_ib.tif`), with both pixel sizes and the milling angle; a pair from another tilt (a site check before Setup) takes a case `brief:` that gives its tilt | a person marks, on the FIB image, the feature at the SEM image's centre (`target_px`); the answer hits within `tolerance_um` (5 µm by default); `axis: y` (or `x`) scores that axis only, for a mark sure in y but clicked anywhere along the feature in x |
 
 Runs from before 2 Dec 2026 name their review items as their playbook did
 then (`site-selection`, `site-coverage`, `site-setup`, `target`, `polishing`);

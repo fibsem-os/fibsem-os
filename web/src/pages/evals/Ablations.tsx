@@ -58,8 +58,13 @@ interface Options {
   about: Record<string, string>;
   // each session setting as the playbook loads it; absent is the default
   now: Record<string, unknown>;
-  session: { mode: string[]; knowledge: string[]; numbers: string[] };
+  session: { mode: string[]; knowledge: string[]; fibsem_tools: string[]; numbers: string[] };
 }
+
+// the session settings picked from a list
+const CHOICES = ["mode", "knowledge", "fibsem_tools"] as const;
+type Choice = (typeof CHOICES)[number];
+const isChoice = (name: string): name is Choice => (CHOICES as readonly string[]).includes(name);
 
 // a whole part left out, one entry of a part, or a session setting
 type Change =
@@ -590,7 +595,7 @@ function ChangeRow({
   options?: Options;
   set: (next: Change | null) => void;
 }) {
-  const choices = c.kind === "set" && (c.name === "mode" || c.name === "knowledge") ? options?.session[c.name] : null;
+  const choices = c.kind === "set" && isChoice(c.name) ? options?.session[c.name] : null;
   return (
     <li className={ROW}>
       <span className="w-36 shrink-0 whitespace-nowrap text-muted-foreground">
@@ -683,7 +688,7 @@ function AddChange({ options, have, apply }: { options: Options; have: Change[];
       ...next.filter((c) => !(c.kind === "set" && c.name === name)),
       ...(v === "" ? [] : [{ kind: "set" as const, name, value: v }]),
     ]);
-  const settings = ["mode", "knowledge", ...options.session.numbers];
+  const settings = [...CHOICES, ...options.session.numbers];
   return (
     <>
       <Button
@@ -738,7 +743,7 @@ function AddChange({ options, have, apply }: { options: Options; have: Change[];
               </Column>
               <Column title="Session settings" hint="Empty keeps the playbook's own">
                 {settings.map((name) => {
-                  const choices = name === "mode" || name === "knowledge" ? options.session[name] : null;
+                  const choices = isChoice(name) ? options.session[name] : null;
                   return (
                     <label
                       key={name}

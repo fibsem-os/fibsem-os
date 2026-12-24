@@ -368,6 +368,12 @@ def _add_record_parsers(sub) -> None:
     )
     rescore.add_argument("out", type=Path, help="a run folder, or a folder of them")
     rescore.add_argument("--cases", type=Path, default=None, help="the cases folder")
+    rescore.add_argument(
+        "--write",
+        action="store_true",
+        help="write the scores on today's keys into each result.json (the "
+        "scores it had are kept under rescored)",
+    )
     serve = sub.add_parser(
         "serve",
         help="the evals page on this computer: each case, to view and edit "
@@ -397,8 +403,9 @@ def _add_sets_parser(sub) -> None:
     sets = sub.add_parser(
         "sets",
         help="pinned case sets (NAME.set.yaml in a listed folder): list them, "
-        "make one, add ready cases (with their keys as they are) or take "
-        "cases out; run --set NAME runs exactly a set",
+        "make one, add cases (a ready case's key pinned as it is, a draft's "
+        "when it is marked ready) or take cases out; run --set NAME runs "
+        "exactly a set",
     )
     sets.add_argument("action", choices=["list", "new", "add", "remove"])
     sets.add_argument("name", nargs="?", help="the set")
@@ -484,14 +491,7 @@ def _records(args) -> int:
         return _sets(args)
 
     if args.command == "rescore":
-        changed = runlog.rescore(args.out, args.cases)
-        for one in changed:
-            print(
-                f"{one['case']} r{one['repeat']} [{one['setup']}]: "
-                f"{', '.join(one['then'])} -> {', '.join(one['now'])}"
-            )
-        print(f"{len(changed)} results score differently on the keys as they are now.")
-        return 0
+        return _rescore(args)
 
     try:
         folder = labruns.import_run(
@@ -507,12 +507,13 @@ def _records(args) -> int:
 def _start_record(args, config, keyed) -> None:
     """The run's run.json, with its one setup."""
     knowledge = config.knowledge or paths.state_root() / "knowledge"
+    config.version = code_version(knowledge)
     setup = _setup(
         config.model or "default",
         config,
         config.ablation,
         config.ablation.playbook if config.ablation else config.playbook,
-        code_version(knowledge),
+        config.version,
     )
     runlog.start(
         args.out, "run", args.label, [setup], keyed, args.repeats, args.chosen_set
@@ -545,12 +546,17 @@ def _chosen(args) -> Optional[List[Case]]:
     if args.set:
         try:
             case_set = casesets.find(folders.Folders().all(), args.set)
-            cases = casesets.choose(case_set, cases)
+            left = [] if args.drafts else casesets.drafts_in(case_set, cases)
+            cases = casesets.choose(case_set, cases, drafts=args.drafts)
         except casesets.SetError as e:
             print(f"error: {e}")
             return None
         args.chosen_set = {"name": case_set.name, "path": str(case_set.path)}
         print(f"The set {case_set.name}: {len(cases)} cases")
+        if left:
+            print(
+                f"Leaving out {len(left)} cases not yet ready (--drafts runs them too)"
+            )
     else:
         drafts = [c for c in cases if c.data.get("status") == "draft"]
         if drafts and not args.drafts:
@@ -562,6 +568,29 @@ def _chosen(args) -> Optional[List[Case]]:
         print(f"Cases with problems (python -m fibsem.ai.evals check): {names}")
         return None
     return cases
+
+
+def _runnable(cases: List[Case], drafts: bool) -> List[Case]:
+    """The keyed cases; with *drafts*, the drafts with no key yet too."""
+    return [
+        c
+        for c in cases
+        if c.status == "keyed"
+        or (drafts and c.status == "unkeyed" and c.data.get("status") == "draft")
+    ]
+
+
+def _rescore(args) -> int:
+    changed = runlog.rescore(args.out, args.cases, write=args.write)
+    for one in changed:
+        print(
+            f"{one['case']} r{one['repeat']} [{one['setup']}]: "
+            f"{', '.join(one['then'])} -> {', '.join(one['now'])}"
+        )
+    print(f"{len(changed)} results score differently on the keys as they are now.")
+    if args.write:
+        print("Wrote the scores on today's keys into their result.json.")
+    return 0
 
 
 def serve_main(argv=None) -> int:
@@ -668,7 +697,7 @@ def main(argv=None) -> int:
     if args.agent:
         # Windows paths keep their backslashes.
         config.agent_command = shlex.split(args.agent, posix=os.name != "nt")
-    keyed = [c for c in cases if c.status == "keyed"]
+    keyed = _runnable(cases, args.drafts)
 
     def said(result):
         results = ", ".join(s["result"] for s in result["scores"])
@@ -857,7 +886,7 @@ def _matrix(args, config, keyed, said) -> int:
         print(f"error: no playbook {', '.join(missing)}")
         return 1
     knowledge = config.knowledge or paths.state_root() / "knowledge"
-    version = code_version(knowledge)
+    version = config.version = code_version(knowledge)
     if version.get("changed") and not args.allow_changes:
         print(
             "error: the checkout has uncommitted changes, so the cells might "

@@ -69,6 +69,10 @@ def test_a_plain_run_writes_the_chain_unchanged_and_keeps_it_flat_too(
         ),
         ({"set": {"session": {"mode": "code"}}}, lambda p: p.session.mode == "code"),
         (
+            {"set": {"session": {"mode": "code", "fibsem_tools": "files"}}},
+            lambda p: p.session.fibsem_tools == "files",
+        ),
+        (
             {"remove": {"agents": [VERIFIER]}},
             lambda p: (
                 VERIFIER not in p.all_agents()
@@ -265,6 +269,8 @@ def test_the_tab_routes_list_read_offer_and_save(tmp_path, checkout):
     assert "agents" in offered["fields"] and VERIFIER in offered["holds"]["agents"]
     assert "site" in offered["holds"]["reminders"]
     assert offered["now"]["mode"] == "files" and offered["now"]["knowledge"] == "on"
+    assert offered["now"]["fibsem_tools"] == "all"
+    assert offered["session"]["fibsem_tools"] == ["all", "files"]
 
     saved = client.post(
         "/evals/ablations/save",

@@ -15,8 +15,9 @@ from fibsem.ai.evals.core.visual import (
     _figure,
     _input,
     _legend,
-    _read_image,
+    _read_shown,
     _show,
+    displayed,
 )
 from fibsem.ai.evals.tasks.base import EvalTask, Run, Sim
 
@@ -162,9 +163,11 @@ def pattern_picture(
 ) -> Image.Image:
     """*image* (2D) as an 8-bit picture with the protocol's patterns drawn for
     a lamella at x, y px, its fiducial where the protocol starts it, and each
-    neighbour's patterns: what Setup shows before it is placed."""
+    neighbour's patterns: what Setup shows before it is placed. The image is
+    filtered as the app's image views show it."""
     from PIL import ImageDraw
 
+    image = displayed(image)
     lo, hi = np.percentile(image, (1, 99))
     grey = (np.clip((image - lo) / max(hi - lo, 1e-9), 0, 1) * 255).astype(np.uint8)
     picture = Image.fromarray(grey).convert("RGB")
@@ -271,7 +274,7 @@ def score_setup_placement(
 def draw_setup_placement(case: Case, runs: List[Run]):
     """The FIB image with the key's mark and its tolerance, and each repeat's lamella centre as an x (its
     fiducial as a +)."""
-    image = _read_image(_input(case, "fib_image"))
+    image = _read_shown(_input(case, "fib_image"))
     fig, ax = _figure(10, 7)
     h, w = image.shape
     _show(ax, image, extent=(0, w, h, 0))

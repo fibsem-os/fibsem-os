@@ -6,9 +6,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional
 
-import yaml
-
 from fibsem.ai.evals import tasks
+from fibsem.ai.evals.core import scan
 
 FORMAT = 0
 FILE = "case.yaml"
@@ -96,15 +95,16 @@ class CaseCheck:
 def load_case(path: Path) -> Case:
     path = Path(path)
     folder = path.parent if path.name == FILE else path
-    with open(folder / FILE) as f:
-        data = yaml.safe_load(f) or {}
-    return Case(path=folder, data=data)
+    return Case(path=folder, data=scan.read_yaml(folder / FILE) or {})
 
 
 def find_cases(root: Path) -> Iterator[Case]:
     """Every case under ``root``, in path order."""
-    for path in sorted(Path(root).rglob(FILE)):
-        yield load_case(path)
+    for path in scan.found(Path(root)).cases:
+        try:
+            yield load_case(path)
+        except FileNotFoundError:
+            continue  # removed since the folder was walked
 
 
 def _input_paths(value: Any) -> Iterator[str]:

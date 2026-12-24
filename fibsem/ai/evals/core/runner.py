@@ -90,6 +90,9 @@ class RunConfig:
     ablation: Optional[ablations.Ablation] = None
     # The knowledge each run starts from; the lab's own when None.
     knowledge: Optional[Path] = None
+    # The checkout as the batch launched (`code_version`): every run of one
+    # batch records its commit; None reads the checkout at each run.
+    version: Optional[Dict[str, Any]] = None
     agent_command: List[str] = field(default_factory=lambda: agent_command())
     server_command: List[str] = field(default_factory=lambda: server_command())
 
@@ -341,9 +344,26 @@ def agent_run(
     return command
 
 
+def refuse_tools_off(case: Case, config: RunConfig) -> None:
+    """Refuse an interactive case on an ablation that takes the fibsem tools
+    away (``fibsem_tools: files``): it works the microscope through them."""
+    if config.ablation is None or not case.data.get("sim_run"):
+        return
+    try:
+        tools = ablations.check(config.ablation, checkout())["fibsem_tools"]
+    except ablations.AblationError as error:
+        raise RunnerError(str(error)) from None
+    if tools != "all":
+        raise RunnerError(
+            f"{case.id} is an interactive case: this ablation has fibsem_tools "
+            f"{tools}, for static cases only."
+        )
+
+
 def run_case(case: Case, repeat: int, config: RunConfig) -> Dict[str, Any]:
     """One run of the agent on *case*; its result, also saved in the run's
     folder."""
+    refuse_tools_off(case, config)
     folder = run_dir(config, case, repeat)
     if folder.exists():
         raise RunnerError(f"{folder} exists: give another --out, or remove it.")
@@ -418,7 +438,14 @@ def run_case(case: Case, repeat: int, config: RunConfig) -> Dict[str, Any]:
 
         session_id = str(uuid.uuid4())
         command = agent_run(case, config, session_id, home, folder, result)
-        result["version"] = code_version(home / "knowledge")
+        result["version"] = stamped(config.version, code_version(home / "knowledge"))
+        if "moved" in result["version"]:
+            log.warning(
+                "%s r%d: the checkout changed since the batch launched: %s",
+                case.id,
+                repeat,
+                result["version"]["moved"],
+            )
         with open(folder / "agent.log", "w") as agent_log:
             # The agent finds its own run's server, not this PC's.
             agent_env = {
@@ -585,12 +612,13 @@ def run_cases(
     on_result: Optional[Callable[[Dict[str, Any]], None]] = None,
     on_start: Optional[Callable[[Case, int], None]] = None,
 ) -> List[Dict[str, Any]]:
-    """Every keyed case, *config.repeats* times each, *config.jobs* at a
-    time; the results in the order they finish. *on_start* hears of each
+    """Every case but a parked one, *config.repeats* times each, *config.jobs*
+    at a time; the results in the order they finish. A case with no key yet
+    (a draft) is scored invalid until it has one. *on_start* hears of each
     run as it starts: its case and repeat."""
     runs = []
     for case in cases:
-        if case.status != "keyed":
+        if case.status == "parked":
             log.info("Skipping %s: %s", case.id, case.status)
             continue
         for repeat in range(1, config.repeats + 1):
@@ -671,6 +699,24 @@ def _digest(root: Path, only: Sequence[str] = ()) -> Optional[str]:
         sha.update(path.relative_to(root).as_posix().encode())
         sha.update(path.read_bytes())
     return sha.hexdigest()[:12]
+
+
+def stamped(launch: Optional[Dict[str, Any]], now: Dict[str, Any]) -> Dict[str, Any]:
+    """A run's version: the commit and changed files of the checkout as its
+    batch launched (*launch*), so a branch checked out part way through doesn't
+    split one batch's runs by commit. A run still builds its playbook and loads
+    fibsem from the checkout as it starts (*now*), so when that has moved since,
+    ``moved`` says to what."""
+    if not launch:
+        return now
+    found = {**now, **{k: launch.get(k) for k in GIT_KEYS}}
+    if any(now.get(k) != launch.get(k) for k in GIT_KEYS):
+        found["moved"] = {k: now.get(k) for k in GIT_KEYS}
+    return found
+
+
+# What `code_version` reads from git, as against the hashes of files it reads.
+GIT_KEYS = ("commit", "changed")
 
 
 def code_version(knowledge: Path) -> Dict[str, Any]:

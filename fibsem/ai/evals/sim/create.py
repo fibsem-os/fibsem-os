@@ -43,6 +43,7 @@ from fibsem.ai.evals.tasks.site_placement import task as placement_task
 from fibsem.ai.evals.tasks.site_placement.make import _FibMap
 from fibsem.geometry.saved_images import stage_projector
 from fibsem.image_format import read_metadata_dict
+from fibsem.imaging.marks import DRAWN
 from fibsem.structures.settings import BeamType, FibsemStagePosition, Point
 
 log = logging.getLogger(__name__)
@@ -53,6 +54,18 @@ POLISH_FROM = 1.5e-6  # m, planned gap
 ALIGNMENT = "alignment_reference"
 INSTRUMENT = "Demo (simulator), Arctis"
 SAMPLE = "simulated rpe cells on a holey film"
+
+
+# Folders of pictures drawn over saved images (an agent's or a person's
+# marks, the app's markers): never a case's input, as they can hold the answer.
+MARK_FOLDERS = (DRAWN, "markers")
+
+
+def copy_tiles(tiles: Path, into: Path) -> None:
+    """A tiled overview's own tiles into *into*, without the marks drawn on them."""
+    shutil.copytree(
+        tiles, into, ignore=shutil.ignore_patterns(*MARK_FOLDERS), dirs_exist_ok=True
+    )
 
 
 class CreateError(ValueError):
@@ -222,7 +235,7 @@ def grid_selection(
     tiles = source.with_suffix("")
     if tiles.is_dir():
         # the tiled overview's own tiles, full size, beside the stitched one
-        shutil.copytree(tiles, folder / "experiment" / "overview", dirs_exist_ok=True)
+        copy_tiles(tiles, folder / "experiment" / "overview")
     seed = (case.data.get("source") or {}).get("simulator", {}).get("seed")
     return _write(
         folder,

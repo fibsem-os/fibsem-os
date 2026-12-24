@@ -1,5 +1,5 @@
-"""Pinned case sets: made, filled with ready cases, refused when a key moved,
-and run exactly."""
+"""Pinned case sets: made, filled with ready cases and drafts, pinned when a
+draft is marked ready, refused when a key moved, and run exactly."""
 
 import pytest
 import yaml
@@ -46,8 +46,6 @@ def test_a_set_takes_ready_cases_and_pins_their_keys(evals):
     paper = casesets.create(roots, sets, "paper-v1")
     assert paper.path == sets / "paper-v1.set.yaml"
     casesets.add(paper, casebook.find(roots, "a"))
-    with pytest.raises(casesets.SetError, match="not ready"):
-        casesets.add(paper, casebook.find(roots, "c"))
     with pytest.raises(casesets.SetError, match="already"):
         casesets.create(roots, sets, "paper-v1")
     found = casesets.find(roots, "paper-v1")
@@ -72,7 +70,6 @@ def test_run_set_runs_exactly_the_set(evals, tmp_path, monkeypatch):
     cases, sets = evals
     assert main(["sets", "new", "paper-v1", "--in", str(sets)]) == 0
     assert main(["sets", "add", "paper-v1", "b"]) == 0
-    assert main(["sets", "add", "paper-v1", "c"]) == 2  # a draft can't join
     seen = []
 
     def run_cases(chosen, config, on_result):
@@ -94,7 +91,6 @@ def test_the_routes(evals):
     assert made.status_code == 200 and made.json()["sets"][0]["name"] == "s1"
     added = client.post("/evals/sets/s1/add", json={"case": "a"}).json()
     assert added["sets"][0]["cases"] == [{"id": "a", "problem": ""}]
-    assert client.post("/evals/sets/s1/add", json={"case": "c"}).status_code == 409
     gone = client.post("/evals/sets/s1/remove", json={"case": "a"}).json()
     assert gone["sets"][0]["cases"] == []
     assert client.post("/evals/sets/nope/add", json={"case": "a"}).status_code == 409
@@ -107,3 +103,66 @@ def test_a_new_set_without_a_folder_makes_the_sets_folder(evals):
     made = client.post("/evals/sets/new", json={"name": "s2"})
     assert made.status_code == 200
     assert (cases.parent / "sets" / "s2.set.yaml").is_file()
+
+
+def test_a_draft_joins_unpinned_and_is_pinned_when_marked_ready(evals):
+    """A draft in a set holds the set back as not ready, then not pinned when
+    made ready by hand, and marking it ready on the cases page pins its key."""
+    cases, sets = evals
+    roots = [cases, sets]
+    paper = casesets.create(roots, sets, "paper-v1")
+    casesets.add(paper, casebook.find(roots, "c"))
+    casesets.add(paper, casebook.find(roots, "a"))
+    assert paper.cases[0] == {"id": "c", "key_hash": ""}
+
+    def problems():
+        found = casesets.find(roots, "paper-v1")
+        return {
+            r["id"]: r["problem"]
+            for r in casesets.state(found, list(find_cases(cases)))
+        }
+
+    assert problems() == {"c": "not ready", "a": ""}
+    # a set runs its ready cases, the draft left out
+    chosen = casesets.choose(casesets.find(roots, "paper-v1"), list(find_cases(cases)))
+    assert [c.id for c in chosen] == ["a"]
+
+    draft = cases / "milling-polishing-static" / "c" / "case.yaml"
+    data = yaml.safe_load(draft.read_text())
+    draft.write_text(yaml.safe_dump({**data, "status": "ready"}, sort_keys=False))
+    assert problems() == {"c": "not pinned", "a": ""}
+    draft.write_text(yaml.safe_dump(data, sort_keys=False))
+
+    client = TestClient(build_app(None, None))
+    ready = client.post("/evals/cases/c/status", json={"status": "ready", "by": "t"})
+    assert ready.status_code == 200
+    assert problems() == {"c": "", "a": ""}
+    assert [
+        c.id
+        for c in casesets.choose(
+            casesets.find(roots, "paper-v1"), list(find_cases(cases))
+        )
+    ] == ["a", "c"]
+
+
+def test_a_set_runs_its_ready_cases_and_its_drafts_only_when_asked(evals):
+    cases, sets = evals
+    roots = [cases, sets]
+    paper = casesets.create(roots, sets, "paper-v1")
+    casesets.add(paper, casebook.find(roots, "c"))
+    casesets.add(paper, casebook.find(roots, "a"))
+    found, all_cases = casesets.find(roots, "paper-v1"), list(find_cases(cases))
+    assert [c.id for c in casesets.choose(found, all_cases)] == ["a"]
+    assert casesets.drafts_in(found, all_cases) == ["c"]
+    chosen = casesets.choose(found, all_cases, drafts=True)
+    assert sorted(c.id for c in chosen) == ["a", "c"]
+
+
+def test_a_case_with_no_key_yet_scores_invalid_not_a_crash(evals):
+    from fibsem.ai.evals.core.scoring import score_case
+
+    cases, _ = evals
+    case = load_case(cases / "milling-polishing-static" / "c")
+    case.data["key"] = {"status": "todo"}
+    [score] = score_case(case, {"stop_after": "P01"})
+    assert (score.result, score.details) == ("invalid", {"error": "no key yet"})

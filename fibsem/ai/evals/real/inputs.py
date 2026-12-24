@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from fibsem.ai.evals.real.record import POLISHING, SETUP, RunRecord, event_time
+from fibsem.ai.evals.sim.create import MARK_FOLDERS
 
 POI_KINDS = ("point_of_interest", "site_placement")
 # A polishing check image: pass N, after it, SEM or FIB at a field of view (um).
@@ -133,7 +134,7 @@ def grid_overviews(run: RunRecord) -> Dict[str, Path]:
         [*grids.glob("*/*overview*.tif"), *grids.glob("*/*/*overview*.tif")]
     ):
         rel = path.relative_to(grids).parts
-        if "thumbnail" in path.name or rel[1] in ("markers", "drawn"):
+        if "thumbnail" in path.name or rel[1] in MARK_FOLDERS:
             continue
         if rel[0] not in found or path.stat().st_mtime < found[rel[0]].stat().st_mtime:
             found[rel[0]] = path

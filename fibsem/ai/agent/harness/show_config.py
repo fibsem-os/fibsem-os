@@ -10,7 +10,12 @@ from fibsem.ai.agent import (
     instruments,
     playbooks,
 )
-from fibsem.ai.agent.harness.options import granted_tools, mcp_names, used_servers
+from fibsem.ai.agent.harness.options import (
+    granted_tools,
+    mcp_names,
+    taken_away,
+    used_servers,
+)
 from fibsem.ai.agent.harness.prompts import Loaded, session_names, system_prompt
 from fibsem.ai.agent.harness.settings import (
     BUILT_IN_TOOLS,
@@ -54,6 +59,7 @@ def show_config(
         tools = BUILT_IN_TOOLS + given
         allowed = granted + code_mode.allowed_tools(work, code, grants)
         denied = [tool for tool in DENIED_TOOLS if tool not in given]
+    denied = denied + taken_away(playbook)
     config = {
         "level": playbook.session.level,
         "description": playbook.description,

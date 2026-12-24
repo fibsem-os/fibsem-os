@@ -11,6 +11,8 @@ export interface CaseRow {
   ref: string;
   /** The cases folder it is in. */
   root: string;
+  /** Its own folder, from the cases folder. */
+  folder: string;
   task: string;
   status: string;
   /** keyed, unkeyed (no key yet, or one left to do) or parked. */
@@ -18,6 +20,8 @@ export interface CaseRow {
   problems: number;
   experiment: string;
   item: string;
+  instrument: string;
+  sample: string;
 }
 
 export interface Picture {
@@ -81,6 +85,7 @@ export type Editor =
       picture: Picture | null;
       target_px: { x: number; y: number } | null;
       tolerance_um: number;
+      axis?: "x" | "y" | null;
       pixel_size_um: number | null;
     }
   | { kind: "view"; picture: Picture | null };
@@ -147,4 +152,6 @@ export const SECOND = SEMANTIC_WARNING_COLOR;
 
 export const casePath = (id: string) => `/evals/cases/${enc(id)}`;
 
-export const imageUrl = (id: string, path: string) => `${casePath(id)}/image.png?path=${enc(path)}`;
+// width: the most px across the page needs (a thumbnail), else the server's largest.
+export const imageUrl = (id: string, path: string, width?: number) =>
+  `${casePath(id)}/image.png?path=${enc(path)}${width ? `&width=${width}` : ""}`;

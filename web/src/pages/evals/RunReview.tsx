@@ -4,7 +4,8 @@ import { type ReactNode, useState } from "react";
 import { Prose } from "@/lib/markdown";
 import { cn } from "@/lib/utils";
 import { duration, when } from "@/lib/format";
-import { call, enc, Filter } from "@/pages/evals/ui";
+import { call, enc, Filter, SearchBox } from "@/pages/evals/ui";
+import { Running, useLaunches } from "@/pages/evals/NewRun";
 import { CHART_1_COLOR, CHART_2_COLOR, CHART_3_COLOR } from "@/lib/tokens";
 import { Tabs } from "@/components/ui/tabs";
 
@@ -14,6 +15,7 @@ import { Tabs } from "@/components/ui/tabs";
 
 interface RunDetail {
   id: string;
+  folder: string;
   label: string;
   started: string | null;
   setups: string[];
@@ -130,9 +132,13 @@ export function RunReview({
   back: () => void;
 }) {
   const [place, setPlace] = useState<Place>(caseId ? { at: "case", id: caseId } : { at: "run" });
+  const launches = useLaunches();
   const detail = useQuery({
     queryKey: ["evals-result", run],
     queryFn: () => call<RunDetail>(base(run)),
+    // a run still going fills in as its repeats finish
+    refetchInterval: (q) =>
+      (launches.data?.running ?? []).some((r) => r.name === q.state.data?.folder) ? 15000 : false,
   });
   // From Compare a case shows every compared run; from the run, the run's.
   const others = caseId ? also : [];
@@ -220,6 +226,17 @@ function Dots({ results }: { results: string[] }) {
   );
 }
 
+// The run page's Show filter: the cases with a repeat that missed (fail,
+// early, late), one that couldn't be scored, answers the key can't call, or a
+// setup with no repeat yet.
+type Row = RunDetail["cases"][number];
+const SHOW: Record<string, (c: Row) => boolean> = {
+  "has a miss": (c) => c.cells.some((cell) => cell.some((r) => r !== "pass" && r !== "invalid")),
+  "has an invalid": (c) => c.cells.some((cell) => cell.includes("invalid")),
+  "check key": (c) => c.flag,
+  "not run yet": (c) => c.cells.some((cell) => !cell.length),
+};
+
 const passes = (results: string[]) => `${results.filter((r) => r === "pass").length}/${results.length}`;
 
 function Loading({ query }: { query: { isError: boolean; error: unknown } }) {
@@ -232,12 +249,17 @@ const TD = "border-t border-border px-3 py-2 align-middle";
 
 function RunPage({ detail, nav }: { detail: { data?: RunDetail; isError: boolean; error: unknown }; nav: Nav }) {
   const [task, setTask] = useState("");
+  const [text, setText] = useState("");
+  const [show, setShow] = useState("");
   if (!detail.data) return <Loading query={detail} />;
   const d = detail.data;
   const run = nav.run;
   const tasks = [...new Set(d.cases.map((c) => c.task))];
-  const shown = d.cases.filter((c) => !task || c.task === task);
-  const total = (n: number) => passes(d.cases.flatMap((c) => c.cells[n] ?? []));
+  const needle = text.trim().toLowerCase();
+  const shown = d.cases.filter(
+    (c) => (!task || c.task === task) && (!needle || c.id.toLowerCase().includes(needle)) && (!show || SHOW[show](c)),
+  );
+  const total = (n: number) => passes(shown.flatMap((c) => c.cells[n] ?? []));
   return (
     <div className="flex flex-col gap-3 p-4">
       <Crumbs
@@ -254,10 +276,16 @@ function RunPage({ detail, nav }: { detail: { data?: RunDetail; isError: boolean
             {d.cases.length} cases · ${d.cost_usd.toFixed(0)} · {duration(d.seconds)}
           </div>
         </div>
-        <span className="ml-auto">
+        <span className="ml-auto flex items-center gap-2">
+          <SearchBox value={text} set={setText} label="Search cases" className="w-48" />
           {tasks.length > 1 && <Filter label="Task" value={task} options={tasks} set={setTask} />}
+          <Filter label="Show" value={show} options={Object.keys(SHOW)} set={setShow} />
+          <span className="text-[12px] text-muted-foreground">
+            {shown.length} of {d.cases.length}
+          </span>
         </span>
       </div>
+      <Running only={d.folder} />
       <div className="overflow-x-auto rounded-md border border-border">
         <table className={TABLE}>
           <thead>
@@ -268,6 +296,7 @@ function RunPage({ detail, nav }: { detail: { data?: RunDetail; isError: boolean
                   <span className="flex items-center gap-1.5">
                     <span className="inline-block size-2.5 rounded-full" style={{ background: setupColour(n) }} />
                     {s}
+                    <span className="font-normal tabular-nums text-muted-foreground/70">{total(n)}</span>
                   </span>
                 </th>
               ))}
@@ -293,15 +322,6 @@ function RunPage({ detail, nav }: { detail: { data?: RunDetail; isError: boolean
                 <td className={TD}>{c.flag && <KeyFlag task={c.task} id={c.id} run={run} />}</td>
               </tr>
             ))}
-            <tr>
-              <td className={cn(TD, "font-semibold")}>All</td>
-              {d.setups.map((s, n) => (
-                <td key={s} className={cn(TD, "font-semibold")}>
-                  {total(n)}
-                </td>
-              ))}
-              <td className={TD} />
-            </tr>
           </tbody>
         </table>
       </div>

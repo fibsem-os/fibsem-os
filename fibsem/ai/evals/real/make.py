@@ -24,6 +24,7 @@ from fibsem.ai.evals.real.record import (
     event_time,
     seconds,
 )
+from fibsem.ai.evals.sim.create import copy_tiles
 from fibsem.ai.evals.tasks.site_coincidence import task as ct
 from fibsem.ai.evals.tasks.site_placement import make as pm
 from fibsem.ai.evals.tasks.site_placement import task as pt
@@ -436,7 +437,7 @@ def make_grid(
     folder = _new(out, "grid-selection-static", f"{case_date(run)}-{name}")
     shutil.copy2(image, folder / "experiment" / "overview.tif")
     if image.with_suffix("").is_dir():
-        shutil.copytree(image.with_suffix(""), folder / "experiment" / "overview")
+        copy_tiles(image.with_suffix(""), folder / "experiment" / "overview")
     case: Dict[str, Any] = {
         "id": f"{case_date(run)}-{name}-grid-selection-static",
         "task": "grid-selection-static",

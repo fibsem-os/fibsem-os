@@ -137,6 +137,24 @@ def test_code_mode_runs_the_agent_with_code_in_its_work_folder(
     assert (run / result["ablation"]["file"]).read_text() == path.read_text()
 
 
+def test_an_ablation_with_only_the_file_tools_runs_static_cases_only(
+    home, case, tmp_path, monkeypatch
+):
+    monkeypatch.setenv("EVAL_FAKE_ANSWER", json.dumps(STOP_AT_P3))
+    path = tmp_path / f"code-only{ablations.SUFFIX}"
+    path.write_text(
+        "playbook: fibsem-agent\nset: {session: {mode: code, fibsem_tools: files}}\n"
+    )
+    only = ablations.load(path)
+    result = run_case(case, 1, config(tmp_path, timeout_s=20, ablation=only))
+    assert result["status"] == "answered"
+    assert result["ablation"]["fibsem_tools"] == "files"
+    # an interactive case works the microscope through the tools: refused
+    case.data["sim_run"] = {"scene": "x"}
+    with pytest.raises(runner.RunnerError, match="static cases only"):
+        run_case(case, 2, config(tmp_path, timeout_s=20, ablation=only))
+
+
 def test_run_stops_an_agent_that_never_answers(home, case, tmp_path, monkeypatch):
     monkeypatch.delenv("EVAL_FAKE_ANSWER", raising=False)
     result = run_case(case, 1, config(tmp_path, timeout_s=1))
@@ -200,10 +218,16 @@ def test_runs_beside_another_app_server_and_in_parallel(
     assert discovery.read_discovery_file()["url"] == "http://127.0.0.1:8001"
 
 
-def test_repeats_and_skips_unkeyed(home, case, tmp_path, monkeypatch):
+def test_repeats_skips_parked_and_scores_unkeyed_invalid(
+    home, case, tmp_path, monkeypatch
+):
     monkeypatch.setenv("EVAL_FAKE_ANSWER", json.dumps(STOP_AT_P3))
+    case.data["key"] = {"status": "parked: odd image"}
+    assert run_cases([case], config(tmp_path / "parked", timeout_s=20)) == []
     case.data["key"] = {"status": "TODO"}
-    assert run_cases([case], config(tmp_path, timeout_s=20)) == []
+    (result,) = run_cases([case], config(tmp_path / "todo", timeout_s=20))
+    assert result["scores"][0]["result"] == "invalid"
+    assert result["scores"][0]["details"] == {"error": "no key yet"}
     case.data["key"] = {"stop_after": "p2"}
     cfg = config(tmp_path, timeout_s=20)
     cfg.repeats = 2
@@ -245,6 +269,28 @@ def test_cli_run_and_report(home, case, tmp_path, monkeypatch, capsys):
     assert result["key_hash"] == runlog.key_hash(case)
     assert (out / "report.md").is_file()
     assert main(["report", str(out)]) == 0
+
+
+def test_a_draft_with_no_key_runs_only_with_drafts(
+    home, case, tmp_path, monkeypatch, capsys
+):
+    monkeypatch.setenv("EVAL_FAKE_ANSWER", json.dumps(STOP_AT_P3))
+    monkeypatch.setattr(
+        "fibsem.ai.evals.core.runner.server_command",
+        lambda: [sys.executable, FAKES, "server"],
+    )
+    monkeypatch.setattr(
+        "fibsem.ai.evals.core.runner.agent_command",
+        lambda: [sys.executable, FAKES, "agent"],
+    )
+    data = yaml.safe_load((case.path / "case.yaml").read_text())
+    data.update(status="draft", key={"status": "todo"})
+    (case.path / "case.yaml").write_text(yaml.safe_dump(data))
+    common = [str(case.path.parent), "--repeats", "1"]
+    assert main(["run", *common, "--out", str(tmp_path / "a")]) == 0
+    assert not (tmp_path / "a" / "polish" / "r1" / "result.json").exists()
+    assert main(["run", *common, "--drafts", "--out", str(tmp_path / "b")]) == 0
+    assert "polish r1: answered, invalid" in capsys.readouterr().out
 
 
 def test_a_file_shared_from_another_case_is_linked_in(case, tmp_path):
@@ -289,6 +335,28 @@ def test_a_run_records_what_it_ran_with(home, case, tmp_path, monkeypatch):
     out = tmp_path / "out"
     assert "Ran with:" in visual.compare_table([out])
     assert "(MIXED)" not in visual.compare_table([out])
+
+
+def test_a_run_keeps_the_commit_its_batch_launched_with(
+    home, case, tmp_path, monkeypatch
+):
+    monkeypatch.setenv("EVAL_FAKE_ANSWER", json.dumps(STOP_AT_P3))
+    launch = {"commit": "launched", "changed": []}
+    result = run_case(case, 1, config(tmp_path, timeout_s=20, version=launch))
+    version = result["version"]
+    assert version["commit"] == "launched" and len(version["skills"]) == 12
+    # The checkout here is at another commit, so the run says where it moved.
+    assert version["moved"]["commit"] != "launched"
+
+
+def test_a_run_says_moved_only_when_the_checkout_changed():
+    launch = {"commit": "a", "changed": [], "skills": "s1"}
+    same = runner.stamped(launch, {"commit": "a", "changed": [], "skills": "s2"})
+    assert same == {"commit": "a", "changed": [], "skills": "s2"}
+    moved = runner.stamped(launch, {"commit": "b", "changed": ["x.py"]})
+    assert moved["commit"] == "a" and moved["changed"] == []
+    assert moved["moved"] == {"commit": "b", "changed": ["x.py"]}
+    assert runner.stamped(None, {"commit": "b"}) == {"commit": "b"}
 
 
 def test_the_skills_hash_reads_only_the_agent_folders(tmp_path):
