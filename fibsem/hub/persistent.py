@@ -38,6 +38,7 @@ from fibsem.hub.agents import HUB_PLAYBOOK, HubAgents
 from fibsem.hub.history import AGENT as HISTORY_AGENT
 from fibsem.hub.history import HubHistory
 from fibsem.hub.hub import TOKENS_DIR
+from fibsem.hub.server import _setup_only
 from fibsem.server.auth import _bearer_token
 from fibsem.server.pairing import AGENT, OPERATOR
 from fibsem.workflows.actions import NOTE, note_record
@@ -359,8 +360,6 @@ def build_persistent_router(
     """The persistent agents' routes: anyone signed in lists them, wakes them
     and reads and changes their notes; making and removing one is done at
     this computer, or from an admin browser, as with the agents' other setup."""
-    from fibsem.hub.server import _setup_only
-
     router = APIRouter()
 
     def operator(request: HTTPConnection) -> str:
