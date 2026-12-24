@@ -20,6 +20,7 @@ from fibsem.applications.autolamella.simple.settings import (
     POLISH,
     phase_of_tasks,
 )
+from fibsem.util.files import write_atomic
 from fibsem.workflows.status import TaskStatus
 
 logger = logging.getLogger(__name__)
@@ -221,12 +222,8 @@ class Approvals:
         if not self._path:
             return
         data = {"approved": sorted(self.approved), "skipped": sorted(self.skipped)}
-        # Written beside and moved over, so a crash never leaves half a file.
-        partial = f"{self._path}.partial"
         try:
-            with open(partial, "w") as f:
-                json.dump(data, f, indent=2)
-            os.replace(partial, self._path)
+            write_atomic(self._path, json.dumps(data, indent=2))
         except Exception:  # noqa: BLE001 - the approval stands in memory
             logger.exception("could not write %s", self._path)
 

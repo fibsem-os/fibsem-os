@@ -41,7 +41,7 @@ from fibsem.structures.system import (
     REMOTE_KEY,
     read_device_entries,
 )
-from fibsem.util.files import write_atomic
+from fibsem.util.files import read_whole, write_atomic
 from fibsem.util.tunnels import TunnelDown, Tunnels, valid_destination
 
 logger = logging.getLogger(__name__)
@@ -437,7 +437,7 @@ def _write(path: Path, text: str) -> None:
 
 def _read(path: Path) -> str:
     try:
-        return path.read_text()
+        return read_whole(path)
     except OSError as error:
         raise EntryRefused(f"{path.name} can't be read: {error}") from None
 

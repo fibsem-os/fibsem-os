@@ -32,6 +32,7 @@ import yaml
 from fibsem import config, keystore
 from fibsem.ai.agent import extra_mcp
 from fibsem.gateway import hub_remote
+from fibsem.util.files import write_atomic
 
 __all__ = [
     "MAX_KEY_LENGTH",
@@ -258,9 +259,7 @@ def _write(file: Path, raw: Dict[str, Any]) -> None:
     if file.is_file():
         shutil.copyfile(file, file.with_name(file.name + ".bak"))
     text = yaml.safe_dump(raw, sort_keys=False, allow_unicode=True)
-    staged = file.with_name(file.name + ".new")
-    staged.write_text(text, encoding="utf-8")
-    os.replace(staged, file)
+    write_atomic(file, text)
 
 
 TEST_TIMEOUT_S = 20.0

@@ -15,6 +15,8 @@ from typing import Union
 
 import numpy as np
 
+from fibsem.util.files import replace_file
+
 THUMBNAIL_MAX_EDGE = 512
 
 
@@ -25,11 +27,11 @@ def write_thumbnail(
 ) -> str:
     """Write `data` (2-D grey or (H, W, 3) RGB) as a PNG no larger than `max_edge`.
 
-    Staged in the destination's directory and moved into place: `os.replace` is
-    atomic on POSIX and on Windows provided both are on one filesystem, so a
-    reader on another thread sees either the previous thumbnail or the new one,
-    never a partial. Never upscales -- a frame smaller than the bound keeps its
-    size. Returns the path written.
+    Staged in the destination's directory and moved into place (`replace_file`,
+    atomic when both are on one filesystem), so a reader on another thread sees
+    either the previous thumbnail or the new one, never a partial. Never
+    upscales -- a frame smaller than the bound keeps its size. Returns the path
+    written.
     """
     from PIL import Image
 
@@ -48,7 +50,7 @@ def write_thumbnail(
         thumbnail = Image.fromarray(data.astype(np.uint8))
         thumbnail.thumbnail((max_edge, max_edge), Image.LANCZOS)
         thumbnail.save(staged)
-        os.replace(staged, str(destination))
+        replace_file(staged, destination)
     except BaseException:
         # Including cancellation: a staged file left behind would accumulate, and
         # it is hidden, so nobody would notice it doing so.
