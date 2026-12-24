@@ -324,3 +324,54 @@ def test_the_thread_starts_and_stops(lab):
     schedules.start()
     schedules.stop()
     assert sched.CHECK_S > 0
+
+
+def test_a_schedule_that_names_a_persistent_agent_wakes_it(tmp_path):
+    hub = Hub(file=tmp_path / "hub.yaml", tokens=tmp_path / "hub")
+    agents = FakeAgents()
+    clock = Clock(WED)
+    woke = []
+
+    def wake(name, why, who, sender):
+        woke.append((name, why, who, sender))
+        return {"name": name, "session_id": "s1", "how": "told"}
+
+    schedules = Schedules(
+        hub, agents, state_file=tmp_path / "s.json", now=clock, wake=wake
+    )
+    # No budget or settings of its own: the agent has them.
+    schedules.add(
+        {
+            "name": "Morning",
+            "goal": "Write the morning summary.",
+            "agent": "Hub",
+            "when": {"every": "day", "n": 1, "at": "10:00"},
+        },
+        "operator",
+    )
+    for day in (23, 24):
+        clock.at = datetime(2026, 12, day, 10, 0, 20)
+        schedules.tick()
+    # Woken each time, its session running or not; nothing started here.
+    assert (
+        woke
+        == [
+            (
+                "Hub",
+                "Write the morning summary.",
+                "schedule Morning",
+                "the schedule Morning",
+            )
+        ]
+        * 2
+    )
+    assert agents.started == []
+    last = schedules.listed()["schedules"][0]["last"]
+    assert last["result"] == "woke" and last["how"] == "told"
+
+
+def test_a_schedule_that_names_an_agent_is_refused_with_none_to_wake(lab):
+    _, _, _, schedules = lab
+    with pytest.raises(GatewayRefused) as refused:
+        schedules.add({**KNOWLEDGE, "agent": "Hub"}, "operator")
+    assert "no persistent agents" in str(refused.value)
