@@ -258,7 +258,13 @@ A session at work is never cut short: a wake ends an old session only while it w
 person. Anyone signed in wakes an agent and reads or changes its notes
 (`/hub/persistent/{name}/notes`). It is made and removed at the hub computer, or from an
 admin browser (`POST /hub/persistent`, `{name, goal, budget_usd, fresh_hours, events}`). The
-list is kept in `~/.fibsem/hub/persistent.json`. Nothing on the Hub's page shows them yet.
+list is kept in `~/.fibsem/hub/persistent.json`.
+
+Any agent with no instrument can be kept. In **New agent**, tick **Keep it, as** and name it, or
+choose **Keep…** in a running agent's **…** menu. A kept agent carries on with its own playbook,
+budget and what it was given, and its row is named after it. Its menu has **Wake** once it has
+ended, **Notes…**, **Wake on the Hub's events** and **Stop keeping**. Keeping one from the
+routes (`session_id`) needs this computer or an admin browser, as making one does.
 
 An agent made with `events` is also woken by the Hub's own events, the ones its Slack can
 send (a gateway that stops answering or answers again, an agent started here that ended or

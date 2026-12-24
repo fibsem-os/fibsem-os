@@ -32,6 +32,7 @@ from fibsem.api.discovery import DISCOVERY_DIR
 from fibsem.api.operator_token import read_operator_token
 from fibsem.config import USER_PREFERENCES_PATH
 from fibsem.gateway.main import pythonw
+from fibsem.hub import agent_settings
 from fibsem.hub.agents import HubAgents, stored_key
 from fibsem.hub.ask import Asking, build_ask_router
 from fibsem.hub.history import HubHistory
@@ -128,6 +129,15 @@ def _stop_on_signals(stopping: threading.Event) -> None:
             logger.debug("No handler for %s.", name, exc_info=True)
 
 
+def _persistent(hub, agents, history, slack) -> PersistentAgents:
+    """The persistent agents, woken by the Hub's events as its Slack hears them."""
+    persistent = PersistentAgents(
+        agents, history, launch=lambda asked: agent_settings.launch(hub, asked)
+    )
+    slack.heard = persistent.heard
+    return persistent
+
+
 def _with_persistent(app, persistent: PersistentAgents, auth, agents, history):
     """*app* with the persistent agents' routes (`build_persistent_router`)
     and the agents' questions to each other (`build_ask_router`)."""
@@ -159,8 +169,7 @@ def run(port: int, window: bool = True, minimised: bool = False) -> int:
         url=lambda: f"http://127.0.0.1:{port}",
     )
     slack = _slack(hub, agents, port)
-    persistent = PersistentAgents(agents, history)
-    slack.heard = persistent.heard
+    persistent = _persistent(hub, agents, history, slack)
     simulator = Simulator(hub)
     stopping = threading.Event()
     # The window sets *has_window* once up; the shortcut sets *bring_forward*.

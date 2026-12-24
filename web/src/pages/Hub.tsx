@@ -939,6 +939,8 @@ function NewAgent({
   const [goal, setGoal] = useState("");
   const [budget, setBudget] = useState("");
   const [given, setGiven] = useState<Given>({});
+  // Kept as a persistent agent by this name, when ticked.
+  const [kept, setKept] = useState<string | null>(null);
   const usable = instruments.filter((i) => i.paired && i.reachable);
   const instrument = usable.find((i) => i.name === name) ?? null;
   const done = () => {
@@ -946,18 +948,27 @@ function NewAgent({
     setGoal("");
     setBudget("");
     setGiven({});
+    setKept(null);
+    client.invalidateQueries({ queryKey: ["hub/persistent"] });
     onOpenChange(false);
   };
   const start = useMutation({
-    mutationFn: () =>
-      api<HubPcAgent>("/hub/agents/start", {
+    mutationFn: async () => {
+      const row = await api<HubPcAgent>("/hub/agents/start", {
         method: "POST",
         body: JSON.stringify({
           goal: goal.trim(),
           ...(budget.trim() ? { budget_usd: budget.trim() } : {}),
           settings: given,
         }),
-      }),
+      });
+      if (kept !== null)
+        await api("/hub/persistent", {
+          method: "POST",
+          body: JSON.stringify({ name: kept.trim(), session_id: row.session_id }),
+        });
+      return row;
+    },
     onSuccess: done,
   });
   const running = found?.agents.filter((a) => a.instrument === null && a.state !== "ended").length ?? 0;
@@ -1027,12 +1038,37 @@ function NewAgent({
           ) : (
             <>
               <GivenFields value={given} onChange={setGiven} />
+              <label
+                className="flex items-center gap-2 text-[13px]"
+                title="A kept agent sleeps when idle and is woken by name: later sessions carry on its job with its notes."
+              >
+                <input
+                  type="checkbox"
+                  className="accent-primary"
+                  checked={kept !== null}
+                  onChange={(event) => setKept(event.target.checked ? "" : null)}
+                />
+                Keep it, as
+                <input
+                  value={kept ?? ""}
+                  disabled={kept === null}
+                  maxLength={40}
+                  aria-label="Name to keep it as"
+                  placeholder="Name"
+                  onChange={(event) => setKept(event.target.value)}
+                  className={cn(FIELD, "w-40")}
+                />
+              </label>
               {start.error && <p className="m-0 text-[13px] text-destructive">{(start.error as Error).message}</p>}
               <div className="flex flex-wrap items-center justify-end gap-2.5">
                 <span className="text-xs text-muted-foreground">
                   {found ? `${running} of ${found.limit} running. ` : ""}Uses ANTHROPIC_API_KEY on this hub computer.
                 </span>
-                <Button variant="primary" disabled={start.isPending} onClick={() => start.mutate()}>
+                <Button
+                  variant="primary"
+                  disabled={start.isPending || (kept !== null && !kept.trim())}
+                  onClick={() => start.mutate()}
+                >
                   {start.isPending ? "Starting…" : "Start the agent"}
                 </Button>
               </div>
