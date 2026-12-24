@@ -36,7 +36,6 @@ from typing import (
 )
 
 if TYPE_CHECKING:
-    from fibsem.detection.detection import DetectedFeatures
     from fibsem.fm.structures import ChannelSettings
     from fibsem.milling.tasks import FibsemMillingTaskConfig
     from fibsem.structures.image import FibsemImage
@@ -102,14 +101,6 @@ class ShowMillingPreview(ShowRequest[None]):
     moves them. No groups clears it."""
 
     groups: Tuple[Tuple[Any, ...], ...] = ()
-
-
-@dataclass(frozen=True)
-class ShowDetection(ShowRequest[None]):
-    """Put what the model found on the detection widget, for the ``detection``
-    proposal asked on the record next."""
-
-    detection: "DetectedFeatures"
 
 
 @dataclass(frozen=True)

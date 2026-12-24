@@ -44,13 +44,6 @@ conda activate fibsem
 pip install -e ".[ui]"
 ```
 
-Image labelling (`fibsem_label`) draws in napari, which is not part of `[ui]`; add
-the `[labelling]` extra for it:
-
-```bash
-pip install -e ".[ui,labelling]"
-```
-
 The GUI runs on Qt 6 (PySide6), which needs Windows 10 build 1809 or later. On an older
 computer use fibsemOS 0.6, the last release on PyQt5.
 

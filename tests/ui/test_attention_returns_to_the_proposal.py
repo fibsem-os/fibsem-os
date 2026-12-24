@@ -1,13 +1,9 @@
 """The attention button is the way back to a proposal you navigated away from.
 
-A proposal decided on a tab of its own -- a detection, a mill -- disappears
-from view the moment the operator looks at something else. The button says
-"Attention Required" and the run is stopped on that proposal, so pressing it
-has to land on the proposal's tab, not merely on the Microscope tab.
-
-The real ``FibsemEmbeddedDetectionWidget`` needs the ``ml`` extra, which no
-test environment installs, so the stand-in below is a real ``QWidget`` on the
-real tab bar exposing the methods the window drives.
+A proposal decided on a tab of its own -- a mill's pass on the Milling tab --
+disappears from view the moment the operator looks at something else. The
+button says "Attention Required" and the run is stopped on that proposal, so
+pressing it has to land on the proposal's tab, not merely on the Microscope tab.
 """
 
 import os
@@ -16,77 +12,46 @@ from tests.fixtures.main_window import main_window_fixture
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-import numpy as np
 import pytest
 
 pytest.importorskip("qtpy.QtWidgets")
 
-from qtpy.QtWidgets import QWidget
-
 from fibsem.applications.autolamella.ui.window import AutoLamellaWindow
-from fibsem.detection.detection import DetectedFeatures, LamellaCentre
-from fibsem.workflows.proposals import DETECTION, Proposal
+from fibsem.workflows.proposals import MILLING, Proposal
 from tests.fixtures.connecting import connect_and_wait
 from tests.fixtures.main_window import close_window
 
-ITEM, TASK = "item-1", "Setup"
-
-
-class _DetWidget(QWidget):
-    """The methods the window drives, on a real widget in the tab bar."""
-
-    def __init__(self):
-        super().__init__()
-        self.det = None
-
-    def set_detected_features(self, det):
-        self.det = det
-
-    def _get_detected_features(self):
-        return self.det
-
-    def clear_layers(self):
-        self.det = None
+ITEM, TASK = "item-1", "Rough Milling"
 
 
 @pytest.fixture
 def ui(qapp):
     widget = AutoLamellaWindow()
     connect_and_wait(widget.system_widget)
-    det_widget = _DetWidget()
-    widget.panel.det_widget = det_widget
-    index = widget.panel.tabWidget.addTab(det_widget, "Detection")
-    widget.panel.tabWidget.setTabVisible(index, False)
     yield widget
     if widget.microscope is not None:
         widget.microscope.disconnect()
     close_window(widget)
 
 
-def _detection() -> DetectedFeatures:
-    return DetectedFeatures(
-        features=[LamellaCentre()],
-        image=np.zeros((8, 8), dtype=np.uint8),
-        mask=np.zeros((8, 8), dtype=np.uint8),
-        rgb=np.zeros((8, 8, 3), dtype=np.uint8),
-        pixelsize=1e-9,
-    )
-
-
 def _put_up(ui):
-    """Put a detection proposal up, as the window does when a task asks it."""
-    ui.panel.det_widget.set_detected_features(_detection())
-    ui.proposals.show_widget_proposal(ITEM, TASK, Proposal(kind=DETECTION))
+    """Put a mill's pass up, as the window does when a task asks it."""
+    ui.proposals.show_loop_proposal(ITEM, TASK, Proposal(kind=MILLING))
 
 
 def _decided(ui):
-    ui.proposals.clear_widget_proposal(ITEM, TASK)
+    ui.proposals.clear_loop_proposal(ITEM, TASK)
+
+
+def _milling_tab(ui):
+    """The tab the milling editor sits in (a scroll area around it)."""
+    return ui.panel.milling_tab
 
 
 def test_the_window_says_which_tab_its_proposal_is_on(ui, qapp):
     _put_up(ui)
 
-    assert ui.proposals.proposal_host() is ui.panel.det_widget
+    assert ui.proposals.proposal_host() is ui.panel.milling_task_config_widget
 
     _decided(ui)
 
@@ -108,27 +73,27 @@ def test_navigating_away_and_coming_back_lands_on_the_proposal(ui, qapp):
     """The whole point: the proposal's tab is fronted when it is asked, the
     operator leaves, and ``front_proposal`` brings it back."""
     _put_up(ui)
-    assert ui.panel.tabWidget.currentWidget() is ui.panel.det_widget, (
+    assert ui.panel.tabWidget.currentWidget() is _milling_tab(ui), (
         "asked on its own tab"
     )
 
     ui.panel.tabWidget.setCurrentIndex(0)
     qapp.processEvents()
-    assert ui.panel.tabWidget.currentWidget() is not ui.panel.det_widget, (
+    assert ui.panel.tabWidget.currentWidget() is not _milling_tab(ui), (
         "looked elsewhere"
     )
 
     ui.proposals.front_proposal()
 
-    assert ui.panel.tabWidget.currentWidget() is ui.panel.det_widget
+    assert ui.panel.tabWidget.currentWidget() is _milling_tab(ui)
     _decided(ui)
 
 
-def test_coming_back_un_hides_a_tab_that_hides_itself(ui, qapp):
-    """Detection's tab is hidden until it is asked for, and fronting a hidden
-    tab is a silent no-op -- so the way back has to un-hide it first."""
+def test_coming_back_un_hides_a_hidden_tab(ui, qapp):
+    """Fronting a hidden tab is a silent no-op, so the way back has to un-hide
+    it first."""
     _put_up(ui)
-    index = ui.panel.tabWidget.indexOf(ui.panel.det_widget)
+    index = ui.panel.tabWidget.indexOf(_milling_tab(ui))
     ui.panel.tabWidget.setCurrentIndex(0)
     ui.panel.tabWidget.setTabVisible(index, False)
     qapp.processEvents()
@@ -136,7 +101,7 @@ def test_coming_back_un_hides_a_tab_that_hides_itself(ui, qapp):
     ui.proposals.front_proposal()
 
     assert ui.panel.tabWidget.isTabVisible(index)
-    assert ui.panel.tabWidget.currentWidget() is ui.panel.det_widget
+    assert ui.panel.tabWidget.currentWidget() is _milling_tab(ui)
     _decided(ui)
 
 
@@ -186,8 +151,8 @@ def test_a_proposal_elsewhere_still_lands_on_the_microscope_tab(main_ui, qapp):
 
 
 def test_while_the_agent_decides_the_proposal_stays_off_the_operators_tab(ui, qapp):
-    """At Drive the agent decides: the proposal is still shown on its widget,
-    but the operator's tab is left where they put it."""
+    """At Drive the agent decides: the pass is still shown on its widget, but
+    the operator's tab is left where they put it."""
     from fibsem.acting import AGENT
 
     ui.session.deciders = lambda: (AGENT,)
@@ -197,6 +162,6 @@ def test_while_the_agent_decides_the_proposal_stays_off_the_operators_tab(ui, qa
     _put_up(ui)
 
     assert ui.panel.tabWidget.currentWidget() is before
-    assert ui.proposals.proposal_host() is ui.panel.det_widget
+    assert ui.proposals.proposal_host() is ui.panel.milling_task_config_widget
     assert ui.panel.prompt_bar.message.text().startswith("Agent deciding: ")
     _decided(ui)

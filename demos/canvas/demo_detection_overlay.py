@@ -5,8 +5,7 @@ Run:
 
 A FibsemImageCanvas showing a synthetic image + an alpha-blended segmentation
 mask (MaskOverlay) + draggable, per-feature-coloured, named feature points
-(PointOverlay, move-only) in an active "Detection" mode — the matplotlib
-equivalent of FibsemEmbeddedDetectionWidget's napari view (display-only mask).
+(PointOverlay, move-only) in an active "Detection" mode.
 
 Drag the points to correct them (positions are logged). Toggle the mask, or drop
 to Move via the top-right toolbar toggle (the feature points go inert).

@@ -65,15 +65,12 @@ fibsem/correlation/point_fit.py 1
 fibsem/correlation/solver.py 1
 fibsem/correlation/structures.py 2
 fibsem/correlation/verdict.py 1
-fibsem/detection/decided.py 1
-fibsem/detection/detection.py 2
 fibsem/devices/beam.py 1
 fibsem/devices/core.py 1
 fibsem/devices/entries.py 4
 fibsem/drivers/autoscript/connection.py 2
 fibsem/drivers/autoscript/devices.py 17
 fibsem/drivers/autoscript/images.py 3
-fibsem/drivers/autoscript/manipulator_calibration.py 3
 fibsem/drivers/autoscript/microscope.py 10
 fibsem/drivers/demo/devices.py 7
 fibsem/drivers/demo/services.py 1
@@ -123,8 +120,6 @@ fibsem/milling/patterning/utils.py 3
 fibsem/milling/strategy/coincidence.py 1
 fibsem/plugins/report.py 1
 fibsem/schema.py 2
-fibsem/segmentation/model.py 1
-fibsem/segmentation/utils.py 1
 fibsem/server/devices.py 7
 fibsem/api/discovery.py 3
 fibsem/server/exports.py 8

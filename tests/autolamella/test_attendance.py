@@ -46,10 +46,8 @@ def test_a_supervised_task_with_a_session_needs_you_there():
         Attention.supervised,
     )
     assert att.needs_a_person_present
-    assert att.present == ("detection", "milling")
-    assert att.line == (
-        "Needs you at the microscope while it runs: detection and milling."
-    )
+    assert att.present == ("milling",)
+    assert att.line == "Needs you at the microscope while it runs: milling."
 
 
 def test_a_task_that_asks_only_its_mill_needs_you_for_that():
@@ -78,9 +76,8 @@ def test_setups_settings_turn_its_questions_off():
     with_all = attendance(SelectMillingPositionTask, on, Attention.supervised)
     assert with_all.present == (
         "the position",
-        "detection",
         "the point of interest and the alignment area",
-    )
+    ), "the coincidence walk asks nothing"
     fewer = attendance(SelectMillingPositionTask, off, Attention.supervised)
     assert fewer.present == ("the position", "the alignment area")
     assert fewer.line == (

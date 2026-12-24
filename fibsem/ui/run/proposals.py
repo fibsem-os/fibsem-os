@@ -10,7 +10,6 @@ from copy import deepcopy
 from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from fibsem.acting import AGENT
-from fibsem.detection.decided import detection_values
 from fibsem.structures.settings import BeamType
 from fibsem.ui.widgets.canvas.canvas_state import MillingSpec
 from fibsem.ui.widgets.canvas.overlays.poi_marker import OVERLAY_ID as POI_OVERLAY
@@ -19,7 +18,6 @@ from fibsem.workflows.proposals import (
     ACTION_EDIT,
     ACTION_RUN,
     ALIGNMENT_AREA,
-    DETECTION,
     MILLING,
     POINT_OF_INTEREST,
     SITE_PLACEMENT,
@@ -72,10 +70,9 @@ class ProposalPresenter:
         # the prompt bar over its widget: (item_id, task_name, proposal). A
         # button decides it with the widget's value; the decision takes it down.
         self._loop_proposal: Optional[Tuple[str, str, Any]] = None
-        # A value a task asked for that is edited on a widget of its own (a
-        # ``detection`` on the Detection tab, an ``alignment_area`` or a
-        # ``point_of_interest`` on the FIB view): (item_id, task_name,
-        # proposal). Continue decides it with the widget's value.
+        # A value a task asked for that is edited on a widget of its own (an
+        # ``alignment_area`` or a ``point_of_interest`` on the FIB view):
+        # (item_id, task_name, proposal). Continue decides it with the widget's value.
         self._widget_proposal: Optional[Tuple[str, str, Any]] = None
         self._poi_frames_followed: Optional[object] = None
         # The milling that follows the point, drawn beside a placement and
@@ -263,10 +260,9 @@ class ProposalPresenter:
             self._panel.prompt_bar.reopen()
 
     def show_widget_proposal(self, item_id: str, task_name: str, proposal) -> None:
-        """The widget a value is edited on is the renderer for its kind: a
-        detection's features on the Detection tab (the task loaded them there
-        first), an alignment area as the rectangle on the FIB view, a point of
-        interest as the marker on it. The prompt bar carries the task's
+        """The widget a value is edited on is the renderer for its kind: an
+        alignment area as the rectangle on the FIB view, a point of interest
+        as the marker on it. The prompt bar carries the task's
         message and Continue, which records the decision through
         ``Experiment.decide`` with the widget's value. Without the widget the
         Continue confirms the value as proposed."""
@@ -274,11 +270,7 @@ class ProposalPresenter:
         # The agent deciding, the values are shown where they are edited, but
         # the operator's view stays where it is.
         front = not self._agent_deciding()
-        if proposal.kind == DETECTION and self._detection_shown():
-            if front:
-                self._panel.front_tab(self._panel.det_widget)
-            message = "Confirm Feature Detection. Press Continue to proceed."
-        elif proposal.kind == SITE_PLACEMENT:
+        if proposal.kind == SITE_PLACEMENT:
             # The marker and the rectangle on the one FIB view, at once, both
             # dragged: the marker is armed with the rectangle beside it.
             if self._panel.image_widget is not None:
@@ -317,22 +309,6 @@ class ProposalPresenter:
         """The image the proposal's values sit on, for a view showing none."""
         item = self.experiment.get_item_by_id(item_id)
         return load_reference_image(self.experiment, item, proposal)
-
-    def _detection_shown(self) -> bool:
-        """The Detection tab holds the features the task sent before asking;
-        a window that started listening mid-question has none to correct."""
-        return (
-            self._panel.det_widget is not None
-            and self._panel.det_widget.det is not None
-        )
-
-    def widget_proposal_host(self):
-        """The tab the value now up is edited on, when it has one of its own
-        (a detection), for the attention button to go back to."""
-        shown = self._widget_proposal
-        if shown is None or shown[2].kind != DETECTION:
-            return None
-        return self._panel.det_widget
 
     def _follow_poi_frames(self) -> None:
         """Keep the marker on the frame the FIB view shows, once per widget."""
@@ -392,9 +368,7 @@ class ProposalPresenter:
 
         self._widget_proposal = None
         kind = shown[2].kind
-        if kind == DETECTION and self._panel.det_widget is not None:
-            self._panel.det_widget.clear_layers()
-        elif kind == ALIGNMENT_AREA and self._panel.image_widget is not None:
+        if kind == ALIGNMENT_AREA and self._panel.image_widget is not None:
             self._panel.image_widget.clear_alignment_area()
         elif kind == POINT_OF_INTEREST:
             self.poi_marker.remove()
@@ -408,8 +382,6 @@ class ProposalPresenter:
     def _widget_value(self, proposal) -> Dict[str, Any]:
         """What the widget holds for ``proposal``'s kind; empty (as proposed)
         when the widget was not there to edit it on."""
-        if proposal.kind == DETECTION and self._detection_shown():
-            return detection_values(self._panel.det_widget._get_detected_features())
         if proposal.kind == ALIGNMENT_AREA and self._panel.image_widget is not None:
             area = self._panel.image_widget.get_alignment_area()
             return {"alignment_area": deepcopy(area)} if area is not None else {}
@@ -467,5 +439,5 @@ class ProposalPresenter:
 
     def proposal_host(self):
         """The tab the proposal now up is decided on, when it has one of its
-        own (a mill's pass, a detection); None otherwise."""
-        return self.loop_proposal_host() or self.widget_proposal_host()
+        own (a mill's pass); None otherwise."""
+        return self.loop_proposal_host()

@@ -51,9 +51,7 @@ pip install -e ".[ui]"
 ```
 
 Either way, the `[ui]` extra is what installs the application windows. Leave
-it off only for a scripting-only install with no graphical interface. Image
-labelling (`fibsem_label`) draws in napari, which is not part of `[ui]`; add
-the `[labelling]` extra for it.
+it off only for a scripting-only install with no graphical interface.
 
 To install the exact versions a release was installed and tested with, pass
 the constraints file attached to its

@@ -41,12 +41,18 @@ DEFAULT_MILLING_CONFIG[TRENCH_KEY] = FibsemMillingTaskConfig(
 DEFAULT_MILLING_CONFIG[UNDERCUT_KEY] = FibsemMillingTaskConfig(
     name="Undercut Milling",
     field_of_view=150e-6,
+    # One stage per default undercut angle (25, 20), as the waffle protocol has.
     stages=[
         FibsemMillingStage(
             name="Undercut Milling 01",
             milling=FibsemMillingSettings(milling_current=7.6e-9),
             pattern=RectanglePattern(width=22e-6, height=16e-6, depth=1.25e-6),
-        )
+        ),
+        FibsemMillingStage(
+            name="Undercut Milling 02",
+            milling=FibsemMillingSettings(milling_current=7.6e-9),
+            pattern=RectanglePattern(width=22e-6, height=8e-6, depth=1.25e-6),
+        ),
     ],
 )
 

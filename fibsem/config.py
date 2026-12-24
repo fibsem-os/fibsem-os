@@ -63,7 +63,6 @@ CONFIG_PATH = os.path.join(STATE_PATH, "config")
 LOG_PATH = os.path.join(STATE_PATH, "log")
 EXPERIMENTS_PATH = os.path.join(STATE_PATH, "experiments")
 DATA_PATH = os.path.join(LOG_PATH, "data")
-DATA_ML_PATH: str = os.path.join(DATA_PATH, "ml")
 DATA_CC_PATH: str = os.path.join(DATA_PATH, "crosscorrelation")
 
 state_move.move_package_state(
@@ -97,7 +96,7 @@ REFERENCE_FILENAME = "alignment_reference"
 
 
 try:
-    for _directory in (CONFIG_PATH, DATA_ML_PATH, DATA_CC_PATH, EXPERIMENTS_PATH):
+    for _directory in (CONFIG_PATH, DATA_CC_PATH, EXPERIMENTS_PATH):
         os.makedirs(_directory, exist_ok=True)
 except OSError as e:
     raise RuntimeError(
@@ -363,11 +362,6 @@ def add_configuration_file(path: str, name: Optional[str] = None) -> str:
 
     _edit_user_configurations(change)
     return listed[0]
-
-
-# machine learning
-HUGGINFACE_REPO = "patrickcleeve/autolamella"
-DEFAULT_CHECKPOINT = "autolamella-mega-20240107.pt"
 
 
 # ---------------------------------------------------------------------------

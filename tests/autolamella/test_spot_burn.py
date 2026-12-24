@@ -26,9 +26,8 @@ from fibsem.workflows.site_tasks.spot_burn import (
 from tests.protocols import planned, task_protocol
 
 # The widget-dispatch tests need the UI stack (Qt/superqt, the [ui] extra), which
-# isn't installed in the core CI env (`pip install .`). napari is not part of it: it
-# moved to [labelling] (#778), and probing it here skipped these tests on every [ui]
-# install. Probe the third-party packages themselves,
+# isn't installed in the core CI env (`pip install .`).
+# Probe the third-party packages themselves,
 # and import from fibsem unguarded: wrapping the fibsem import in the try instead
 # also swallows a renamed symbol, and reports it as a missing dependency on a
 # machine that has the whole UI stack -- which left these tests silently skipped

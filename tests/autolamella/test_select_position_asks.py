@@ -31,7 +31,6 @@ from fibsem.structures.attention import Attention
 from fibsem.structures.settings import FibsemRectangle, FibsemStagePosition
 from fibsem.workflows.proposals import (
     ALIGNMENT_AREA,
-    DETECTION,
     SITE_PLACEMENT,
     STATE,
     DecisionOutcome,
@@ -141,7 +140,7 @@ def test_the_flags_take_the_position_question_out_of_the_declaration():
         select_poi=False,
         auto_milling_alignment=True,
     )
-    assert SelectMillingPositionTask.asks_for(walk) == (DETECTION,)
+    assert SelectMillingPositionTask.asks_for(walk) == (), "the walk asks nothing"
 
 
 # ---------------------------------------------------------------------------

@@ -871,11 +871,6 @@ def _proposal_payload(item: Any, task_name: str, proposal: Any) -> Dict[str, Any
     # point only means something on the image it was placed on
     if proposal.provenance.get("reference_image"):
         payload["image"] = proposal.provenance["reference_image"]
-    # The model a detection came from: a correction only means something
-    # against the checkpoint that made the prediction.
-    checkpoint = proposal.provenance.get("checkpoint")
-    if checkpoint:
-        payload["checkpoint"] = checkpoint
     if proposal.provenance.get("evidence"):
         payload["evidence"] = proposal.provenance["evidence"]
     return payload

@@ -8,7 +8,6 @@ record itself -- and read back from the buffer.
 
 import os
 
-import numpy as np
 import pytest
 from psygnal.containers import EventedDict
 
@@ -17,15 +16,9 @@ from fibsem.applications.autolamella.structures import (
     AutoLamellaTaskProtocol,
     Experiment,
 )
-from fibsem.detection.decided import (
-    detection_provenance,
-    detection_values,
-)
-from fibsem.detection.detection import DetectedFeatures, LamellaCentre
 from fibsem.structures.settings import FibsemStagePosition, MicroscopeState, Point
 from fibsem.workflows.events.recording import EventRecorder
 from fibsem.workflows.proposals import (
-    DETECTION,
     POINT_OF_INTEREST,
     STATE,
     Decision,
@@ -131,42 +124,7 @@ def test_a_decision_is_recorded_with_what_was_proposed_and_what_was_decided(
         "review",
     )
     assert "filled_in" not in payload
-    assert "checkpoint" not in payload  # a detection's alone
     assert lamella.poi.x == 2e-6  # and the decision still did what it does
-
-
-def test_a_detection_names_the_model_that_made_it(experiment, recorder):
-    """The prediction, the correction and the checkpoint the prediction came
-    from, as ``detect`` asks it: a correction only means something against the
-    model that made it."""
-    feature = LamellaCentre()
-    feature.px = Point(10.0, 20.0)
-    detection = DetectedFeatures(
-        features=[feature],
-        image=np.zeros((8, 8), dtype=np.uint8),
-        mask=np.zeros((8, 8), dtype=np.uint8),
-        rgb=np.zeros((8, 8, 3), dtype=np.uint8),
-        pixelsize=1e-9,
-        checkpoint="autolamella-mega-20240107.pt",
-    )
-    proposal = Proposal(
-        kind=DETECTION,
-        values=detection_values(detection),
-        provenance={"task_id": RUN, **detection_provenance(detection)},
-    )
-    set_proposals(experiment.positions[0], TASK, [proposal])
-    corrected = {"features": [{"name": feature.name, "px": Point(12.0, 20.0)}]}
-
-    _decide(experiment, proposal, "operator:op", corrected)
-
-    ((event),) = _events(recorder)
-    payload = event["payload"]
-    assert payload["checkpoint"] == "autolamella-mega-20240107.pt"
-    ((proposed),) = payload["proposed"]["features"]
-    ((decided),) = payload["decided"]["features"]
-    assert proposed["px"] == Point(10.0, 20.0).to_dict()
-    assert decided["px"] == Point(12.0, 20.0).to_dict()
-    assert event["actor"] == "operator"
 
 
 def test_an_agent_s_decision_is_the_agent_s(experiment, recorder):

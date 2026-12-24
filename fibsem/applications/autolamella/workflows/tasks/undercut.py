@@ -4,21 +4,17 @@ from copy import deepcopy
 from dataclasses import dataclass
 from typing import ClassVar, List, Literal, Optional, Type
 
-import numpy as np
-
-from fibsem import config as fcfg
-from fibsem import constants
+from fibsem import acquire, constants
 from fibsem.applications.autolamella.protocol.constants import UNDERCUT_KEY
 from fibsem.applications.autolamella.structures import AutoLamellaTaskConfig
 from fibsem.applications.autolamella.workflows._default_milling_config import (
     DEFAULT_MILLING_CONFIG,
 )
-from fibsem.applications.autolamella.workflows.core import align_feature_coincident
 from fibsem.applications.autolamella.workflows.tasks.base import AutoLamellaTask
-from fibsem.detection.detection import LamellaBottomEdge, LamellaCentre, LamellaTopEdge
+from fibsem.milling.tasks import FibsemMillingTaskConfig
 from fibsem.structures.params import param
-from fibsem.structures.settings import BeamType
-from fibsem.workflows.proposals import DETECTION, MILLING
+from fibsem.structures.settings import BeamType, ImageSettings
+from fibsem.workflows.proposals import MILLING
 
 
 @dataclass
@@ -46,42 +42,29 @@ class MillUndercutTaskConfig(AutoLamellaTaskConfig):
 
 
 class MillUndercutTask(AutoLamellaTask):
-    """Task to mill the undercut for a lamella."""
+    """Task to mill the undercut for a lamella.
 
-    # Asked while it runs: the detections the stage moves follow, through
-    # ``detect``, on the record; then the milling session.
-    asks = (DETECTION, MILLING)
+    At each undercut angle the ion beam aligns to a reference image taken at
+    that angle before the first undercut, then the pattern is milled where the
+    config puts it; a supervised run shows it to the operator first.
+    """
+
+    # Work at the microscope with the tools, then Continue: the milling
+    # session. What needs a person present when the task is supervised.
+    asks = (MILLING,)
 
     config: MillUndercutTaskConfig
     config_cls: ClassVar[Type[MillUndercutTaskConfig]] = MillUndercutTaskConfig
 
     def _run(self) -> None:
-
-        # bookkeeping
         image_settings = self.config.imaging
 
-        checkpoint = "autolamella-waffle-20240107.pt"
-
-        # move to sem orientation
         self.log_status_message("MOVE_TO_UNDERCUT", "Moving to Undercut Position...")
         undercut_position = self._get_stage_position_for_orientation(
             self.lamella.stage_position, self.config.orientation
         )
         self.microscope.stage_movement.safe_absolute_stage_movement(undercut_position)
 
-        # align feature coincident
-        feature = LamellaCentre()
-        lamella = align_feature_coincident(
-            microscope=self.microscope,
-            image_settings=image_settings,
-            lamella=self.lamella,
-            checkpoint=checkpoint,
-            run=self.task_manager,
-            feature=feature,
-            detect=self.detect,
-        )
-
-        # mill under cut
         milling_task_config = self.config.milling[UNDERCUT_KEY]
         undercut_milling_angles = self.config.milling_angles  # deg
 
@@ -92,9 +75,8 @@ class MillUndercutTask(AutoLamellaTask):
             )
 
         for i, undercut_milling_angle in enumerate(undercut_milling_angles):
-            nid = f"{i + 1:02d}"  # helper
+            nid = f"{i + 1:02d}"
 
-            # tilt down, align to trench
             self.log_status_message(
                 f"TILT_UNDERCUT_{nid}", f"Tilting to Undercut Position {nid}..."
             )
@@ -103,56 +85,45 @@ class MillUndercutTask(AutoLamellaTask):
             self.log_status_message(
                 f"ALIGN_UNDERCUT_{nid}", f"Aligning Undercut Position {nid}..."
             )
-            self._acquire_reference_image(
-                image_settings,
-                filename=f"ref_{self.task_name}_align_ml_{nid}",
-                field_of_view=milling_task_config.field_of_view,
-            )
+            self._align_to_angle_reference(image_settings, nid, milling_task_config)
 
-            # get pattern
-            scan_rotation = self.microscope.ion.scan_rotation.value
-            features = [
-                LamellaTopEdge()
-                if np.isclose(scan_rotation, 0)
-                else LamellaBottomEdge()
-            ]
-
-            det = self.detect(
-                image_settings, checkpoint, features, message=lamella.status_info
-            )
-
-            # set pattern position
-            offset = milling_task_config.stages[0].pattern.height / 2
-            point = deepcopy(det.features[0].feature_m)
-            point.y += offset if np.isclose(scan_rotation, 0) else -offset
-            milling_task_config.stages[0].pattern.point = point
-
-            # mill undercut
             self.log_status_message(f"MILL_UNDERCUT_{nid}")
             msg = f"Mill the Undercut for {self.lamella.name}."
             milling_task_config = self.update_milling_config_ui(
                 milling_task_config, msg=msg
             )
 
-        # log undercut stages
         self.config.milling[UNDERCUT_KEY] = deepcopy(milling_task_config)
 
         self._acquire_set_of_reference_images(
             image_settings, filename=f"ref_{self.task_name}_undercut"
         )
 
-        # re-align to lamella centre
-        self.log_status_message("ALIGN_FINAL", "Aligning Final Position...")
-        image_settings.beam_type = BeamType.ION
-        image_settings.hfw = fcfg.REFERENCE_HFW_HIGH
-
-        features = [LamellaCentre()]
-        det = self.detect(image_settings, checkpoint, features)
-
-        # align vertical
-        self.microscope.stage_movement.vertical_move(
-            dx=det.features[0].feature_m.x,
-            dy=det.features[0].feature_m.y,
+    def _align_to_angle_reference(
+        self,
+        image_settings: ImageSettings,
+        nid: str,
+        milling_task_config: FibsemMillingTaskConfig,
+    ) -> None:
+        """Beam-shift align to this angle's ion reference, taking it first when
+        the lamella has none: a rerun then lands where the first run milled.
+        Its own file, so the lamella's ``ref_alignment`` is left alone."""
+        name = f"ref_undercut_{nid}"
+        if not (self.path / f"{name}_ib.tif").exists():
+            settings = deepcopy(image_settings)
+            settings.beam_type = BeamType.ION
+            settings.reduced_area = None
+            settings.save = True
+            settings.hfw = milling_task_config.field_of_view
+            settings.path = str(self.path)
+            settings.filename = name
+            settings.resolution = self._alignment_resolution(BeamType.ION)
+            settings.dwell_time = 1e-6
+            settings.autocontrast = True
+            acquire.acquire_image(self.microscope, settings)
+        self._align_reference_image(f"{name}_ib.tif")
+        self._acquire_reference_image(
+            image_settings,
+            filename=f"ref_{self.task_name}_milling_{nid}",
+            field_of_view=milling_task_config.field_of_view,
         )
-
-        self._acquire_set_of_reference_images(image_settings)

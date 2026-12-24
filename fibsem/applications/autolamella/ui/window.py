@@ -102,8 +102,7 @@ INSTRUCTIONS = {
 class AutoLamellaWindow(AppWindow):
     """Main window for AutoLamella UI.
 
-    Every tab renders on the matplotlib canvas; labelling and segmentation (napari)
-    open windows of their own.
+    Every tab renders on the matplotlib canvas.
     """
 
     def __init__(self, session=None):
