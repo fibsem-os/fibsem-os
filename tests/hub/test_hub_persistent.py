@@ -342,3 +342,39 @@ def test_an_agent_asks_another_a_question_and_reads_its_answer(lasting):
             f"/hub/agent-sessions/{hub}/ask", json={"question": "Hi?"}, headers=plain
         )
     ).status_code == 403
+
+
+def test_a_running_agent_is_kept_as_it_runs_and_carries_on_as_itself(lasting):
+    plain = lasting.agents.start(None, "", "Read the papers", "watch", "sam", 3)
+    session_id = plain["session_id"]
+    _started(lasting)
+    kept = lasting.persistent.make("Reader", "", "pat", session_id=session_id)
+    assert kept["session_id"] == session_id and kept["state"] == "running"
+    assert kept["goal"] == "Read the papers" and kept["playbook"] == "plain"
+    assert kept["budget_usd"] == 3
+    host = lasting.agents.servers.get(session_id).state.host
+    (told,) = [e for e in host.buffer.events_since(0)["events"] if e["kind"] == NOTE]
+    assert "You are now kept as Reader" in told["payload"]["text"]
+    # Its fresh session runs its own playbook, with no Hub reads in its brief.
+    lasting.agents.end(session_id, "pat")
+    lasting.clock["now"] += 25 * 3600
+    assert lasting.persistent.wake("Reader", "a new paper", "sam")["how"] == "fresh"
+    run = _started(lasting, 2)
+    assert run["args"][run["args"].index("--playbook") + 1] == "plain"
+    assert "hub tools" not in _goal(run) and "Read the papers" in _goal(run)
+
+
+def test_only_a_running_agent_with_no_instrument_is_kept(lasting):
+    with pytest.raises(GatewayRefused) as refused:
+        lasting.persistent.make("Ghost", "", "pat", session_id="nope")
+    assert refused.value.error_type == "not_running"
+
+
+def test_the_hubs_events_are_turned_on_and_off(lasting):
+    client = TestClient(build_hub_app(lasting.hub, lasting.auth, agents=lasting.agents))
+    client.app.include_router(build_persistent_router(lasting.persistent, lasting.auth))
+    lasting.persistent.make("Hub", "Oversee the lab.", "pat")
+    on = client.put("/hub/persistent/Hub", json={"events": True}, headers=OPERATOR)
+    assert on.status_code == 200 and on.json()["events"] is True
+    off = client.put("/hub/persistent/Hub", json={"events": False}, headers=OPERATOR)
+    assert off.json()["events"] is False

@@ -32,6 +32,7 @@ from fibsem.api.discovery import DISCOVERY_DIR
 from fibsem.api.operator_token import read_operator_token
 from fibsem.config import USER_PREFERENCES_PATH
 from fibsem.gateway.main import pythonw
+from fibsem.hub import agent_settings
 from fibsem.hub.agents import HubAgents, stored_key
 from fibsem.hub.ask import Asking, build_ask_router
 from fibsem.hub.history import HubHistory
@@ -159,7 +160,9 @@ def run(port: int, window: bool = True, minimised: bool = False) -> int:
         url=lambda: f"http://127.0.0.1:{port}",
     )
     slack = _slack(hub, agents, port)
-    persistent = PersistentAgents(agents, history)
+    persistent = PersistentAgents(
+        agents, history, launch=lambda asked: agent_settings.launch(hub, asked)
+    )
     slack.heard = persistent.heard
     simulator = Simulator(hub)
     stopping = threading.Event()

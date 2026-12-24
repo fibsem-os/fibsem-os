@@ -1,5 +1,7 @@
 """Persistent agents: an agent with no instrument that lasts longer than one
-session, such as the lab's Hub agent.
+session, such as the lab's Hub agent. Any agent with no instrument can be
+kept: made so here by name, or a running one kept as it runs, with its
+playbook and what it was given.
 
 An agent here is a name, a standing goal and its notes; a session is one
 conversation of it. The agent lasts and its sessions come and go:
@@ -35,7 +37,7 @@ from fibsem.acting import ActorKind
 from fibsem.ai.agent.manager import WORK, find_folder, read_json, write_json
 from fibsem.gateway.gateway import GatewayRefused
 from fibsem.gateway.server import GatewayAuth
-from fibsem.hub.agents import HUB_PLAYBOOK, HubAgents
+from fibsem.hub.agents import HUB_PLAYBOOK, Given, HubAgents
 from fibsem.hub.history import AGENT as HISTORY_AGENT
 from fibsem.hub.history import HubHistory
 from fibsem.hub.hub import TOKENS_DIR
@@ -70,9 +72,15 @@ _NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 _-]{0,39}$")
 
 
 def brief(
-    name: str, goal: str, last: Optional[str], why: Optional[str], has_notes: bool
+    name: str,
+    goal: str,
+    last: Optional[str],
+    why: Optional[str],
+    has_notes: bool,
+    hub: bool = True,
 ) -> str:
-    """The goal a fresh session of the persistent agent *name* starts with."""
+    """The goal a fresh session of the persistent agent *name* starts with;
+    *hub* for one on the Hub agent's playbook, which reads the lab."""
     lines = [
         f"You are {name}, a persistent agent on this lab's Hub. Your standing "
         f"job: {goal}",
@@ -81,15 +89,24 @@ def brief(
         + ": read them first and keep them up to date as you go (open items, "
         "what you are watching, follow-ups people asked for). They are all "
         "your next session gets, so keep them short.",
-        "Read live state with your hub tools every time; your notes and old "
-        "conversations are never facts about now.",
-        "You oversee and answer people. You never drive an instrument, approve "
-        "anything, or answer another agent's question for its operator.",
     ]
+    if hub:
+        lines += [
+            "Read live state with your hub tools every time; your notes and old "
+            "conversations are never facts about now.",
+            "You oversee and answer people. You never drive an instrument, "
+            "approve anything, or answer another agent's question for its "
+            "operator.",
+        ]
     if last:
         lines.append(
-            f"Your last session was {last}: read its plan with agent_session_get "
-            "if your notes leave something out."
+            f"Your last session was {last}"
+            + (
+                ": read its plan with agent_session_get if your notes leave "
+                "something out."
+                if hub
+                else "."
+            )
         )
     if why:
         lines.append(f"Woken now because: {why}")
@@ -109,7 +126,11 @@ class PersistentAgents:
         history: Optional[HubHistory] = None,
         file: Optional[Path] = None,
         clock: Callable[[], float] = time.time,
+        launch: Optional[Callable[[Optional[Dict[str, Any]]], Given]] = None,
     ) -> None:
+        """*launch* checks what a fresh session is given against this hub
+        computer's settings now (`fibsem.hub.agent_settings.launch`)."""
+        self._launch = launch
         self._agents = agents
         self._history = history
         self._file = Path(file or PERSISTENT_FILE)
@@ -146,11 +167,28 @@ class PersistentAgents:
         budget_usd: Optional[float] = None,
         fresh_hours: Optional[float] = None,
         events: bool = False,
+        session_id: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """Add the persistent agent *name* with its standing *goal*. Nothing
-        starts until it is first woken; with *events*, the Hub's own events
-        wake it too (`heard`)."""
+        """Add the persistent agent *name* with its standing *goal*, on the Hub
+        agent's playbook. Nothing starts until it is first woken; with
+        *events*, the Hub's own events wake it too (`heard`). With
+        *session_id*, a running agent with no instrument is kept instead, as
+        it runs: its goal (unless one is given), playbook, budget and what
+        it was given carry on to its fresh sessions, and it is told."""
         name, goal = str(name or "").strip(), str(goal or "").strip()
+        about: Dict[str, Any] = {}
+        if session_id:
+            about = self._agents.about(session_id)
+            if not about or about.get("instrument") is not None:
+                raise _refused(
+                    409,
+                    "not_running",
+                    "Only a running agent with no instrument can be kept: "
+                    "resume it first.",
+                )
+            goal = goal or str(about.get("goal") or "").strip()
+            if budget_usd is None:
+                budget_usd = about.get("budget_usd")
         if not _NAME.match(name):
             raise _refused(
                 422,
@@ -180,12 +218,39 @@ class PersistentAgents:
                 "budget_usd": budget_usd,
                 "fresh_hours": hours,
                 "events": bool(events),
+                "playbook": about.get("playbook") or HUB_PLAYBOOK,
+                "settings": about.get("settings") or {},
                 "made_by": who,
                 "made_at": self._clock(),
-                "sessions": [],
+                "sessions": (
+                    [{"session_id": session_id, "started_at": self._clock()}]
+                    if session_id
+                    else []
+                ),
             }
             self._write(agents)
         self._note(f"Made the persistent agent {name}", who)
+        if session_id:
+            self.tell(
+                session_id,
+                f"You are now kept as {name}, a persistent agent: later "
+                f"sessions carry on your job. Keep your notes in {NOTES} in "
+                "your own folder (open items, follow-ups people asked for); "
+                "they are all your next session gets.",
+                f"the Hub, for {who}",
+            )
+        return self.get(name)
+
+    def set_events(self, name: str, events: bool, who: str) -> Dict[str, Any]:
+        """Whether the Hub's own events wake *name* (`heard`)."""
+        with self._lock:
+            agents = self._read()
+            if name not in agents:
+                raise _refused(404, "no_agent", f"No persistent agent called {name}.")
+            agents[name]["events"] = bool(events)
+            self._write(agents)
+        on = "on" if events else "off"
+        self._note(f"Turned the Hub's events {on} for {name}", who)
         return self.get(name)
 
     def remove(self, name: str, who: str) -> Dict[str, Any]:
@@ -217,6 +282,7 @@ class PersistentAgents:
             "budget_usd": agent.get("budget_usd"),
             "fresh_hours": agent.get("fresh_hours", FRESH_HOURS),
             "events": bool(agent.get("events")),
+            "playbook": agent.get("playbook") or HUB_PLAYBOOK,
             "made_by": agent.get("made_by"),
             "session_id": last["session_id"] if last else None,
             "session_started": last["started_at"] if last else None,
@@ -340,20 +406,24 @@ class PersistentAgents:
         notes = ""
         if path is not None and path.is_file():
             notes = path.read_text(encoding="utf-8", errors="replace")
+        playbook = agent.get("playbook") or HUB_PLAYBOOK
         goal = brief(
             name,
             str(agent.get("goal") or ""),
             last["session_id"] if last else None,
             why,
             bool(notes.strip()),
+            playbook == HUB_PLAYBOOK,
         )
+        settings = agent.get("settings") or None
         row = self._agents.start(
             None,
-            HUB_PLAYBOOK,
+            playbook,
             goal,
             "watch",
             who,
             agent.get("budget_usd"),
+            given=self._launch(settings) if settings and self._launch else None,
             seed={NOTES: notes},
         )
         session_id = row.get("session_id")
@@ -440,7 +510,16 @@ def build_persistent_router(
                 _number(body.get("budget_usd")),
                 _number(body.get("fresh_hours")),
                 body.get("events") is True,
+                str(body.get("session_id") or "") or None,
             )
+        )
+
+    @router.put("/hub/persistent/{name}")
+    def change_persistent(
+        name: str, body: Dict[str, Any], who: str = Depends(sets_up)
+    ) -> dict:
+        return act(
+            lambda: persistent.set_events(name, (body or {}).get("events") is True, who)
         )
 
     @router.delete("/hub/persistent/{name}")

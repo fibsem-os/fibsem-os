@@ -321,21 +321,79 @@ function listed(recent: RecentSession[] | undefined, agents: HubPcAgent[], view:
 const startedShort = (started: string | null) =>
   !started ? "" : fmt.day(started) === "Today" ? fmt.clock(started, true) : fmt.day(started);
 
-type Asked = "rename" | "resume" | "end" | null;
+type Asked = "rename" | "resume" | "end" | "keep" | "notes" | "unkeep" | null;
+
+/** A persistent agent (fibsem.hub.persistent): one agent with no instrument
+ * kept over many sessions, by name. */
+export interface Kept {
+  name: string;
+  events: boolean;
+  session_id: string | null;
+}
+
+/** The Hub's persistent agents. */
+export function useKept() {
+  return useQuery({
+    queryKey: ["hub/persistent"],
+    queryFn: () => ownApi<{ agents: Kept[] }>("/hub/persistent"),
+    refetchInterval: 5000,
+  });
+}
+
+const keptPath = (name: string) => `/hub/persistent/${encodeURIComponent(name)}`;
 
 /** An agent with no instrument: its row opens its Agent page, and its menu
- * (the … button, or a right click) renames, pins, resumes or ends it. */
-function AgentRow({ agent, current }: { agent: Listed; current: boolean }) {
+ * (the … button, or a right click) renames, pins, resumes or ends it, and
+ * keeps it as a persistent agent. *kept* is the persistent agent whose
+ * current session it is. */
+function AgentRow({ agent, current, kept }: { agent: Listed; current: boolean; kept?: Kept }) {
   const client = useQueryClient();
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const [asked, setAsked] = useState<Asked>(null);
   const [title, setTitle] = useState("");
   const [budget, setBudget] = useState("");
+  const [notes, setNotes] = useState<string | null>(null);
   const at = `/hub/sessions/${encodeURIComponent(agent.id)}`;
   const again = () => {
     client.invalidateQueries({ queryKey: ["hub/agents"] });
     client.invalidateQueries({ queryKey: ["hub/agents/recent"] });
     client.invalidateQueries({ queryKey: ["hub/sessions"] });
+    client.invalidateQueries({ queryKey: ["hub/persistent"] });
+  };
+  const done = () => {
+    setAsked(null);
+    again();
+  };
+  const keep = useMutation({
+    mutationFn: () =>
+      ownApi<unknown>("/hub/persistent", {
+        method: "POST",
+        body: JSON.stringify({ name: title.trim(), session_id: agent.id }),
+      }),
+    onSuccess: done,
+  });
+  const kept_ = useMutation({
+    mutationFn: (what: "wake" | "events" | "unkeep" | "notes") =>
+      ownApi<unknown>(
+        what === "wake"
+          ? `${keptPath(kept!.name)}/wake`
+          : what === "notes"
+            ? `${keptPath(kept!.name)}/notes`
+            : keptPath(kept!.name),
+        what === "wake"
+          ? { method: "POST", body: "{}" }
+          : what === "events"
+            ? { method: "PUT", body: JSON.stringify({ events: !kept!.events }) }
+            : what === "notes"
+              ? { method: "PUT", body: JSON.stringify({ notes }) }
+              : { method: "DELETE" },
+      ),
+    onSuccess: done,
+  });
+  const openNotes = async () => {
+    setNotes(null);
+    setAsked("notes");
+    setNotes((await ownApi<{ notes: string }>(`${keptPath(kept!.name)}/notes`)).notes);
   };
   const mark = useMutation({
     mutationFn: (body: { title?: string; pinned?: boolean }) =>
@@ -366,18 +424,20 @@ function AgentRow({ agent, current }: { agent: Listed; current: boolean }) {
   });
   const ended = agent.state === "ended";
   const goal = (agent.goal ?? "").split("\n")[0];
-  const name = agent.title || goal;
+  const name = kept?.name || agent.title || goal;
   const close = () => {
     setAsked(null);
     mark.reset();
     end.reset();
     resume.reset();
+    keep.reset();
+    kept_.reset();
   };
   const pick = (what: () => void) => () => {
     setMenu(null);
     what();
   };
-  const failed = (mark.error ?? end.error ?? resume.error) as Error | null;
+  const failed = (mark.error ?? end.error ?? resume.error ?? keep.error ?? kept_.error) as Error | null;
   return (
     <div
       className={cn(ROW, (current || menu) && "bg-accent text-foreground")}
@@ -411,7 +471,12 @@ function AgentRow({ agent, current }: { agent: Listed; current: boolean }) {
       </button>
       {menu && (
         <MenuAt at={menu} onClose={() => setMenu(null)}>
-          {ended && (
+          {kept && ended && (
+            <button role="menuitem" className={MENU_ITEM} onClick={pick(() => kept_.mutate("wake"))}>
+              Wake
+            </button>
+          )}
+          {!kept && ended && (
             <button
               role="menuitem"
               className={MENU_ITEM}
@@ -441,11 +506,55 @@ function AgentRow({ agent, current }: { agent: Listed; current: boolean }) {
               End
             </button>
           )}
+          {kept ? (
+            <>
+              <button role="menuitem" className={MENU_ITEM} onClick={pick(openNotes)}>
+                Notes…
+              </button>
+              <button
+                role="menuitemcheckbox"
+                aria-checked={kept.events}
+                className={MENU_ITEM}
+                onClick={pick(() => kept_.mutate("events"))}
+              >
+                {kept.events ? "✓ " : ""}Wake on the Hub's events
+              </button>
+              <button role="menuitem" className={MENU_ITEM} onClick={pick(() => setAsked("unkeep"))}>
+                Stop keeping
+              </button>
+            </>
+          ) : (
+            !ended && (
+              <button
+                role="menuitem"
+                className={MENU_ITEM}
+                title="Keep it as a persistent agent: it sleeps when idle, and later sessions carry on its job with its notes."
+                onClick={pick(() => {
+                  setTitle(agent.title ?? "");
+                  setAsked("keep");
+                })}
+              >
+                Keep…
+              </button>
+            )
+          )}
         </MenuAt>
       )}
       <Dialog open={asked !== null} onOpenChange={(open) => !open && close()}>
         <DialogContent
-          title={asked === "rename" ? "Rename" : asked === "resume" ? "Resume the agent" : "End the agent?"}
+          title={
+            asked === "rename"
+              ? "Rename"
+              : asked === "resume"
+                ? "Resume the agent"
+                : asked === "keep"
+                  ? "Keep this agent"
+                  : asked === "notes"
+                    ? `${kept?.name}'s notes`
+                    : asked === "unkeep"
+                      ? `Stop keeping ${kept?.name}?`
+                      : "End the agent?"
+          }
           className="w-[min(460px,calc(100vw-32px))]"
         >
           <form
@@ -454,6 +563,9 @@ function AgentRow({ agent, current }: { agent: Listed; current: boolean }) {
               event.preventDefault();
               if (asked === "rename") mark.mutate({ title });
               else if (asked === "resume") resume.mutate();
+              else if (asked === "keep") keep.mutate();
+              else if (asked === "notes") kept_.mutate("notes");
+              else if (asked === "unkeep") kept_.mutate("unkeep");
               else end.mutate();
             }}
           >
@@ -482,18 +594,59 @@ function AgentRow({ agent, current }: { agent: Listed; current: boolean }) {
             {asked === "end" && (
               <p className="m-0">The agent stops now. Its session stays in Sessions, where it can be resumed.</p>
             )}
+            {asked === "keep" && (
+              <input
+                autoFocus
+                value={title}
+                maxLength={40}
+                aria-label="Name"
+                placeholder="Name"
+                onChange={(event) => setTitle(event.target.value)}
+                className={FIELD}
+              />
+            )}
+            {asked === "notes" && (
+              <textarea
+                autoFocus
+                rows={10}
+                aria-label="Notes"
+                value={notes ?? ""}
+                disabled={notes === null}
+                onChange={(event) => setNotes(event.target.value)}
+                className={cn(FIELD, "font-mono text-xs")}
+              />
+            )}
+            {asked === "unkeep" && (
+              <p className="m-0">This session carries on until it ends. Nothing wakes it by name after.</p>
+            )}
             {failed && <p className="m-0 text-destructive">{failed.message}</p>}
             <div className="flex justify-end gap-2.5 pt-2">
               <Button type="button" onClick={close}>
                 Cancel
               </Button>
-              {asked === "end" ? (
-                <Button type="submit" variant="danger" disabled={end.isPending}>
-                  {end.isPending ? "Ending…" : "End the agent"}
+              {asked === "end" || asked === "unkeep" ? (
+                <Button type="submit" variant="danger" disabled={end.isPending || kept_.isPending}>
+                  {asked === "unkeep" ? "Stop keeping" : end.isPending ? "Ending…" : "End the agent"}
                 </Button>
               ) : (
-                <Button type="submit" variant="primary" disabled={mark.isPending || resume.isPending}>
-                  {asked === "rename" ? "Save" : resume.isPending ? "Resuming…" : "Resume"}
+                <Button
+                  type="submit"
+                  variant="primary"
+                  disabled={
+                    mark.isPending ||
+                    resume.isPending ||
+                    keep.isPending ||
+                    kept_.isPending ||
+                    (asked === "keep" && !title.trim())
+                  }
+                >
+                  {asked === "rename" || asked === "notes"
+                    ? "Save"
+                    : asked === "keep"
+                      ? "Keep"
+                      : resume.isPending
+                        ? "Resuming…"
+                        : "Resume"}
                 </Button>
               )}
             </div>
@@ -562,7 +715,6 @@ const keepWidth = (width: number) => keepSide(SIDE_KEY, String(width));
 
 const PAGES: [Tab, string][] = [
   ["sessions", "Sessions"],
-  ["persistent", "Persistent agents"],
   ["pairing", "Browsers"],
   ["customise", "Customise"],
   ["settings", "Settings"],
@@ -588,6 +740,7 @@ export function HubSidebar({
     refetchInterval: 2000,
   });
   const found = useHubAgents();
+  const kept = useKept();
   const health = useQuery({
     queryKey: ["hub/health"],
     queryFn: () => ownApi<{ version: string }>("/health"),
@@ -787,7 +940,12 @@ export function HubSidebar({
         </div>
         <div className="flex gap-0.5 overflow-x-auto sm:flex-col sm:overflow-x-visible">
           {shown.map((a) => (
-            <AgentRow key={a.id} agent={a} current={current.session === a.id} />
+            <AgentRow
+              key={a.id}
+              agent={a}
+              current={current.session === a.id}
+              kept={kept.data?.agents.find((k) => k.session_id === a.id)}
+            />
           ))}
           {found.data && recent.data && shown.length === 0 && (
             <span className="px-3 py-1.5 text-xs text-muted-foreground">None yet</span>
