@@ -9,9 +9,10 @@ A set is one file, ``<name>.set.yaml``, at the top of a listed folder (such as
     - id: 2026-12-08-hydra-lam03-site-placement-static
       key_hash: 3f9a0c1b2d4e
 
-Only a ready case can join a set. A case whose key has changed since it
-joined, or that is gone or no longer ready, keeps the set from running until
-it is added again (which takes its key as it is now) or taken out.
+A draft joins with no key pinned, and marking it ready pins its key then. A
+case that isn't ready, never pinned, gone, or whose key changed since it was
+pinned keeps the set from running until it is pinned again (added again,
+which takes its key as it is now) or taken out.
 """
 
 from __future__ import annotations
@@ -114,17 +115,32 @@ def create(roots: Roots, folder: Path, name: str) -> CaseSet:
     return save(CaseSet(name, folder / f"{name}{SUFFIX}"))
 
 
+def _ready(case: Case) -> bool:
+    return str(case.data.get("status") or "") == "ready"
+
+
 def add(case_set: CaseSet, case: Case) -> CaseSet:
-    """*case* in the set with its key as it is now (again, if it was in)."""
-    if str(case.data.get("status") or "") != "ready":
-        raise SetError(f"{case.id} is not ready: mark it ready first")
-    entry = {"id": case.id, "key_hash": key_hash(case)}
+    """*case* in the set with its key as it is now (again, if it was in); a
+    draft's key is left unpinned until it is marked ready."""
+    entry = {"id": case.id, "key_hash": key_hash(case) if _ready(case) else ""}
     for n, c in enumerate(case_set.cases):
         if c["id"] == case.id:
             case_set.cases[n] = entry
             return save(case_set)
     case_set.cases.append(entry)
     return save(case_set)
+
+
+def pin(roots: Roots, case: Case) -> List[CaseSet]:
+    """*case*'s key pinned in every set that holds it unpinned: the sets it
+    joined as a draft, once it is ready."""
+    if not _ready(case):
+        return []
+    pinned = []
+    for case_set in find_sets(roots):
+        if any(c["id"] == case.id and not c["key_hash"] for c in case_set.cases):
+            pinned.append(add(case_set, case))
+    return pinned
 
 
 def remove(case_set: CaseSet, case_id: str) -> CaseSet:
@@ -138,8 +154,10 @@ def problem(entry: Dict[str, str], case: Optional[Case]) -> str:
     """Why a set's case can't run as it was pinned, or ''."""
     if case is None:
         return "not found"
-    if str(case.data.get("status") or "") != "ready":
+    if not _ready(case):
         return "not ready"
+    if not entry.get("key_hash"):
+        return "not pinned"
     if entry.get("key_hash") != key_hash(case):
         return "key changed"
     return ""
@@ -156,15 +174,33 @@ def state(case_set: CaseSet, cases: Sequence[Case]) -> List[Dict[str, Any]]:
     ]
 
 
-def choose(case_set: CaseSet, cases: Sequence[Case]) -> List[Case]:
-    """The set's cases among *cases*, refused when any can't run as pinned."""
+# A case not yet ready, so with no key pinned: left out of a run, or run with
+# drafts and its results read against its key once it has one.
+DRAFT_PROBLEMS = ("not ready", "not pinned")
+
+
+def drafts_in(case_set: CaseSet, cases: Sequence[Case]) -> List[str]:
+    """The ids of the set's cases not yet ready."""
+    return [r["id"] for r in state(case_set, cases) if r["problem"] in DRAFT_PROBLEMS]
+
+
+def choose(
+    case_set: CaseSet, cases: Sequence[Case], drafts: bool = False
+) -> List[Case]:
+    """The set's cases among *cases*, refused when any can't run as pinned
+    (gone, or its key changed); the ones not yet ready left out, or with
+    *drafts* run too."""
     rows = state(case_set, cases)
-    bad = [f"{r['id']}: {r['problem']}" for r in rows if r["problem"]]
+    bad = [
+        f"{r['id']}: {r['problem']}"
+        for r in rows
+        if r["problem"] and r["problem"] not in DRAFT_PROBLEMS
+    ]
     if bad:
         raise SetError(
             f"the set {case_set.name} can't run as pinned:\n  " + "\n  ".join(bad)
         )
-    wanted = set(case_set.ids)
+    wanted = set(case_set.ids) - (set() if drafts else set(drafts_in(case_set, cases)))
     chosen, seen = [], set()
     for case in cases:
         if case.id in wanted and case.id not in seen:

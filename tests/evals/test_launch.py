@@ -2,6 +2,7 @@
 refused when they can't start, started as a process of their own, listed
 while they run, and stopped. No run here starts an agent."""
 
+import json
 import sys
 import time
 
@@ -138,3 +139,91 @@ def test_runs_at_once_pass_through_as_jobs(evals):
     assert command[command.index("--jobs") + 1] == "4"
     with pytest.raises(launch.LaunchError, match="at once"):
         launch.plan(roots, {**ASK, "jobs": 9})
+
+
+def test_an_effort_passes_through_and_none_leaves_the_default(evals):
+    roots, _ = evals
+    assert "--effort" not in launch.plan(roots, ASK)["command"]
+    command = launch.plan(roots, {**ASK, "effort": "high"})["command"]
+    assert command[command.index("--effort") + 1] == "high"
+    with pytest.raises(launch.LaunchError, match="effort"):
+        launch.plan(roots, {**ASK, "effort": "huge"})
+
+
+def test_a_time_limit_passes_through_and_none_leaves_the_default(evals):
+    roots, _ = evals
+    assert "--timeout-min" not in launch.plan(roots, ASK)["command"]
+    command = launch.plan(roots, {**ASK, "timeout_min": 30})["command"]
+    assert command[command.index("--timeout-min") + 1] == "30"
+    with pytest.raises(launch.LaunchError, match="time limit"):
+        launch.plan(roots, {**ASK, "timeout_min": -1})
+
+
+def test_drafts_pass_through(evals):
+    roots, _ = evals
+    assert "--drafts" not in launch.plan(roots, ASK)["command"]
+    assert "--drafts" in launch.plan(roots, {**ASK, "drafts": True})["command"]
+
+
+def test_a_plan_leaves_drafts_out_unless_asked(evals):
+    roots, _ = evals
+    assert launch.plan(roots, ASK)["left_out"] == 0
+    _case(roots[0], "c", status="draft")
+    casesets.add(casesets.find(roots, "paper-v1"), casebook.find(roots, "c"))
+    plan = launch.plan(roots, ASK)
+    assert (plan["cases"], plan["left_out"]) == (2, 1)
+    plan = launch.plan(roots, {**ASK, "drafts": True})
+    assert (plan["cases"], plan["left_out"]) == (3, 0)
+
+
+def _repeat(out, setup, case, n, result=None):
+    folder = out / setup / case / f"r{n}"
+    (folder / "work").mkdir(parents=True)
+    if result is not None:
+        (folder / "result.json").write_text(json.dumps(result))
+    return folder
+
+
+def test_a_running_run_says_its_spend_errors_time_left_and_what_runs_now(
+    tmp_path, monkeypatch
+):
+    out = tmp_path / "paper"
+    out.mkdir()
+    (out / launch.LAUNCH).write_text(json.dumps({"runs": 6, "jobs": 2}))
+    (out / "matrix.json").write_text(
+        # as matrix.start writes it: the names in cells, the columns in setups
+        json.dumps(
+            {
+                "cells": ["opus-model-only"],
+                "setups": {"opus-model-only": {"column": "model-only"}},
+            }
+        )
+    )
+    done = {"spent_usd": 1.5, "seconds": 100}
+    _repeat(out, "opus-model-only", "grid-03", 1, done)
+    _repeat(out, "opus-model-only", "grid-03", 2, {**done, "status": "api_error"})
+    # set aside to run again: not counted
+    _repeat(out, "opus-model-only", "grid-03", 3, done).rename(
+        out / "opus-model-only" / "grid-03" / "r3.api-error"
+    )
+    _repeat(out, "opus-model-only", "sim-0001", 1)
+    monkeypatch.setattr(launch, "_runs", lambda record: True)
+
+    s = launch.state(out)
+
+    assert (s["finished"], s["spent_usd"], s["api_errors"]) == (2, 3.0, 1)
+    assert s["left_s"] == 200  # 4 left x 100 s, 2 at once
+    assert [(n["case"], n["column"], n["repeat"]) for n in s["now"]] == [
+        ("sim-0001", "model-only", 1)
+    ]
+    assert s["now"][0]["for_s"] >= 0
+
+
+def test_an_ended_run_lists_nothing_running(tmp_path, monkeypatch):
+    out = tmp_path / "paper"
+    out.mkdir()
+    (out / launch.LAUNCH).write_text(json.dumps({"runs": 2}))
+    _repeat(out, "opus-full", "grid-03", 1)
+    monkeypatch.setattr(launch, "_runs", lambda record: False)
+    s = launch.state(out)
+    assert (s["state"], s["now"], s["left_s"]) == ("ended", [], None)
