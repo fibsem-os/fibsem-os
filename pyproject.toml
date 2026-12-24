@@ -135,6 +135,7 @@ test = [
     "httpx2",              # starlette's TestClient, which warns when it falls back to httpx
     "onnx",                # tests/test_inference.py builds a tiny model to run
     "onnxruntime",
+    "hypothesis>=6.100",   # property tests: tests/properties
 ]
 
 # Lint tooling. Install with `pip install .[dev]`.

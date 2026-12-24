@@ -39,7 +39,7 @@ from fibsem.server.access.levels import AgentLevel
 from fibsem.server.hosting import AppServerHost
 from fibsem.structures.attention import Attention
 from fibsem.workflows.events import split_event_id
-from tests.autolamella.test_select_position_asks import (  # noqa: F401
+from tests.autolamella.test_select_position import (  # noqa: F401
     SETUP,
     _experiment,
     microscope,

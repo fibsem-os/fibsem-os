@@ -22,7 +22,7 @@ from fibsem.server.hosting import AppServerHost
 from fibsem.structures.attention import Attention
 from fibsem.structures.settings import BeamType
 from fibsem.workflows.proposals import SITE_PLACEMENT
-from tests.autolamella.test_select_position_asks import (  # noqa: F401
+from tests.autolamella.test_select_position import (  # noqa: F401
     SETUP,
     _experiment,
     microscope,

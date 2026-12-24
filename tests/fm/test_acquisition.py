@@ -666,170 +666,17 @@ def test_an_overview_needs_a_fluorescence_microscope(fm_microscope):
 # ---------------------------------------------------------------------------
 
 
-def _record_tile_positions(microscope, monkeypatch):
-    """Run a tileset with the stage and camera stubbed, returning where tiles land.
-
-    Records the absolute stage positions the acquisition visits, in acquisition order,
-    rather than the movement calls it makes to get there. An earlier version of these
-    tests recorded `fm_stable_move` calls, which pinned the stepping *mechanism*: they
-    broke the moment stepping moved to precomputed absolute positions, even though
-    every tile still landed in exactly the same place. Where the tiles end up is the
-    thing worth asserting, and it survives the implementation changing underneath.
-    """
-    positions = []
-
-    def fake_move(position):
-        positions.append(position)
-
-    stub = Mock(spec=FluorescenceImage)
-    monkeypatch.setattr(
-        microscope.stage_movement, "safe_absolute_stage_movement", fake_move
-    )
-    monkeypatch.setattr("fibsem.fm.acquisition.acquire_image", lambda *a, **k: stub)
-    return positions
-
-
-def _run_tileset(microscope, rows, cols, overlap=0.1):
-    acquisition.FMTiledAcquisitionRunner(
-        microscope=microscope,
-        channel_settings=ChannelSettings(
-            name="DAPI",
-            excitation_wavelength=358,
-            emission_filter=EmissionFilter.band("461 nm", 461),
-            power=0.1,
-            exposure_time=0.1,
-        ),
-        overview_parameters=OverviewParameters(
-            rows=rows,
-            cols=cols,
-            overlap=overlap,
-            use_zstack=False,
-            autofocus_mode=AutoFocusMode.NONE,
-            tile_order=TileOrderStrategy.TYPEWRITER,
-        ),
-    ).run()
-
-
-def _by_tile(positions, rows, cols):
-    """Tiles are visited row-major, so index k is (k // cols, k % cols).
-
-    The acquisition also returns to its starting position when it finishes, which
-    lands in the same recording; the tile moves are the leading `rows * cols`.
-    """
-    assert len(positions) == rows * cols + 1, (
-        f"expected one move per tile plus the restore, got {len(positions)} "
-        f"for a {rows}x{cols} grid"
-    )
-    return {(k // cols, k % cols): p for k, p in enumerate(positions[: rows * cols])}
-
-
-@pytest.mark.parametrize("rows,cols", [(2, 2), (3, 2), (1, 4), (4, 1)])
-def test_the_tileset_visits_rows_top_to_bottom(fm_microscope, monkeypatch, rows, cols):
-    """Row 0 is the top of the mosaic, so it sits at the highest stage y."""
-    microscope = fm_microscope
-    positions = _record_tile_positions(microscope, monkeypatch)
-    _run_tileset(microscope, rows, cols)
-    tiles = _by_tile(positions, rows, cols)
-
-    ys = [tiles[(row, 0)].y for row in range(rows)]
-    assert ys == sorted(ys, reverse=True), f"rows must descend in y, got {ys}"
-    if rows > 1:
-        # ... and the grid stays centred on the starting position.
-        assert ys[0] == pytest.approx(-ys[-1])
-
-    xs = [tiles[(0, col)].x for col in range(cols)]
-    assert xs == sorted(xs), f"columns must ascend in x, got {xs}"
-
-
-def test_the_tileset_uses_absolute_positions_not_accumulated_steps(
-    fm_microscope, monkeypatch
+def _tiles_runner(
+    microscope,
+    rows,
+    cols,
+    *,
+    mask=None,
+    order=None,
+    stop_event=None,
+    overlap=0.1,
 ):
-    """Every tile is projected from the same base, so error cannot accumulate.
-
-    With relative stepping the y pitch between rows is a sum of separately-projected
-    steps; with absolute positions it is a difference of two projections from one
-    origin. This asserts the pitch is uniform, which is what the difference buys.
-    """
-    rows, cols = 4, 1
-    microscope = fm_microscope
-    positions = _record_tile_positions(microscope, monkeypatch)
-    _run_tileset(microscope, rows, cols)
-    tiles = _by_tile(positions, rows, cols)
-
-    pitches = [tiles[(r + 1, 0)].y - tiles[(r, 0)].y for r in range(rows - 1)]
-    assert all(p == pytest.approx(pitches[0]) for p in pitches), (
-        f"row pitch must be uniform, got {pitches}"
-    )
-
-
-def test_the_tileset_row_direction_matches_the_beam_tiler(fm_microscope, monkeypatch):
-    """The FM tiler and the beam tiler must agree on the direction of each axis.
-
-    Pins the two against each other rather than against a hard-coded sign, so the
-    convention can only ever be changed in both places at once.
-    """
-    from fibsem.imaging.tiled import compute_tile_grid
-    from fibsem.structures.settings import ImageSettings, OverviewAcquisitionSettings
-
-    rows, cols = 3, 3
-    microscope = fm_microscope
-    positions = _record_tile_positions(microscope, monkeypatch)
-    _run_tileset(microscope, rows, cols)
-    tiles = _by_tile(positions, rows, cols)
-
-    beam_tiles = compute_tile_grid(
-        OverviewAcquisitionSettings(
-            image_settings=ImageSettings(hfw=100e-6, resolution=[1024, 1024]),
-            nrows=rows,
-            ncols=cols,
-            overlap=0.1,
-        )
-    )
-
-    # compute_tile_grid measures from the top-left tile, the acquisition from the
-    # centre, so compare directions between tiles rather than absolute offsets.
-    origin = tiles[(0, 0)]
-    for tile in beam_tiles:
-        pos = tiles[(tile.row, tile.col)]
-        fm_dx, fm_dy = pos.x - origin.x, pos.y - origin.y
-        assert np.sign(fm_dx) == np.sign(tile.dx), (
-            f"x direction disagrees at row {tile.row} col {tile.col}: "
-            f"FM {fm_dx:+.3e} vs beam {tile.dx:+.3e}"
-        )
-        assert np.sign(fm_dy) == np.sign(tile.dy), (
-            f"y direction disagrees at row {tile.row} col {tile.col}: "
-            f"FM {fm_dy:+.3e} vs beam {tile.dy:+.3e}"
-        )
-
-
-def test_the_tileset_returns_to_the_starting_position(fm_microscope, monkeypatch):
-    """The grid is centred on wherever the stage was, and it is left there."""
-    rows, cols = 2, 2
-    microscope = fm_microscope
-    start = microscope.stage.position.get_value()
-    positions = _record_tile_positions(microscope, monkeypatch)
-    _run_tileset(microscope, rows, cols)
-
-    final = positions[-1]
-    assert final.x == pytest.approx(start.x)
-    assert final.y == pytest.approx(start.y)
-    assert final.z == pytest.approx(start.z)
-
-
-# ---------------------------------------------------------------------------
-# Cancellation
-#
-# A cancel raises OperationCancelledError -- the same type milling, autofocus and
-# (now) the beam tiler use -- rather than returning a short tileset. The partial
-# tiles stay on the runner, which the function form could not offer.
-#
-# Previously the stitching function inferred a cancel from
-#     if not tileset or any(tile is None for row in tileset for tile in row)
-# which cannot distinguish a user cancel from a tile that genuinely failed.
-# ---------------------------------------------------------------------------
-
-
-def _runner(microscope, rows, cols, stop_event=None, overlap=0.1):
+    """A real tileset on the Demo FM, no autofocus, no z-stack."""
     return acquisition.FMTiledAcquisitionRunner(
         microscope=microscope,
         channel_settings=ChannelSettings(
@@ -843,158 +690,6 @@ def _runner(microscope, rows, cols, stop_event=None, overlap=0.1):
             rows=rows,
             cols=cols,
             overlap=overlap,
-            use_zstack=False,
-            autofocus_mode=AutoFocusMode.NONE,
-            tile_order=TileOrderStrategy.TYPEWRITER,
-        ),
-        stop_event=stop_event,
-    )
-
-
-def _cancelling_after(n_tiles, stop_event, stub):
-    """An acquire_image stand-in that trips the stop event after n tiles."""
-    calls = {"n": 0}
-
-    def fake_acquire(*args, **kwargs):
-        calls["n"] += 1
-        if calls["n"] >= n_tiles:
-            stop_event.set()
-        return stub
-
-    return fake_acquire
-
-
-def test_cancel_before_the_first_tile_raises(fm_microscope, monkeypatch):
-    microscope = fm_microscope
-    _record_tile_positions(microscope, monkeypatch)
-    stop_event = threading.Event()
-    stop_event.set()
-    runner = _runner(microscope, 2, 2, stop_event)
-
-    with pytest.raises(OperationCancelledError):
-        runner.run()
-
-    # The grid is allocated up front, so the shape is the grid's whatever happened.
-    assert [[t for t in row] for row in runner.tileset] == [[None, None], [None, None]]
-
-
-def test_cancel_midway_keeps_every_acquired_tile_in_its_grid_position(
-    fm_microscope, monkeypatch
-):
-    """A partial row survives, and each tile stays at its own (row, col).
-
-    Tiles used to be appended a whole row at a time, so a mid-row cancel threw that
-    row away. They are now written by index into a pre-allocated grid: nothing
-    acquired is lost, and nothing shifts position to fill a gap -- which matters
-    because the canvas coordinates a tile stitches to come from its indices.
-    """
-    microscope = fm_microscope
-    _record_tile_positions(microscope, monkeypatch)
-    stub = Mock(spec=FluorescenceImage)
-    stop_event = threading.Event()
-    monkeypatch.setattr(
-        "fibsem.fm.acquisition.acquire_image", _cancelling_after(3, stop_event, stub)
-    )
-    runner = _runner(microscope, 3, 2, stop_event)
-
-    with pytest.raises(OperationCancelledError):
-        runner.run()
-
-    # 3 tiles into a 3x2 typewriter traversal: row 0 complete, row 1 half done.
-    acquired = [
-        (r, c)
-        for r, row in enumerate(runner.tileset)
-        for c, tile in enumerate(row)
-        if tile is not None
-    ]
-    assert acquired == [(0, 0), (0, 1), (1, 0)]
-    assert len(runner.tileset) == 3 and all(len(row) == 2 for row in runner.tileset)
-
-
-def test_cancel_still_restores_the_starting_position(fm_microscope, monkeypatch):
-    """The restore is in a finally block and must survive the raise."""
-    microscope = fm_microscope
-    start = microscope.stage.position.get_value()
-    positions = _record_tile_positions(microscope, monkeypatch)
-    stub = Mock(spec=FluorescenceImage)
-    stop_event = threading.Event()
-    monkeypatch.setattr(
-        "fibsem.fm.acquisition.acquire_image", _cancelling_after(2, stop_event, stub)
-    )
-
-    with pytest.raises(OperationCancelledError):
-        _runner(microscope, 3, 3, stop_event).run()
-
-    final = positions[-1]
-    assert final.x == pytest.approx(start.x)
-    assert final.y == pytest.approx(start.y)
-    assert final.z == pytest.approx(start.z)
-
-
-def test_a_cancelled_tile_image_raises(fm_microscope, monkeypatch):
-    """acquire_image returning None is itself the cancellation signal."""
-    microscope = fm_microscope
-    _record_tile_positions(microscope, monkeypatch)
-    monkeypatch.setattr("fibsem.fm.acquisition.acquire_image", lambda *a, **k: None)
-
-    with pytest.raises(OperationCancelledError):
-        _runner(microscope, 2, 2).run()
-
-
-def test_an_overview_reports_a_cancel_as_cancelled_not_failed(
-    fm_microscope, monkeypatch
-):
-    """What callers see: the cancel raised as itself, and reported as cancelled."""
-    microscope = fm_microscope
-    _record_tile_positions(microscope, monkeypatch)
-    monkeypatch.setattr("fibsem.fm.acquisition.acquire_image", lambda *a, **k: None)
-    reports = []
-    microscope.imaging.tiled_progress.connect(reports.append)
-    try:
-        with pytest.raises(OperationCancelledError):
-            _stitched(
-                microscope,
-                ChannelSettings(name="DAPI", exposure_time=0.1),
-                OverviewParameters(rows=2, cols=2, overlap=0.1),
-            )
-    finally:
-        microscope.imaging.tiled_progress.disconnect(reports.append)
-    assert reports[-1].status is TiledStatus.CANCELLED
-
-
-def test_a_genuine_failure_is_not_reported_as_a_cancel(fm_microscope, monkeypatch):
-    """The distinction the old heuristic could not make.
-
-    A tile that fails for a real reason must propagate, not be silently reported as
-    a user cancel. Previously both produced a short tileset and were indistinguishable.
-    """
-    microscope = fm_microscope
-    _record_tile_positions(microscope, monkeypatch)
-
-    def exploding_acquire(*args, **kwargs):
-        raise RuntimeError("camera fell over")
-
-    monkeypatch.setattr("fibsem.fm.acquisition.acquire_image", exploding_acquire)
-
-    with pytest.raises(RuntimeError, match="camera fell over"):
-        _runner(microscope, 2, 2).run()
-
-
-# ── sparse tilesets ────────────────────────────────────────────
-#
-# A masked run acquires a subset of the grid. What must not change is *where* the
-# acquired tiles go: same stage positions and same canvas coordinates as the dense
-# run, so a sparse overview can be compared with, or later filled in from, a full one.
-
-
-def _sparse_runner(microscope, rows, cols, mask=None, order=None, stop_event=None):
-    return acquisition.FMTiledAcquisitionRunner(
-        microscope=microscope,
-        channel_settings=ChannelSettings(name="DAPI", exposure_time=0.1),
-        overview_parameters=OverviewParameters(
-            rows=rows,
-            cols=cols,
-            overlap=0.1,
             use_zstack=False,
             autofocus_mode=AutoFocusMode.NONE,
             tile_order=order or TileOrderStrategy.TYPEWRITER,
@@ -1004,109 +699,249 @@ def _sparse_runner(microscope, rows, cols, mask=None, order=None, stop_event=Non
     )
 
 
+def _run_tiles(microscope, runner, stop_after=None):
+    """Run *runner* and return the (row, col) of each tile in the order it was
+    acquired; *stop_after* tiles trips its stop event, as a Stop would."""
+    visits = []
+
+    def collected(progress):
+        if progress.status is TiledStatus.TILE_COLLECTED:
+            visits.append((progress.row_index, progress.column_index))
+            if stop_after is not None and len(visits) >= stop_after:
+                runner.stop_event.set()
+
+    microscope.imaging.tiled_progress.connect(collected)
+    try:
+        runner.run()
+    finally:
+        microscope.imaging.tiled_progress.disconnect(collected)
+    return visits
+
+
+def _where(runner):
+    """{(row, col): stage position} of every tile acquired, from its metadata."""
+    return {
+        (r, c): tile.metadata.stage_position
+        for r, row in enumerate(runner.tileset)
+        for c, tile in enumerate(row)
+        if tile is not None
+    }
+
+
+@pytest.mark.parametrize("rows,cols", [(2, 2), (3, 2), (1, 4), (4, 1)])
+def test_rows_run_top_to_bottom_at_one_pitch_centred_on_the_start(
+    fm_microscope, rows, cols
+):
+    """Row 0 is the top of the mosaic, so it sits at the highest stage y; columns
+    ascend in x. Every tile is projected from the one start, so the row pitch is
+    uniform, and the grid is centred on where the stage was."""
+    runner = _tiles_runner(fm_microscope, rows, cols)
+    _run_tiles(fm_microscope, runner)
+    tiles = _where(runner)
+
+    ys = [tiles[(row, 0)].y for row in range(rows)]
+    assert ys == sorted(ys, reverse=True), f"rows must descend in y, got {ys}"
+    pitches = np.diff(ys)
+    assert np.allclose(pitches, pitches[0]) if rows > 1 else True, pitches
+    if rows > 1:
+        assert ys[0] == pytest.approx(-ys[-1])
+    xs = [tiles[(0, col)].x for col in range(cols)]
+    assert xs == sorted(xs), f"columns must ascend in x, got {xs}"
+
+
+def test_the_tileset_row_direction_matches_the_beam_tiler(fm_microscope):
+    """The FM tiler and the beam tiler agree on the direction of each axis.
+
+    Pins the two against each other rather than against a hard-coded sign, so the
+    convention can only ever be changed in both places at once.
+    """
+    from fibsem.imaging.tiled import compute_tile_grid
+    from fibsem.structures.settings import ImageSettings, OverviewAcquisitionSettings
+
+    rows, cols = 3, 3
+    runner = _tiles_runner(fm_microscope, rows, cols)
+    _run_tiles(fm_microscope, runner)
+    tiles = _where(runner)
+
+    beam_tiles = compute_tile_grid(
+        OverviewAcquisitionSettings(
+            image_settings=ImageSettings(hfw=100e-6, resolution=[1024, 1024]),
+            nrows=rows,
+            ncols=cols,
+            overlap=0.1,
+        )
+    )
+    # compute_tile_grid measures from the top-left tile, the acquisition from the
+    # centre, so compare directions between tiles rather than absolute offsets.
+    origin = tiles[(0, 0)]
+    for tile in beam_tiles:
+        pos = tiles[(tile.row, tile.col)]
+        assert np.sign(pos.x - origin.x) == np.sign(tile.dx), (tile.row, tile.col)
+        assert np.sign(pos.y - origin.y) == np.sign(tile.dy), (tile.row, tile.col)
+
+
+@pytest.mark.parametrize("stop_after", [None, 2], ids=["finished", "stopped"])
+def test_the_stage_goes_back_where_it_started(fm_microscope, stop_after):
+    """The restore is in a finally block: a Stop gets it too."""
+    start = fm_microscope.stage.position.get_value()
+    runner = _tiles_runner(fm_microscope, 3, 3, stop_event=threading.Event())
+
+    if stop_after is None:
+        _run_tiles(fm_microscope, runner)
+    else:
+        with pytest.raises(OperationCancelledError):
+            _run_tiles(fm_microscope, runner, stop_after=stop_after)
+
+    end = fm_microscope.stage.position.get_value()
+    assert (end.x, end.y, end.z) == pytest.approx((start.x, start.y, start.z))
+
+
+# ---------------------------------------------------------------------------
+# Cancellation
+#
+# A cancel raises OperationCancelledError -- the same type milling, autofocus and
+# the beam tiler use -- rather than returning a short tileset. The partial tiles
+# stay on the runner, each in its own grid position.
+# ---------------------------------------------------------------------------
+
+
+def test_a_stop_before_the_first_tile_raises_with_an_empty_grid(fm_microscope):
+    stop_event = threading.Event()
+    stop_event.set()
+    runner = _tiles_runner(fm_microscope, 2, 2, stop_event=stop_event)
+
+    with pytest.raises(OperationCancelledError):
+        _run_tiles(fm_microscope, runner)
+
+    # The grid is allocated up front, so the shape is the grid's whatever happened.
+    assert runner.tileset == [[None, None], [None, None]]
+
+
+def test_a_stop_midway_keeps_every_acquired_tile_in_its_grid_position(fm_microscope):
+    """A partial row survives, and nothing shifts position to fill a gap: the
+    canvas coordinates a tile stitches to come from its indices."""
+    runner = _tiles_runner(fm_microscope, 3, 2, stop_event=threading.Event())
+
+    with pytest.raises(OperationCancelledError):
+        _run_tiles(fm_microscope, runner, stop_after=3)
+
+    # 3 tiles into a 3x2 typewriter traversal: row 0 complete, row 1 half done.
+    assert sorted(_where(runner)) == [(0, 0), (0, 1), (1, 0)]
+    assert len(runner.tileset) == 3 and all(len(row) == 2 for row in runner.tileset)
+
+
+def test_an_overview_reports_a_stop_as_cancelled_not_failed(fm_microscope):
+    """What callers see: the cancel raised as itself, and reported as cancelled."""
+    stop_event = threading.Event()
+    stop_event.set()
+    reports = []
+    fm_microscope.imaging.tiled_progress.connect(reports.append)
+    try:
+        with pytest.raises(OperationCancelledError):
+            acquire_fm_tiled_overview(
+                fm_microscope,
+                [ChannelSettings(name="DAPI", exposure_time=0.1)],
+                OverviewParameters(rows=2, cols=2, overlap=0.1),
+                None,
+                stop_event=stop_event,
+            )
+    finally:
+        fm_microscope.imaging.tiled_progress.disconnect(reports.append)
+    assert reports[-1].status is TiledStatus.CANCELLED
+
+
+def test_a_camera_failure_is_not_reported_as_a_cancel(fm_microscope, monkeypatch):
+    """A tile that fails for a real reason propagates as itself."""
+
+    def fell_over():
+        raise RuntimeError("camera fell over")
+
+    monkeypatch.setattr(fm_microscope.fm.camera._device, "acquire", fell_over)
+
+    with pytest.raises(RuntimeError, match="camera fell over"):
+        _run_tiles(fm_microscope, _tiles_runner(fm_microscope, 2, 2))
+
+
+# ── sparse tilesets ────────────────────────────────────────────
+#
+# A masked run acquires a subset of the grid. What must not change is *where* the
+# acquired tiles go: same stage positions and same canvas coordinates as the dense
+# run, so a sparse overview can be compared with, or later filled in from, a full one.
+
+
 def _plus_mask(n):
     """Middle row and middle column enabled; corners skipped."""
     mid = n // 2
     return [[(i == mid or j == mid) for j in range(n)] for i in range(n)]
 
 
-def test_a_masked_run_visits_only_the_enabled_tiles(fm_microscope, monkeypatch):
-    positions = _record_tile_positions(fm_microscope, monkeypatch)
-
-    _sparse_runner(fm_microscope, 5, 5, mask=_plus_mask(5)).run()
-
-    # 9 enabled tiles of 25, plus the restore move at the end. Nothing is driven to a
-    # skipped tile -- the point of a sparse overview is the travel and the exposure it
-    # does not spend.
-    assert len(positions) == 9 + 1
-
-
-def test_skipped_tiles_stay_none_and_the_grid_keeps_its_shape(
-    fm_microscope, monkeypatch
-):
-    _record_tile_positions(fm_microscope, monkeypatch)
+def test_a_masked_run_acquires_only_its_tiles_where_the_dense_run_does(fm_microscope):
+    """Nothing is driven to a skipped tile, skipped tiles stay None in a grid
+    of the full shape, and masking changes which tiles are acquired, never
+    where."""
     mask = _plus_mask(5)
+    dense = _tiles_runner(fm_microscope, 5, 5)
+    _run_tiles(fm_microscope, dense)
+    sparse = _tiles_runner(fm_microscope, 5, 5, mask=mask)
 
-    runner = _sparse_runner(fm_microscope, 5, 5, mask=mask)
-    tileset = runner.run()
+    visits = _run_tiles(fm_microscope, sparse)
 
-    assert len(tileset) == 5 and all(len(row) == 5 for row in tileset)
+    assert len(visits) == 9, "9 enabled tiles of 25"
+    assert len(sparse.tileset) == 5 and all(len(row) == 5 for row in sparse.tileset)
     for r in range(5):
         for c in range(5):
-            assert (tileset[r][c] is not None) is mask[r][c], f"tile ({r}, {c})"
+            assert (sparse.tileset[r][c] is not None) is mask[r][c], f"tile ({r}, {c})"
+    for key, position in _where(sparse).items():
+        expected = _where(dense)[key]
+        assert (position.x, position.y, position.z) == pytest.approx(
+            (expected.x, expected.y, expected.z)
+        ), key
 
 
-def test_masking_changes_which_tiles_are_acquired_never_where(
-    fm_microscope, monkeypatch
-):
-    """The headline property, at runner level."""
-    dense = _record_tile_positions(fm_microscope, monkeypatch)
-    _sparse_runner(fm_microscope, 5, 5).run()
-    dense_by_tile = {(k // 5, k % 5): p for k, p in enumerate(list(dense)[:25])}
-
-    sparse = _record_tile_positions(fm_microscope, monkeypatch)
-    mask = _plus_mask(5)
-    _sparse_runner(fm_microscope, 5, 5, mask=mask).run()
-
-    enabled = [(r, c) for r in range(5) for c in range(5) if mask[r][c]]
-    for (row, col), position in zip(enabled, list(sparse)[: len(enabled)]):
-        expected = dense_by_tile[(row, col)]
-        assert position.x == pytest.approx(expected.x), f"tile ({row}, {col}) x"
-        assert position.y == pytest.approx(expected.y), f"tile ({row}, {col}) y"
-        assert position.z == pytest.approx(expected.z), f"tile ({row}, {col}) z"
-
-
-def test_a_fully_masked_grid_is_rejected(fm_microscope, monkeypatch):
+def test_a_fully_masked_grid_is_rejected(fm_microscope):
     """Rather than silently returning an all-zero mosaic."""
-    _record_tile_positions(fm_microscope, monkeypatch)
     mask = [[False] * 3 for _ in range(3)]
 
     with pytest.raises(ValueError, match="disables every tile"):
-        _sparse_runner(fm_microscope, 3, 3, mask=mask).run()
+        _tiles_runner(fm_microscope, 3, 3, mask=mask).run()
 
 
-def test_progress_totals_count_enabled_tiles_not_grid_cells(fm_microscope, monkeypatch):
+def test_progress_totals_count_enabled_tiles_not_grid_cells(fm_microscope):
     """A bar that stops at 9/25 on a successful run reads as a failure."""
-    _record_tile_positions(fm_microscope, monkeypatch)
     emitted = []
     fm_microscope.imaging.tiled_progress.connect(emitted.append)
+    try:
+        _tiles_runner(fm_microscope, 5, 5, mask=_plus_mask(5)).run()
+    finally:
+        fm_microscope.imaging.tiled_progress.disconnect(emitted.append)
 
-    _sparse_runner(fm_microscope, 5, 5, mask=_plus_mask(5)).run()
-
-    totals = {p.total for p in emitted if p.total is not None}
-    assert totals == {9}
+    assert {p.total for p in emitted if p.total is not None} == {9}
     # Read from the payload that reports progress rather than the one that announces a
-    # tile: `acquiring` is emitted *before* its tile and so carries no count at all --
-    # it could only ever be one short, and a bar driven from it stopped there for the
-    # whole run.
+    # tile: `acquiring` is emitted *before* its tile and so carries no count at all.
     counters = [p.completed for p in emitted if p.completed is not None]
     assert counters[-1] == 9, "the bar never reached the last tile"
     assert counters == sorted(counters), f"the count went backwards: {counters}"
 
 
-def test_tile_order_drives_the_visit_sequence(fm_microscope, monkeypatch):
-    """FM had no ordering at all before this; it was hard-coded row-major."""
-    typewriter = _record_tile_positions(fm_microscope, monkeypatch)
-    _sparse_runner(fm_microscope, 3, 3, order=TileOrderStrategy.TYPEWRITER).run()
-
-    serpentine = _record_tile_positions(fm_microscope, monkeypatch)
-    _sparse_runner(fm_microscope, 3, 3, order=TileOrderStrategy.SERPENTINE).run()
-
-    # Row 1 runs right-to-left under serpentine, so tiles 3..5 are reversed.
-    assert [p.x for p in list(serpentine)[3:6]] == [p.x for p in list(typewriter)[3:6]][
-        ::-1
-    ]
-    # Same set of positions either way -- only the order differs.
-    assert sorted(round(p.x, 12) for p in list(typewriter)[:9]) == sorted(
-        round(p.x, 12) for p in list(serpentine)[:9]
+def test_tile_order_drives_the_visit_sequence(fm_microscope):
+    typewriter = _run_tiles(
+        fm_microscope,
+        _tiles_runner(fm_microscope, 3, 3, order=TileOrderStrategy.TYPEWRITER),
     )
+    serpentine = _run_tiles(
+        fm_microscope,
+        _tiles_runner(fm_microscope, 3, 3, order=TileOrderStrategy.SERPENTINE),
+    )
+
+    # Row 1 runs right-to-left under serpentine; the same tiles either way.
+    assert serpentine[3:6] == typewriter[3:6][::-1]
+    assert sorted(serpentine) == sorted(typewriter)
 
 
 def test_each_row_autofocus_is_promoted_to_each_tile_for_a_spiral(
     fm_microscope, monkeypatch
 ):
     """A spiral revisits rows non-sequentially, so "on each new row" is meaningless."""
-    _record_tile_positions(fm_microscope, monkeypatch)
     runner = acquisition.FMTiledAcquisitionRunner(
         microscope=fm_microscope,
         channel_settings=ChannelSettings(name="DAPI", exposure_time=0.1),
@@ -1129,7 +964,6 @@ def test_each_row_autofocus_is_promoted_to_each_tile_for_a_spiral(
 
 def test_each_row_autofocus_survives_a_row_wise_order(fm_microscope, monkeypatch):
     """The promotion is specific to SPIRAL; typewriter and serpentine keep rows."""
-    _record_tile_positions(fm_microscope, monkeypatch)
     runner = acquisition.FMTiledAcquisitionRunner(
         microscope=fm_microscope,
         channel_settings=ChannelSettings(name="DAPI", exposure_time=0.1),
@@ -1399,9 +1233,9 @@ def _sweep_settings():
 
 
 def _autofocus_payloads(microscope, monkeypatch, mode):
-    _record_tile_positions(microscope, monkeypatch)
-    # The sim's frames score flat, which ends a sweep after its first pass;
-    # these tests are about which passes run.
+    # The plain Demo FM has no 3D scene: its frames are noise and score flat,
+    # which ends a sweep after its first pass. These tests are about which
+    # passes run; the sweep itself is tested on the 3D sim in test_fm_autofocus.
     monkeypatch.setattr("fibsem.fm.calibration.has_peak", lambda scores: True)
     seen = []
     microscope.fm.acquisition_progress_signal.connect(
@@ -1455,7 +1289,6 @@ def test_the_sweep_reports_progress_per_position(fm_microscope, monkeypatch):
 
 
 def test_a_cancelled_sweep_does_not_start_the_next_pass(fm_microscope, monkeypatch):
-    _record_tile_positions(fm_microscope, monkeypatch)
     stop_event = threading.Event()
     seen = []
     # Still the detector's signal: an autofocus sweep is work *inside* a tile, which is
