@@ -155,6 +155,8 @@ def run(port: int, window: bool = True, minimised: bool = False) -> int:
         url=lambda: f"http://127.0.0.1:{port}",
     )
     slack = _slack(hub, agents, port)
+    persistent = PersistentAgents(agents, history)
+    slack.heard = persistent.heard
     simulator = Simulator(hub)
     stopping = threading.Event()
     # The window sets *has_window* once up; the shortcut sets *bring_forward*.
@@ -179,7 +181,7 @@ def run(port: int, window: bool = True, minimised: bool = False) -> int:
                     on_show,
                     slack=slack,
                 ),
-                PersistentAgents(agents, history),
+                persistent,
                 auth,
             ),
             host="127.0.0.1",

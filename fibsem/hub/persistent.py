@@ -145,9 +145,11 @@ class PersistentAgents:
         who: str,
         budget_usd: Optional[float] = None,
         fresh_hours: Optional[float] = None,
+        events: bool = False,
     ) -> Dict[str, Any]:
         """Add the persistent agent *name* with its standing *goal*. Nothing
-        starts until it is first woken."""
+        starts until it is first woken; with *events*, the Hub's own events
+        wake it too (`heard`)."""
         name, goal = str(name or "").strip(), str(goal or "").strip()
         if not _NAME.match(name):
             raise _refused(
@@ -177,6 +179,7 @@ class PersistentAgents:
                 "goal": goal,
                 "budget_usd": budget_usd,
                 "fresh_hours": hours,
+                "events": bool(events),
                 "made_by": who,
                 "made_at": self._clock(),
                 "sessions": [],
@@ -213,6 +216,7 @@ class PersistentAgents:
             "goal": agent.get("goal"),
             "budget_usd": agent.get("budget_usd"),
             "fresh_hours": agent.get("fresh_hours", FRESH_HOURS),
+            "events": bool(agent.get("events")),
             "made_by": agent.get("made_by"),
             "session_id": last["session_id"] if last else None,
             "session_started": last["started_at"] if last else None,
@@ -299,6 +303,22 @@ class PersistentAgents:
                     )
                     return self._told(name, session_id, why, sender, "resumed")
             return self._start(name, agent, last, why and f"{why} (from {sender})", who)
+
+    def heard(self, text: str, session_id: Optional[str] = None) -> None:
+        """One of the Hub's events (a gateway quiet or back, an agent ended,
+        one waiting on a person), in words: wakes each agent made with
+        ``events``, but never for its own sessions, so its own end or wait
+        never wakes it. Never raises: an event never waits on a wake."""
+        for name, agent in self._read().items():
+            if not agent.get("events"):
+                continue
+            own = {s.get("session_id") for s in agent.get("sessions") or []}
+            if session_id is not None and session_id in own:
+                continue
+            try:
+                self.wake(name, text, "the Hub", "the Hub's events")
+            except Exception as e:  # noqa: BLE001 - say why, carry on
+                log.warning("Couldn't wake %s for %r: %s", name, text, e)
 
     def _told(
         self, name: str, session_id: str, why: Optional[str], sender: str, how: str
@@ -409,6 +429,7 @@ def build_persistent_router(
                 who,
                 _number(body.get("budget_usd")),
                 _number(body.get("fresh_hours")),
+                body.get("events") is True,
             )
         )
 

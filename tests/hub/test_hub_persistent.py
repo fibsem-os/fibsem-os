@@ -260,3 +260,21 @@ def test_the_watch_says_a_sent_line_as_from_its_sender_and_it_wakes_the_agent():
     del event["payload"]["sender"]
     watch_mod._print_events([event], 0, lines.append)
     assert lines == []
+
+
+def test_hub_events_wake_an_agent_made_to_hear_them_but_never_its_own(lasting):
+    lasting.persistent.make("Hub", "Oversee the lab.", "pat", events=True)
+    lasting.persistent.make("Quiet", "Something else.", "pat")
+    assert lasting.persistent.get("Hub")["events"] is True
+    lasting.persistent.heard("Hydra-2's gateway isn't answering. 5 min.")
+    run = _started(lasting)
+    assert "Hydra-2's gateway isn't answering" in _goal(run)
+    assert "(from the Hub's events)" in _goal(run)
+    own = lasting.persistent.get("Hub")["session_id"]
+    lasting.persistent.heard("The agent is waiting on you.", own)
+    host = lasting.agents.servers.get(own).state.host
+    assert [
+        e for e in host.buffer.events_since(0)["events"] if e["kind"] == "note"
+    ] == []
+    assert len(lasting.runs()) == 1
+    assert lasting.persistent.get("Quiet")["state"] is None
