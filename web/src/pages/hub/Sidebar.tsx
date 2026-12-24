@@ -562,6 +562,7 @@ const keepWidth = (width: number) => keepSide(SIDE_KEY, String(width));
 
 const PAGES: [Tab, string][] = [
   ["sessions", "Sessions"],
+  ["persistent", "Persistent agents"],
   ["pairing", "Browsers"],
   ["customise", "Customise"],
   ["settings", "Settings"],
