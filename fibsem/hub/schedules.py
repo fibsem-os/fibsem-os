@@ -213,7 +213,12 @@ class Schedules:
         state_file: Optional[Path] = None,
         now: Callable[[], datetime] = datetime.now,
         every_s: float = CHECK_S,
+        wake: Optional[Callable[..., Dict[str, Any]]] = None,
     ) -> None:
+        """*wake* wakes a persistent agent by name (`PersistentAgents.wake`):
+        a schedule that names an ``agent`` wakes it instead of starting a
+        session of its own. None on a Hub with no persistent agents."""
+        self._wake = wake
         self._hub = hub
         self._agents = agents
         self._history = history
@@ -294,6 +299,9 @@ class Schedules:
         goal = str(body.get("goal") or "").strip()
         if not goal or len(goal) > MAX_GOAL:
             raise _refused(f"Give it a goal of at most {MAX_GOAL} characters.")
+        agent = str(body.get("agent") or "").strip()
+        if agent:
+            return self._checked_wake(name, goal, agent, body)
         try:
             budget = float(str(body.get("budget_usd")))
         except (TypeError, ValueError):
@@ -313,6 +321,21 @@ class Schedules:
             "budget_usd": budget,
             "when": checked_when(body.get("when")),
             "settings": settings,
+            "on": body.get("on", True) is not False,
+        }
+
+    def _checked_wake(
+        self, name: str, goal: str, agent: str, body: Dict[str, Any]
+    ) -> Dict[str, Any]:
+        """A schedule that wakes the persistent agent *agent* with *goal* as
+        why: no budget or settings of its own, the agent has them."""
+        if self._wake is None:
+            raise _refused("This Hub has no persistent agents to wake.")
+        return {
+            "name": name,
+            "goal": goal,
+            "agent": agent,
+            "when": checked_when(body.get("when")),
             "on": body.get("on", True) is not False,
         }
 
@@ -388,7 +411,12 @@ class Schedules:
         kept = state.setdefault(row["id"], {})
         before = kept.get("last") or {}
         at = self._now().isoformat(timespec="minutes")
-        if before.get("session_id") and self._agents.running(before["session_id"]):
+        # A persistent agent is woken even while it runs: its session is told.
+        if (
+            not row.get("agent")
+            and before.get("session_id")
+            and self._agents.running(before["session_id"])
+        ):
             last = {
                 "at": at,
                 "result": "skipped",
@@ -405,6 +433,16 @@ class Schedules:
     ) -> Dict[str, Any]:
         who = f"schedule {row['name']}"
         try:
+            if row.get("agent") and self._wake is not None:
+                woke = self._wake(
+                    row["agent"], row["goal"], who, f"the schedule {row['name']}"
+                )
+                return {
+                    "at": at,
+                    "result": "woke",
+                    "how": woke.get("how"),
+                    "session_id": woke.get("session_id"),
+                }
             started = self._agents.start(
                 None,
                 PLAYBOOK,

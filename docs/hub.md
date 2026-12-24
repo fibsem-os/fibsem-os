@@ -228,6 +228,10 @@ computer, or from an admin browser; any signed in browser sees them. They are ke
 file (`~/.fibsem/hub.yaml`, under `schedules`), and what each last did in
 `~/.fibsem/hub/schedules.json`. No agent can make, change or start a schedule.
 
+A schedule that names a persistent agent (`agent`, through the routes; the form doesn't offer it
+yet) starts no session of its own: each run wakes that agent with the goal as why, from "the
+schedule <name>", even while it runs. It has no budget or settings: the agent has its own.
+
 ### Sessions
 
 **Sessions** lists the agent sessions of every instrument in one place: those that ran on
