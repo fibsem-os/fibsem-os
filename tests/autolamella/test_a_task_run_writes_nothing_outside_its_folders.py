@@ -1,8 +1,8 @@
 """A task run writes nothing outside the experiment.
 
 Every built-in task that runs headless on Demo, through the session's runner, with the
-working directory and the two global data folders (``DATA_CC_PATH``,
-``DATA_ML_PATH``) pointed at empty temporary folders. Those are where core code
+working directory and the global data folder (``DATA_CC_PATH``) pointed at
+empty temporary folders. Those are where core code
 falls back to when a caller does not say where to save, so a run that reaches
 them has scattered files into the installed package or wherever the app was
 started from -- silently, on the microscope. Milling alignment and acquisition
@@ -35,7 +35,6 @@ from tests.run_state import run_lamellae
 # this test, so a new one is guarded from the day it is registered; one that
 # cannot run headless on Demo fails below, asking to be listed here instead.
 CANNOT_RUN_HERE = {
-    "MILL_UNDERCUT": "needs a segmentation model",
     "SELECT_FLUORESCENCE_POSITION": "needs a fluorescence microscope",
     "ACQUIRE_FLUORESCENCE_IMAGE": "needs a fluorescence microscope",
     "SETUP_COINCIDENCE_MILLING": "needs an operator at the microscope",
@@ -56,6 +55,9 @@ EXPERIMENT_RECORDS = {
 LAMELLA_STATE = {
     "ref_alignment_ib.tif",
     "ref_coincidence_setup_ib.tif",
+    # the undercut's reference at each of its two default angles
+    "ref_undercut_01_ib.tif",
+    "ref_undercut_02_ib.tif",
     "thumbnail.png",
 }
 
@@ -69,12 +71,11 @@ BUILT_IN_TASKS = sorted(
 @pytest.fixture
 def elsewhere(tmp_path, monkeypatch) -> List[Path]:
     """The places a run must not write to, each empty to start with."""
-    folders = [tmp_path / "cwd", tmp_path / "DATA_CC_PATH", tmp_path / "DATA_ML_PATH"]
+    folders = [tmp_path / "cwd", tmp_path / "DATA_CC_PATH"]
     for folder in folders:
         folder.mkdir()
     monkeypatch.chdir(folders[0])
     monkeypatch.setattr(cfg, "DATA_CC_PATH", str(folders[1]))
-    monkeypatch.setattr(cfg, "DATA_ML_PATH", str(folders[2]))
     return folders
 
 

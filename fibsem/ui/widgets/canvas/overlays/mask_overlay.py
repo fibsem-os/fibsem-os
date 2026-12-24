@@ -1,7 +1,7 @@
 """Display-only segmentation-mask overlay for FibsemImageCanvas.
 
 Alpha-blends a label array (per-pixel class indices) over the image using a
-per-class colour map (``CLASS_COLORS_RGB`` by default), with the background class
+per-class colour map (the inference palette by default), with the background class
 rendered fully transparent. Display-only — captures no mouse events, so it
 coexists with pan/zoom and any interactive overlay (e.g. the detection feature
 points) on the same canvas.
@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, Optional, Sequence
 
 import numpy as np
 
-from fibsem.segmentation.config import CLASS_COLORS_RGB
+from fibsem.inference.drawing import PALETTE
 from fibsem.ui.widgets.canvas.overlays.base import CanvasOverlay
 
 if TYPE_CHECKING:
@@ -72,7 +72,7 @@ class MaskOverlay(CanvasOverlay):
         """Display *mask* (HxW integer class indices).
 
         ``colors`` is an index→(r, g, b) sequence (0-255); defaults to
-        ``CLASS_COLORS_RGB``. The background class (0) is always transparent;
+        the inference palette. The background class (0) is always transparent;
         every other class is drawn at ``alpha``. Pass ``mask=None`` to clear.
         """
         if mask is None:
@@ -98,7 +98,7 @@ class MaskOverlay(CanvasOverlay):
     def _colours_rgb(self) -> Sequence:
         if self._colors is not None:
             return self._colors
-        return CLASS_COLORS_RGB
+        return ((0, 0, 0),) + PALETTE
 
     def _mask_to_rgba(self, mask: np.ndarray) -> np.ndarray:
         """Map an HxW label array to an HxWx4 float RGBA image via a class LUT.

@@ -32,9 +32,9 @@ from fibsem.applications.autolamella.workflows.tasks.rough import (
     MillRoughTaskConfig,
 )
 from fibsem.structures.attention import Attention
-from fibsem.structures.settings import Point
+from fibsem.structures.settings import FibsemRectangle, Point
 from fibsem.workflows.proposals import (
-    DETECTION,
+    ALIGNMENT_AREA,
     POINT_OF_INTEREST,
     Decision,
     DecisionOutcome,
@@ -44,11 +44,11 @@ from tests.fixtures.connecting import connect_and_wait
 from tests.protocols import planned, task_protocol
 
 ROUGH = "Rough Milling"
-PROPOSED = {"features": [{"name": "LamellaCentre", "px": Point(10, 20)}]}
+PROPOSED = {"alignment_area": FibsemRectangle(0.25, 0.25, 0.5, 0.5)}
 
 
-class _AsksForADetection(MillRoughTask):
-    asks = (DETECTION, POINT_OF_INTEREST)
+class _AsksForAnArea(MillRoughTask):
+    asks = (ALIGNMENT_AREA, POINT_OF_INTEREST)
 
 
 @pytest.fixture
@@ -109,7 +109,7 @@ def _task(window):
     # The window hears it as it hears a run the runner starts.
     ui.session.runner.relay(manager)
     lamella = experiment.positions[0]
-    task = _AsksForADetection(
+    task = _AsksForAnArea(
         microscope=ui.microscope,
         config=lamella.task_config[ROUGH],
         lamella=lamella,
@@ -118,13 +118,13 @@ def _task(window):
     return task, manager
 
 
-def _start(window, kind=DETECTION, values=PROPOSED):
+def _start(window, kind=ALIGNMENT_AREA, values=PROPOSED):
     """Run a real task on a worker thread whose body asks and keeps the answer."""
     task, manager = _task(window)
     seen = {}
 
     def _run():
-        seen["decision"] = task.ask(kind, values, image="ml-1_ib.tif")
+        seen["decision"] = task.ask(kind, values, image="ref_1_ib.tif")
 
     task._run = _run  # type: ignore[method-assign]
 
@@ -152,10 +152,6 @@ def test_the_run_holds_on_the_question_until_it_is_decided(window, qapp):
     # question up is queued to this one, so it may land a moment later.
     assert _pump(qapp, lambda: ui.proposals._widget_proposal is not None), "put up"
     assert ui.panel.prompt_bar.yes.text() == "Continue"
-    if ui.panel.det_widget is not None:
-        assert ui.proposals.proposal_host() is ui.panel.det_widget, (
-            "on the Detection tab"
-        )
     assert _pump(
         qapp,
         lambda: (
@@ -163,10 +159,10 @@ def test_the_run_holds_on_the_question_until_it_is_decided(window, qapp):
         ),
     ), ui.panel.label_workflow_information.text()
     proposal = lamella.proposal(ROUGH)
-    assert proposal.kind == DETECTION and proposal.pending and proposal.asking
+    assert proposal.kind == ALIGNMENT_AREA and proposal.pending and proposal.asking
     assert thread.is_alive(), "stopped on its next line"
 
-    moved = {"features": [{"name": "LamellaCentre", "px": Point(12, 26)}]}
+    moved = {"alignment_area": FibsemRectangle(0.3, 0.2, 0.4, 0.4)}
     result = ui.experiment.decide(
         lamella.id,
         ROUGH,
@@ -182,7 +178,9 @@ def test_the_run_holds_on_the_question_until_it_is_decided(window, qapp):
 
     decision = seen["decision"]
     assert decision.outcome is DecisionOutcome.Confirmed
-    assert decision.values["features"][0]["px"] == Point(12, 26), "the decided value"
+    assert decision.values["alignment_area"] == moved["alignment_area"], (
+        "the decided value"
+    )
     assert decision.actor.kind is ActorKind.operator
     assert ui.run_relay.hold is None
     assert "error" not in seen
@@ -214,26 +212,6 @@ def test_a_window_that_starts_listening_mid_hold_puts_the_question_up(window, qa
         "the standing question is up again"
     )
     assert ui.panel.prompt_bar.yes.text() == "Continue"
-
-
-def test_continue_on_a_question_the_widget_never_got_confirms_it_as_proposed(
-    window, qapp
-):
-    """The task asked without loading its detection into the window (a window
-    that started listening mid-question has none): Continue confirms what was
-    proposed instead of reading an empty Detection tab."""
-    ui = window
-    lamella = ui.experiment.positions[0]
-    task, thread, seen = _start(window)
-    assert _pump(qapp, lambda: ui.proposals._widget_proposal is not None)
-
-    ui.panel.prompt_bar.yes.click()
-
-    assert _pump(qapp, lambda: not thread.is_alive()), "released"
-    assert "error" not in seen
-    assert seen["decision"].outcome is DecisionOutcome.Confirmed
-    assert seen["decision"].values == {}, "as proposed"
-    assert lamella.proposal(ROUGH, DETECTION).current.actor.kind is ActorKind.operator
 
 
 def test_a_point_asked_with_no_frame_to_show_it_on_is_confirmed_as_proposed(
@@ -378,7 +356,9 @@ def test_the_run_lends_control_while_the_question_stands(window, qapp):
     def _run_in_control():
         with control.take("workflow", "a lamella run"):
             try:
-                seen["decision"] = task.ask(DETECTION, PROPOSED, image="ml-1_ib.tif")
+                seen["decision"] = task.ask(
+                    ALIGNMENT_AREA, PROPOSED, image="ref_1_ib.tif"
+                )
             except Exception as exc:  # noqa: BLE001
                 seen["error"] = exc
             seen["asked"] = True

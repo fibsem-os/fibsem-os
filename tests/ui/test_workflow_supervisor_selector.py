@@ -181,7 +181,7 @@ def test_the_chip_says_what_the_task_needs_from_you(qapp):
     rows = [widget._row(i) for i in range(2)]
     tip = rows[0].btn_attention.toolTip()
     assert tip.startswith("Supervised — Needs you at the microscope while it runs: ")
-    assert "detection and milling" in tip
+    assert tip.endswith("milling. Click to change."), tip
     assert "waits for your decision" not in tip, "nothing waits once it ends"
     assert "Needs you at the microscope" in rows[0].toolTip()
     assert rows[1].btn_attention.toolTip().startswith("Automated — Nobody is asked.")

@@ -129,7 +129,7 @@ Reading is the point of the feature:
   previews, with when they were acquired. Not a fresh acquisition: the agent
   sees what you see.
 - **Pending proposals** — when a supervised task stops on a proposal (a
-  position, a point of interest, a detection, a mill's pass), the agent sees
+  position, a point of interest, a mill's pass), the agent sees
   the same proposal, with the image its values sit on.
 - **Events** — task starts and finishes, milling progress, proposals asked
   and decided (and by whom), as a live feed.
@@ -158,7 +158,7 @@ At Drive the agent may:
 - **decide proposals** — through the same decision as your Continue. The
   first decision wins: you can always decide first. Every decision is
   attributed to whoever made it, in the History tab and on the record. A
-  decision on a position, an alignment area or a detection can carry the
+  decision on a position, an alignment area or a point of interest can carry the
   agent's own values; out-of-bounds values are refused before anything is
   written;
 - **start and stop workflows** — the same as your Run and Stop buttons, and

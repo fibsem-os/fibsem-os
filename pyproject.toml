@@ -15,7 +15,6 @@ classifiers = [
     "Programming Language :: Python :: 3.11",
     "License :: OSI Approved :: MIT License",
     "Operating System :: OS Independent",
-    "Framework :: napari",
 ]
 
 dependencies = [
@@ -71,17 +70,14 @@ Homepage = "https://github.com/fibsem-os/fibsem-os"
 [project.optional-dependencies]
 # Running exported models (fibsem.inference): the ONNX backend only, no torch.
 inference = ["onnxruntime"]
+# Exporting a trained smp model to ONNX (fibsem.inference.export_smp).
 ml = [
     "torch>=2.0.0",
     "segmentation-models-pytorch>=0.3.2",
-    "transformers>=4.36.2",
-    # The ONNX backend, for an .onnx checkpoint.
     "onnx",
     "onnxruntime",
 ]
-# The application UI. napari is not here: the main window imports none of it, and it
-# costs ~100 packages and 116 MB. It lives in [labelling] below, for the two widgets
-# that draw with it.
+# The application UI.
 ui = [
     # Qt 6.12 is the last Qt for Windows 10, which the microscope PCs run (FIB-1565).
     "PySide6>=6.8,<6.13",
@@ -91,15 +87,6 @@ ui = [
     "qtawesome>=1.4.0", # bundled Material Design Icons font (offline icon rendering); >=1.4.0 guards Spin.start/stop before first paint
 ]
 odemis = ["pylibtiff", "shapely"]
-
-# Image labelling and model-assisted segmentation (`fibsem_label`,
-# FibsemLabellingUI, FibsemSegmentationModelWidget) -- the one part of the tree
-# that draws in napari. Pulls in [ui] for Qt and [ml] for the models, since the
-# labelling UI imports torch at module level.
-labelling = [
-    "fibsem[ui,ml]",
-    "napari>=0.5.1", # NumPy 2 well supported from 0.5.1; 0.6+ has Python 3.13 wheels (vispy>=0.15)
-]
 
 # Empty: the server is in the base install. Kept so `pip install fibsem[server]` works.
 server = []
@@ -124,7 +111,7 @@ agent = [
 czi = ["czifile>=2019.7.2.3; python_version >= '3.11'"]
 
 # Everything a development machine runs except the METEOR's odemis packages.
-all = ["fibsem[labelling,agent,czi]"]
+all = ["fibsem[ui,ml,agent,czi]"]
 
 # Test tooling. Install with `pip install .[test]` (CI does this).
 test = [
@@ -145,7 +132,6 @@ dev = ["ruff==0.16.3", "pyright==1.1.414"]
 
 [project.scripts]
 fibsem_ui = "fibsem.tools.desktop_launch:fibsem_ui"
-fibsem_label = "fibsem.ui.FibsemLabellingUI:main"
 fibsem-autolamella-ui = "fibsem.tools.desktop_launch:autolamella"
 fm-image-viewer-ui = "fibsem.ui.fm.widgets.fm_image_viewer_widget:main"
 fibsem-correlation-ui = "fibsem.ui.correlation.widgets.correlation_tab_widget:main"
@@ -186,9 +172,9 @@ namespaces = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-# napari ([labelling]) and npe2 register pytest plugins that import napari, which
-# warns under pydantic 2 at import and so fails collection under "error" below. No
-# test uses their fixtures.
+# napari and npe2, where an older environment still has them, register pytest
+# plugins that import napari, which warns under pydantic 2 at import and so fails
+# collection under "error" below. No test uses their fixtures.
 addopts = "-ra --strict-markers --strict-config -p no:napari -p no:npe2"
 markers = [
     "slow: tests dominated by simulated-hardware timing (deselect with -m 'not slow')",

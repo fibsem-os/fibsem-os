@@ -84,10 +84,8 @@ agent's session, and the gateway for this computer.
 suite once before pushing.
 
 **CI is thinner than a development environment.** The build matrix installs `.[test]`,
-not `.[ui]`, so Qt tests skip there and run only in the `ui-tests` jobs. Nothing
-installs `[labelling]`, and napari cannot start under `QT_QPA_PLATFORM=offscreen` (its
-GL canvas aborts with no traceback), so any napari path is tested against a stub or not
-at all. A UI test passing locally is not evidence CI ran it.
+not `.[ui]`, so Qt tests skip there and run only in the `ui-tests` jobs. A UI test
+passing locally is not evidence CI ran it.
 
 **Run the application for anything about wiring.** Widget tests assert on the state they
 name, so a setup method cut short part-way leaves every named attribute intact and drops

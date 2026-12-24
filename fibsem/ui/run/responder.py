@@ -25,7 +25,6 @@ from fibsem.workflows.interaction import (
     SetFluorescenceChannels,
     SetImages,
     SetMillingConfig,
-    ShowDetection,
     ShowMillingPreview,
     ShowRequest,
 )
@@ -53,7 +52,6 @@ class QtResponder(QObject):
             SetMillingConfig: self._set_milling_config,
             ClearMillingConfig: self._clear_milling_config,
             ClearSpotBurn: self._clear_spot_burn,
-            ShowDetection: self._show_detection,
             ShowMillingPreview: self._show_milling_preview,
             SetFluorescenceChannels: self._set_fluorescence_channels,
         }
@@ -141,16 +139,6 @@ class QtResponder(QObject):
     def _clear_milling_config(self, request: ClearMillingConfig) -> None:
         """Clear the milling editor."""
         self._milling_widget().clear()
-
-    def _show_detection(self, request: ShowDetection) -> None:
-        """Load the detection into the detection widget. The window fronts its
-        tab when the proposal is asked."""
-        det_widget = self._panel.det_widget
-        if det_widget is None:
-            # The model already ran, so a missing widget is a defect, not
-            # optional hardware.
-            raise RuntimeError("No detection widget available to show the features.")
-        det_widget.set_detected_features(request.detection)
 
     def _clear_spot_burn(self, request: ClearSpotBurn) -> None:
         """Clear the spot-burn widget's points and leave workflow mode, if

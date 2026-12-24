@@ -39,7 +39,6 @@ from fibsem.structures.settings import (
 )
 from fibsem.workflows.proposals import (
     ALIGNMENT_AREA,
-    DETECTION,
     POINT_OF_INTEREST,
     SITE_PLACEMENT,
     STATE,
@@ -236,10 +235,10 @@ class SelectMillingPositionTask(AutoLamellaTask):
     # What needs a person while it runs, when supervised. The position is
     # confirmed before the point is picked, and the tilt to the milling angle
     # before it is made (both ``state``, each with a switch of its own); the
-    # coincidence walk asks a detection when it is on; the point of interest
-    # and the alignment area are placed once the position is confirmed, together
-    # when both are asked (``site_placement``), before the reference is taken in it.
-    asks = (STATE, DETECTION, SITE_PLACEMENT, POINT_OF_INTEREST, ALIGNMENT_AREA)
+    # point of interest and the alignment area are placed once the position is
+    # confirmed, together when both are asked (``site_placement``), before the
+    # reference is taken in it.
+    asks = (STATE, SITE_PLACEMENT, POINT_OF_INTEREST, ALIGNMENT_AREA)
 
     @classmethod
     def asks_for(cls, config) -> Tuple[str, ...]:
@@ -248,7 +247,6 @@ class SelectMillingPositionTask(AutoLamellaTask):
         asked = {
             STATE: getattr(config, "confirm_position", True)
             or getattr(config, "confirm_tilt", True),
-            DETECTION: getattr(config, "auto_milling_alignment", False),
             SITE_PLACEMENT: poi and area,
             POINT_OF_INTEREST: poi and not area,
             ALIGNMENT_AREA: area and not poi,

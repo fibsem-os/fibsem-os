@@ -181,12 +181,6 @@ def collect_system_context(
     }
 
     try:
-        import napari
-
-        ctx["napari"] = str(napari.__version__)
-    except Exception:
-        pass
-    try:
         import qtpy
         from qtpy.QtCore import __version__ as qt_version
 

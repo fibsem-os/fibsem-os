@@ -15,14 +15,13 @@ from qtpy.QtCore import QObject
 from fibsem.ui.sound import play_notification_sound
 from fibsem.workflows.proposals import (
     ALIGNMENT_AREA,
-    DETECTION,
     LOOP_KINDS,
     POINT_OF_INTEREST,
     SITE_PLACEMENT,
 )
 
 # The kinds a task asks whose value is edited on a widget of its own.
-WIDGET_KINDS = (DETECTION, ALIGNMENT_AREA, POINT_OF_INTEREST, SITE_PLACEMENT)
+WIDGET_KINDS = (ALIGNMENT_AREA, POINT_OF_INTEREST, SITE_PLACEMENT)
 
 
 class AttentionRouter(QObject):
@@ -74,7 +73,7 @@ class AttentionRouter(QObject):
     def _on_asked(self, item_id: str, task_name: str) -> None:
         """Put a proposal a task just asked in front of the operator, where
         its kind is decided: a mill's or a spot burn's pass on the prompt bar
-        over its widget, where the operator edits what runs; a detection, an
+        over its widget, where the operator edits what runs; an
         alignment area or a point of interest on the widget it is edited on;
         anything else (a state) on the prompt bar of the Microscope tab, where
         Continue confirms it as it stands."""
@@ -102,7 +101,7 @@ class AttentionRouter(QObject):
     def attention_clicked(self) -> None:
         """Attention Required: go to the proposal.
 
-        A proposal asked on a tab of its own -- a detection, a mill -- is not on
+        A proposal asked on a tab of its own -- a mill's pass -- is not on
         the Microscope tab, so landing there leaves the operator looking for a
         prompt that is somewhere else. The destination comes from the proposal,
         never from the hold's kind: the kind says only that something holds the

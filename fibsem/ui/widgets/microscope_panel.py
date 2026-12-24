@@ -2,7 +2,7 @@
 built on them.
 
 `MicroscopeControls` holds the microscope's tabs (Image, Movement, Milling,
-Sample, Manipulator, Fluorescence, Detection, Spot Burn), built when a
+Sample, Manipulator, Fluorescence, Spot Burn), built when a
 microscope connects and dropped when it goes, by `show_microscope`. Every
 window uses it: fibsemOS directly, the apps through `MicroscopePanel`, which
 adds the app's experiment tab, the workflow line and the prompt bar, and
@@ -44,15 +44,6 @@ from fibsem.ui.widgets.workflow.prompt_bar import PromptBar
 from fibsem.workflows.changed import EXPERIMENT, MICROSCOPE
 
 logger = logging.getLogger(__name__)
-
-try:  # ml dependencies are optional
-    from fibsem.ui.FibsemEmbeddedDetectionWidget import (
-        FibsemEmbeddedDetectionUI as FibsemEmbeddedDetectionWidget,
-    )
-
-    DETECTION_AVAILABLE = True
-except ImportError:
-    DETECTION_AVAILABLE = False
 
 if TYPE_CHECKING:
     from fibsem.applications.session import AppSession
@@ -105,7 +96,6 @@ class MicroscopeControls(QWidget):
         self.manipulator_widget: Optional[FibsemManipulatorWidget] = None
         self.milling_task_config_widget: Optional[MillingTaskViewerWidget] = None
         self.milling_tab: Optional[QWidget] = None  # the scroll area around it
-        self.det_widget: Optional["FibsemEmbeddedDetectionWidget"] = None
 
         self.gridLayout = QGridLayout(self)
         self.tabWidget = QTabWidget(self)
@@ -184,7 +174,7 @@ class MicroscopeControls(QWidget):
         while candidate is not None and self.tabWidget.indexOf(candidate) == -1:
             candidate = candidate.parentWidget()
         if candidate is not None:
-            # A hidden tab cannot be fronted: Detection is hidden until it is
+            # A hidden tab cannot be fronted: Spot Burn is hidden until it is
             # asked for, so bringing it forward has to un-hide it first or the
             # call is a second silent no-op.
             self.tabWidget.setTabVisible(self.tabWidget.indexOf(candidate), True)
@@ -267,16 +257,6 @@ class MicroscopeControls(QWidget):
                     )
                 self.tabWidget.addTab(self.fm_control_widget, "Fluorescence")
 
-            # add the detection widget if ml dependencies are available
-            if DETECTION_AVAILABLE:
-                self.det_widget = FibsemEmbeddedDetectionWidget(
-                    parent=self, view_controller=self._view_controller
-                )
-                self.tabWidget.addTab(self.det_widget, "Detection")
-                self.tabWidget.setTabVisible(
-                    self.tabWidget.indexOf(self.det_widget), False
-                )
-
             # spot burn widget (optional)
             self.spot_burn_widget = FibsemSpotBurnWidget(
                 microscope=microscope,
@@ -314,11 +294,6 @@ class MicroscopeControls(QWidget):
                 self.tabWidget.removeTab(self.tabWidget.indexOf(self.fm_control_widget))
                 self.fm_control_widget.deleteLater()
                 self.fm_control_widget = None
-            if self.det_widget is not None:
-                self.det_widget._teardown_connections()
-                self.tabWidget.removeTab(self.tabWidget.indexOf(self.det_widget))
-                self.det_widget.deleteLater()
-                self.det_widget = None
             if self.spot_burn_widget is not None:
                 self.spot_burn_widget.disconnect_signals()
                 self.tabWidget.removeTab(self.tabWidget.indexOf(self.spot_burn_widget))
@@ -462,15 +437,11 @@ class MicroscopePanel(MicroscopeControls):
         self.tabWidget.setCurrentWidget(self.experiment_tab)
 
     def refresh_tabs(self) -> None:
-        """The experiment tab shows once a microscope is connected; Detection
-        stays hidden until a proposal asks for it."""
+        """The experiment tab shows once a microscope is connected."""
         self.tabWidget.setTabVisible(
             self.tabWidget.indexOf(self.experiment_tab),
             self.session.microscope is not None,
         )
-        if self.det_widget is not None:
-            idx = self.tabWidget.indexOf(self.det_widget)
-            self.tabWidget.setTabVisible(idx, False)  # hide detection tab for now
 
     def reset_after_run(self, image_path: str) -> None:
         """Put the tabs back as they were before the run: the experiment tab
@@ -489,9 +460,6 @@ class MicroscopePanel(MicroscopeControls):
         if self.spot_burn_widget is not None:
             self.spot_burn_widget.set_workflow_mode(False)
             self.spot_burn_widget.clear_points_layer()
-
-        if self.det_widget is not None:
-            self.det_widget.clear_layers()
 
         # clear the image settings save settings etc
         if self.image_widget is not None:

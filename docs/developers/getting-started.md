@@ -35,7 +35,7 @@ fibsem/                     the instrument library (no application logic)
     system.py               SystemSettings, MicroscopeSettings, the session
     image.py                FibsemImage and its metadata
   milling/, imaging/        beam operations built on the abstract class
-  segmentation/             segmentation models
+  inference/                running exported segmentation models
   ui/                       shared Qt widgets, stylesheets, canvases
   theme/                    the palette (tokens.py), importable without Qt
   server/                   the App Server for agents (build_server)
@@ -113,7 +113,7 @@ matching configuration class, override `_run()`, ask proposals through
 failure modes, and shipping a task as a plugin are under
 [Workflow tasks](extending.md#workflow-tasks) and [Plugins](extending.md#plugins).
 
-**Using a segmentation model.** Models live under `fibsem/segmentation/`;
+**Using a segmentation model.** Models run through `fibsem/inference/`;
 see [Segmentation models](extending.md#segmentation-models).
 
 **Building against the App Server.** The App Server is internal for

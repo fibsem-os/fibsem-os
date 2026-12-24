@@ -108,18 +108,3 @@ def test_call_site_matches_signature(path, lineno, name, call):
             f"but the signature is {name}{signature} — {exc}"
         )
 
-
-def test_which_tasks_ask_their_detections_on_the_record():
-    """Every workflow detection is asked on the record: the undercut's three
-    go through ``AutoLamellaTask.detect``, and the two in
-    ``align_feature_coincident`` through the ``detect`` it is handed."""
-    undercut = _TASKS_DIR / "undercut.py"
-    tree = ast.parse(undercut.read_text(encoding="utf-8"))
-    asks = [
-        node
-        for node in ast.walk(tree)
-        if isinstance(node, ast.Call)
-        and isinstance(node.func, ast.Attribute)
-        and node.func.attr == "detect"
-    ]
-    assert len(asks) == 2, "the per-undercut detection and the final one"

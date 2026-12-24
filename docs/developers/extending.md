@@ -295,8 +295,6 @@ an issue before building on it.
 
 ## Segmentation models
 
-Models live under `fibsem/segmentation/`. `SegmentationModelHuggingFace`
-loads checkpoints from the Hugging Face Hub, and the local-checkpoint paths
-are beside it. A general model library (sidecar metadata, local and Hub
-resolution) is planned but not implemented. For now, match the loading
-interface of the existing models; this area is expected to change.
+fibsem-os runs exported models through `fibsem.inference`: a folder with the
+weights and a `model.json` card beside them. See
+[Model inference](../model-inference.md).
