@@ -52,17 +52,22 @@ def test_a_hub_that_doesnt_answer_is_said():
     assert "No Hub address" in HubReader("", "tok").session_list()["error"]
 
 
-def test_it_offers_the_four_reads_only():
+def test_it_offers_the_four_reads_and_the_question():
     pytest.importorskip("mcp")
     server = build_server(_reader({}))
     tools = asyncio.run(server.list_tools())
     assert sorted(t.name for t in tools) == [
+        "agent_session_answer",
+        "agent_session_ask",
         "agent_session_get",
         "agent_session_list",
         "hub_history",
         "hub_instruments",
     ]
-    assert all(t.annotations.read_only_hint for t in tools)
+    # Only the question changes anything: a line in the other agent's chat.
+    assert [t.name for t in tools if not t.annotations.read_only_hint] == [
+        "agent_session_ask"
+    ]
 
 
 def test_a_row_says_only_its_fields():

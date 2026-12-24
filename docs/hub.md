@@ -266,6 +266,15 @@ lost its instrument, one with no instrument waiting on a person), whether or not
 set up or that event ticked. The line is from "the Hub's events". Its own sessions' ends and
 waits never wake it.
 
+An agent whose playbook names `hub` may also ask a running agent with no instrument on this
+Hub a question (`agent_session_ask`), and read its answer (`agent_session_answer`). The
+question reaches the other agent at its next turn as from the asker ("the agent Hub"), never
+as the operator's word, and it answers in its own chat, so both chats show both. Questions
+only (it ends with `?`, at most 500 characters), never its own session, and one to the same
+agent every 30 minutes at most. The Hub's History keeps each question. An instrument's agent
+can't be asked this way yet: its messages go through its App Server, which takes the
+operator's only.
+
 ### After the Hub restarts
 
 An agent on the hub computer is its own process, so it keeps running if the Hub ends without

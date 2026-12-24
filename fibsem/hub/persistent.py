@@ -365,21 +365,31 @@ class PersistentAgents:
             self._write(agents)
         return {"name": name, "session_id": session_id, "how": "fresh"}
 
-    def tell(self, session_id: str, text: str, sender: str) -> bool:
+    def tell(self, session_id: str, text: str, sender: str) -> Optional[str]:
         """Give a running session a line from *sender*, read at its agent's
         next turn: it never cuts a turn short, and the agent reads it as
-        information from *sender*, never as the operator's word. False when
-        the session has no server here."""
+        information from *sender*, never as the operator's word. The line's id;
+        None when the session has no server here."""
         servers = self._agents.servers
         server = servers.get(session_id) if servers is not None else None
         if server is None:
-            return False
+            return None
+        line_id = uuid.uuid4().hex[:8]
         server.state.host.record(
             NOTE,
-            note_record(text, to=AGENT, id=uuid.uuid4().hex[:8], **{SENDER: sender}),
+            note_record(text, to=AGENT, id=line_id, **{SENDER: sender}),
             actor=ActorKind.script.value,
         )
-        return True
+        return line_id
+
+    def name_of(self, session_id: str) -> Optional[str]:
+        """The persistent agent *session_id* is a session of; None for none."""
+        for name, agent in self._read().items():
+            if any(
+                s.get("session_id") == session_id for s in agent.get("sessions") or []
+            ):
+                return name
+        return None
 
 
 def build_persistent_router(

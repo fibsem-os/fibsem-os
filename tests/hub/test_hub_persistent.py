@@ -5,9 +5,11 @@ conversation; and the Hub agent's reads of the instruments and the history."""
 import pytest
 from fastapi.testclient import TestClient
 
+from fibsem.acting import ActorKind
 from fibsem.ai.agent.manager import find_folder
 from fibsem.gateway.gateway import GatewayRefused
 from fibsem.hub import agents as hub_agents
+from fibsem.hub.ask import ASK_EVERY_S, Asking, build_ask_router
 from fibsem.hub.persistent import (
     NOTES,
     PersistentAgents,
@@ -15,6 +17,7 @@ from fibsem.hub.persistent import (
     build_persistent_router,
 )
 from fibsem.hub.server import build_hub_app
+from fibsem.workflows.actions import NOTE, note_record
 from tests.hub.test_hub_agents_no_instrument import (  # noqa: F401 - the fixture
     HUB_URL,
     OPERATOR,
@@ -278,3 +281,64 @@ def test_hub_events_wake_an_agent_made_to_hear_them_but_never_its_own(lasting):
     ] == []
     assert len(lasting.runs()) == 1
     assert lasting.persistent.get("Quiet")["state"] is None
+
+
+def test_an_agent_asks_another_a_question_and_reads_its_answer(lasting):
+    app = build_hub_app(lasting.hub, lasting.auth, agents=lasting.agents)
+    asking = Asking(
+        lasting.agents,
+        lasting.persistent.tell,
+        lasting.history,
+        lasting.persistent.name_of,
+        clock=lambda: lasting.clock["now"],
+    )
+    app.include_router(build_ask_router(asking, lasting.agents.caller))
+    client = TestClient(app)
+    lasting.persistent.make("Hub", "Oversee the lab.", "pat")
+    hub = lasting.persistent.wake("Hub", None, "pat")["session_id"]
+    asker = {"Authorization": f"Bearer {_started(lasting)['token']}"}
+    other = lasting.agents.start(None, "", "Read the papers", "watch", "sam")
+    other_id = other["session_id"]
+    plain = {"Authorization": f"Bearer {_started(lasting, 2)['token']}"}
+    url = f"/hub/agent-sessions/{other_id}"
+
+    # Questions only.
+    told = client.post(f"{url}/ask", json={"question": "Stop now."}, headers=asker)
+    assert told.json()["detail"]["error_type"] == "not_a_question"
+    asked = client.post(f"{url}/ask", json={"question": "How far?"}, headers=asker)
+    assert asked.status_code == 200
+    host = lasting.agents.servers.get(other_id).state.host
+    (line,) = [e for e in host.buffer.events_since(0)["events"] if e["kind"] == NOTE]
+    assert line["payload"]["sender"] == "the agent Hub"
+    assert line["payload"]["text"].startswith("How far?")
+    assert line["actor"] == "script"
+    assert client.get(f"{url}/answer", headers=asker).json()["answers"] == []
+    host.record(
+        NOTE,
+        note_record("Halfway.", to="operator", reply_to=line["payload"]["id"]),
+        actor=ActorKind.agent.value,
+    )
+    assert client.get(f"{url}/answer", headers=asker).json()["answers"] == ["Halfway."]
+    # One question to the same agent every 30 min.
+    again = client.post(f"{url}/ask", json={"question": "And now?"}, headers=asker)
+    assert again.status_code == 429
+    lasting.clock["now"] += ASK_EVERY_S
+    assert (
+        client.post(f"{url}/ask", json={"question": "And now?"}, headers=asker)
+    ).status_code == 200
+    # Not its own session; not a session that isn't here; not without hub.
+    assert (
+        client.post(
+            f"/hub/agent-sessions/{hub}/ask", json={"question": "Me?"}, headers=asker
+        )
+    ).status_code == 422
+    assert (
+        client.post(
+            "/hub/agent-sessions/nope/ask", json={"question": "You?"}, headers=asker
+        )
+    ).status_code == 409
+    assert (
+        client.post(
+            f"/hub/agent-sessions/{hub}/ask", json={"question": "Hi?"}, headers=plain
+        )
+    ).status_code == 403
